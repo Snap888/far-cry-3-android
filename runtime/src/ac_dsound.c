@@ -231,11 +231,14 @@ void tm_audio_pause(int paused) { g_paused = paused; }
  *     100 ms, so cursors and notifications keep going until output is back. */
 static AAudioStream *g_aa;
 static volatile int g_aa_restart;
+static volatile int g_aa_use_none;
 static volatile uint64_t g_aa_last_cb;
+static volatile uint64_t g_aa_cb_count;
 static uint64_t now_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
 static aaudio_data_callback_result_t aa_cb(AAudioStream *s, void *u, void *data, int32_t frames) {
     (void)s; (void)u;
     g_aa_last_cb = now_ns();
+    g_aa_cb_count++;
     if (g_paused) memset(data, 0, sizeof(float) * 2 * (size_t)frames);
     else mix((float *)data, (uint32_t)frames);
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
@@ -245,14 +248,14 @@ static void aa_err(AAudioStream *s, void *u, aaudio_result_t err) {
     TM_WARN("DirectSound: AAudio stream error %d (%s): reopening", err, AAudio_convertResultToText(err));
     g_aa_restart = 1;                                    /* closing here is not allowed: the supervisor does it */
 }
-static int open_output(void) {
+static int open_output_mode(int use_none) {
     AAudioStreamBuilder *bld = NULL; AAudioStream *st = NULL;
     if (AAudio_createStreamBuilder(&bld) != AAUDIO_OK) return 0;
     AAudioStreamBuilder_setDirection(bld, AAUDIO_DIRECTION_OUTPUT);
     AAudioStreamBuilder_setFormat(bld, AAUDIO_FORMAT_PCM_FLOAT);
     AAudioStreamBuilder_setChannelCount(bld, 2);
     AAudioStreamBuilder_setSampleRate(bld, MIX_RATE);
-    AAudioStreamBuilder_setPerformanceMode(bld, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setPerformanceMode(bld, use_none ? AAUDIO_PERFORMANCE_MODE_NONE : AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setUsage(bld, AAUDIO_USAGE_GAME);
     AAudioStreamBuilder_setContentType(bld, AAUDIO_CONTENT_TYPE_MUSIC);
     AAudioStreamBuilder_setDataCallback(bld, aa_cb, NULL);
@@ -261,11 +264,23 @@ static int open_output(void) {
     AAudioStreamBuilder_delete(bld);
     if (!ok) return 0;
     int32_t burst = AAudioStream_getFramesPerBurst(st);
-    if (burst > 0) AAudioStream_setBufferSizeInFrames(st, burst * 4);
+    int32_t cap = AAudioStream_getBufferCapacityInFrames(st);
+    int32_t want = burst > 0 ? burst * 4 : 1920;
+    if (want < 1920) want = 1920;                        /* >= 40 ms headroom against AudioFlinger pulls */
+    if (cap > 0 && want > cap) want = cap;
+    AAudioStream_setBufferSizeInFrames(st, want);
     if (AAudioStream_requestStart(st) != AAUDIO_OK) { AAudioStream_close(st); return 0; }
     g_aa = st;
-    TM_INFO("DirectSound: AAudio output %d Hz stereo float (burst %d)", AAudioStream_getSampleRate(st), burst);
+    g_aa_last_cb = now_ns();
+    TM_INFO("DirectSound: AAudio output %d Hz stereo float (mode=%s burst=%d buf=%d)",
+            AAudioStream_getSampleRate(st), use_none ? "NONE" : "LOW_LATENCY", burst,
+            AAudioStream_getBufferSizeInFrames(st));
     return 1;
+}
+static int open_output(void) {
+    if (!g_aa_use_none && open_output_mode(0)) return 1;
+    g_aa_use_none = 1;
+    return open_output_mode(1);
 }
 static void *supervisor_main(void *arg) {
     (void)arg;
@@ -283,9 +298,15 @@ static void *supervisor_main(void *arg) {
             aaudio_stream_state_t st = AAudioStream_getState(g_aa);
             if (st == AAUDIO_STREAM_STATE_DISCONNECTED || st == AAUDIO_STREAM_STATE_CLOSED) g_aa_restart = 1;
         }
-        /* no callback for 100 ms: keep the game's sound clock running ourselves (the callback may
-         * have stamped a time after `now` was taken: that is "just now", not a huge age) */
+        /* no callback for 100 ms: keep the game's sound clock running ourselves; if LOW_LATENCY
+         * MMAP stalls for > 300 ms on Android 15/16 Qualcomm, automatically fall back to NONE. */
         uint64_t last = g_aa_last_cb, age = last < now ? now - last : 0;
+        if (!g_paused && g_aa && !g_aa_use_none && age > 300000000ull) {
+            TM_WARN("DirectSound: LOW_LATENCY AAudio stalled %llu ms; falling back to PERFORMANCE_MODE_NONE",
+                    (unsigned long long)(age / 1000000ull));
+            g_aa_use_none = 1;
+            g_aa_restart = 1;
+        }
         if (!g_paused && age > 100000000ull) {
             static uint64_t warned;
             if (now - warned > 10000000000ull) { warned = now; TM_WARN("DirectSound: no audio callback for %llu ms, mixing without output", (unsigned long long)(age / 1000000ull)); }

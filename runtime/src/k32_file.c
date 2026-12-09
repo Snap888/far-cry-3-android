@@ -255,14 +255,19 @@ static void ov_complete(uint32_t ov, uint32_t status, uint32_t bytes) {
     tm_object *o = ev ? tm_handle_get(ev, TMO_EVENT) : NULL;
     if (o) { tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock(); }
 }
+extern int tm_machine_held(void);
 static void shim_ReadFile(void) {
     uint32_t h = ARG(0), buf = ARG(1), n = ARG(2), got = ARG(3), ov = ARG(4);
     tm_file *f = getf(h);
     if (!f || f->fd < 0) { if (got) wr32(got, 0); tm_set_last_error(6); RET(0, 5); }
+    int held = tm_machine_held();
     if (ov) {
         off_t off = (off_t)(((uint64_t)rd32(ov + 12) << 32) | rd32(ov + 8));
+        if (held) tm_machine_unlock();
         ssize_t r = pread(f->fd, G2H(buf), n, off);
-        if (r < 0) { if (got) wr32(got, 0); ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
+        int err = errno;
+        if (held) tm_machine_lock();
+        if (r < 0) { if (got) wr32(got, 0); ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(err)); RET(0, 5); }
         if (!f->overlapped) lseek(f->fd, off + r, SEEK_SET);
         if (got) wr32(got, (uint32_t)r);
         if (r == 0 && n > 0) { ov_complete(ov, 0xC0000011u, 0); tm_set_last_error(38); RET(0, 5); }   /* END_OF_FILE / ERROR_HANDLE_EOF */
@@ -270,9 +275,12 @@ static void shim_ReadFile(void) {
         RET(1, 5);
     }
     uint64_t t0 = tm_diag_on() ? tm_now_ns() : 0;
+    if (held) tm_machine_unlock();
     ssize_t r = read(f->fd, G2H(buf), n);
+    int err = errno;
+    if (held) tm_machine_lock();
     if (t0) tm_diag_add(1, tm_now_ns() - t0);
-    if (r < 0) { if (got) wr32(got, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
+    if (r < 0) { if (got) wr32(got, 0); tm_set_last_error(win_err(err)); RET(0, 5); }
     if (got) wr32(got, (uint32_t)r);
     RET(1, 5);
 }
@@ -281,18 +289,25 @@ static void shim_WriteFile(void) {
     if (h == 0x14 || h == 0x18) { fwrite(G2H(buf), 1, n, stderr); if (put) wr32(put, n); RET(1, 5); }
     tm_file *f = getf(h);
     if (!f || f->fd < 0) { tm_set_last_error(6); RET(0, 5); }
+    int held = tm_machine_held();
     if (ARG(4)) {
         uint32_t ov = ARG(4);
         off_t off = (off_t)(((uint64_t)rd32(ov + 12) << 32) | rd32(ov + 8));
+        if (held) tm_machine_unlock();
         ssize_t w = pwrite(f->fd, G2H(buf), n, off);
-        if (w < 0) { ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(errno)); RET(0, 5); }
+        int err = errno;
+        if (held) tm_machine_lock();
+        if (w < 0) { ov_complete(ov, 0xC0000185u, 0); tm_set_last_error(win_err(err)); RET(0, 5); }
         if (!f->overlapped) lseek(f->fd, off + w, SEEK_SET);
         if (put) wr32(put, (uint32_t)w);
         ov_complete(ov, 0, (uint32_t)w);
         RET(1, 5);
     }
+    if (held) tm_machine_unlock();
     ssize_t r = write(f->fd, G2H(buf), n);
-    if (r < 0) { tm_set_last_error(win_err(errno)); RET(0, 5); }
+    int err = errno;
+    if (held) tm_machine_lock();
+    if (r < 0) { tm_set_last_error(win_err(err)); RET(0, 5); }
     if (put) wr32(put, (uint32_t)r);
     RET(1, 5);
 }
@@ -327,9 +342,13 @@ static void shim_ReadFileEx(void) {
     tm_file *f = getf(h);
     if (!f || f->fd < 0 || !ov) { tm_set_last_error(6); RET(0, 5); }
     off_t off = (off_t)(((uint64_t)rd32(ov + 12) << 32) | rd32(ov + 8));
+    int held = tm_machine_held();
+    if (held) tm_machine_unlock();
     ssize_t r = pread(f->fd, G2H(buf), n, off);
+    int e = errno;
+    if (held) tm_machine_lock();
     if (r < 0) {
-        uint32_t we = win_err(errno);
+        uint32_t we = win_err(e);
         ov_complete(ov, 0xC0000185u, 0);
         tm_set_last_error(we);
         RET(0, 5);
@@ -346,9 +365,13 @@ static void shim_WriteFileEx(void) {
     tm_file *f = getf(h);
     if (!f || f->fd < 0 || !ov) { tm_set_last_error(6); RET(0, 5); }
     off_t off = (off_t)(((uint64_t)rd32(ov + 12) << 32) | rd32(ov + 8));
+    int held = tm_machine_held();
+    if (held) tm_machine_unlock();
     ssize_t w = pwrite(f->fd, G2H(buf), n, off);
+    int e = errno;
+    if (held) tm_machine_lock();
     if (w < 0) {
-        uint32_t we = win_err(errno);
+        uint32_t we = win_err(e);
         ov_complete(ov, 0xC0000185u, 0);
         tm_set_last_error(we);
         RET(0, 5);

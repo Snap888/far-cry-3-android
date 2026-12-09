@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.1-lazy — XAudio2.7 / DARE Audio, Echo Fix & AAudio Fallback (2026-12-09)
+
+- **Fixed Silent / Broken In-Game Audio (`runtime/src/fc3_xaudio2.c`):**
+  - **Per-Destination Send Graph & 5.1 → Stereo Downmix:** Implemented `IXAudio2Voice::SetOutputVoices`, `CreateSourceVoice`/`CreateSubmixVoice` send-list parsing, submix bus volume propagation, and per-destination `SetOutputMatrix` storage with ITU 5.1/7.1 → stereo downmix (preserving Center dialogue, LFE, and Surround channels). Previously `SetOutputMatrix` ignored `pDestVoice` and overwrote dry bus gains with low-level aux/reverb sends (`peak 0.001` near-silence) while dropping non-L/R channels.
+  - **Accurate Source-Rate `SamplesPlayed` & Looping Callbacks:** Fixed `IXAudio2SourceVoice::GetState().SamplesPlayed` advancing at 48 kHz output rate instead of source sample rate (32 kHz, 1.5× cursor drift), added `loop_len` wrapping with fractional phase preservation, and wired `OnBufferStart`, `OnLoopEnd`, and `OnStreamEnd` voice callbacks required by Ubisoft DARE's infinite-looping (`loop_count = 255`, 90 ms / 11520-byte) circular streaming buffers.
+  - **Clean Resampling:** Replaced nearest-neighbor `32 kHz → 48 kHz` resampling with linear interpolation and added `kHz` / `q_min..q_max` / underrun telemetry.
+- **Fixed 90 ms Repeating Menu/In-Game Audio Echo (`runtime/src/fc3_xaudio2.c`, `runtime/src/loader.c`, `runtime/src/core.c`, `runtime/src/k32_core.c`, `runtime/src/k32_file.c`):**
+  - **Exact `OnBufferStart` & Real-Time AAudio Pacing:** Fire `OnBufferStart` before mixing frame 0 (eliminating the 170-sample play-cursor phase offset) and drive the XAudio2 mixer via an AAudio-signaled condition variable targeting `1920` frames (40 ms, `<` half of DARE's 90 ms ring buffer) so the mixer never burst-laps DARE's circular streaming buffers.
+  - **Lock-Free Audio COM, Sync & File I/O (`TM_PARALLEL_JIT=1`):** Registered lowercase `com.ixaudio2*`, `com.idirectsound*`, Win32 sync primitives (`WaitForSingleObject*`, `WaitForMultipleObjects`, `SetEvent`, `ResetEvent`, `ReleaseSemaphore`, `ReleaseMutex`), and file I/O (`ReadFile*`, `WriteFile*`, `SetFilePointer*`) as lock-free shims, and released `tm_machine_lock` around blocking `pread`/`read`/`pwrite`/`write` syscalls so SD-card / streaming reads never stall DARE's audio refill thread or XAudio2 callbacks.
+- **Android 15/16 AAudio Fallback (`runtime/src/ac_dsound.c`):** Added automatic `PERFORMANCE_MODE_LOW_LATENCY` → `PERFORMANCE_MODE_NONE` fallback on open failure or >300 ms MMAP callback stall, plus a minimum 40 ms (`>= 1920`-frame) output buffer.
+- **Hardware-Verified (Tab S8 Ultra / Adreno 730, Android 16):** Verified Main Menu, Bink cutscenes, and real-time 3D Rook Island gameplay (`48.0 kHz`, `0` underruns, `0` dropouts across 160 s WAV capture, `0/399` 90 ms repeat chunks vs `+0.74` before fix).
+
 ## v0.1.0-lazy — Initial Clean-Room Android Release (2026-12-09)
 
 - **Clean-Room ARM64 Lazy JIT (`ACJIT004`) + Self-Build AOT (`./build.sh`):** Zero copyrighted assets or lifted code in repo/APK.

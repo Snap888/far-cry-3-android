@@ -267,6 +267,8 @@ int tm_lookup_import_jit(uint32_t va, tm_shim_fn *out_shim, uint32_t *out_export
 static int tm_shim_is_lockfree(const char *key) {
     if (!key) return 0;
     if (strncmp(key, "d3d9bridge.dll!", 15) == 0) return 1;
+    if (strncmp(key, "com.ixaudio2", 12) == 0) return 1;
+    if (strncmp(key, "com.idirectsound", 16) == 0) return 1;
     const char *bang = strchr(key, '!');
     if (!bang) return 0;
     const char *fn = bang + 1;
@@ -286,6 +288,13 @@ static int tm_shim_is_lockfree(const char *key) {
             || !strcmp(fn, "QueryPerformanceCounter") || !strcmp(fn, "QueryPerformanceFrequency")
             || !strcmp(fn, "GetTickCount") || !strcmp(fn, "GetTickCount64")
             || !strcmp(fn, "Sleep") || !strcmp(fn, "SleepEx") || !strcmp(fn, "SwitchToThread")
+            || !strcmp(fn, "SetEvent") || !strcmp(fn, "ResetEvent")
+            || !strcmp(fn, "ReleaseSemaphore") || !strcmp(fn, "ReleaseMutex")
+            || !strcmp(fn, "WaitForSingleObject") || !strcmp(fn, "WaitForSingleObjectEx")
+            || !strcmp(fn, "WaitForMultipleObjects")
+            || !strcmp(fn, "ReadFile") || !strcmp(fn, "ReadFileEx")
+            || !strcmp(fn, "WriteFile") || !strcmp(fn, "WriteFileEx")
+            || !strcmp(fn, "SetFilePointer") || !strcmp(fn, "SetFilePointerEx")
             || !strcmp(fn, "HeapAlloc") || !strcmp(fn, "HeapFree")
             || !strcmp(fn, "HeapReAlloc") || !strcmp(fn, "HeapSize");
     }

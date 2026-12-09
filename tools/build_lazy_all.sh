@@ -79,6 +79,7 @@ if [ -f "$KS" ]; then
     --ks-pass pass:android \
     --ks-key-alias androiddebugkey \
     --key-pass pass:android \
+    --min-sdk-version 24 \
     --v1-signing-enabled false \
     --v2-signing-enabled true \
     --v3-signing-enabled true \

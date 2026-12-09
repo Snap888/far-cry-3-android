@@ -734,13 +734,15 @@ int ac_jit_try_host(uint32_t va, uint32_t expected_ret, uint32_t *next_va) {
     /* 2. Synthetic imports (TM_SHIM_BASE) or IAT slots */
     if (va >= TM_SHIM_BASE || (va >= g_image.iat_lo && va < g_image.iat_hi)) {
         extern int tm_lookup_import_jit(uint32_t va, tm_shim_fn *out_shim, uint32_t *out_export_va);
+        extern int tm_lookup_import_jit_cacheable(uint32_t va, tm_shim_fn *out_shim, uint32_t *out_export_va);
         tm_shim_fn fn = NULL;
         uint32_t exp_va = 0;
-        int kind = tm_lookup_import_jit(va, &fn, &exp_va);
-        if (kind == 1 && fn) {
+        int kind = (va >= TM_SHIM_BASE) ? tm_lookup_import_jit_cacheable(va, &fn, &exp_va) : 0;
+        if (kind == 0) kind = tm_lookup_import_jit(va, &fn, &exp_va);
+        if ((kind == 1 || kind == 3) && fn) {
             uint32_t ret_va = rd32(g_esp);
-            if (__builtin_expect(!t_holds, 0)) { tm_machine_lock(); fn(); tm_machine_unlock(); }
-            else fn();
+            if (kind == 3 || t_holds) fn();
+            else { tm_machine_lock(); fn(); tm_machine_unlock(); }
             *next_va = ret_va;
             return 1;
         } else if (kind == 2 && exp_va) {

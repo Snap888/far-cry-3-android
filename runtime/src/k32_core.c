@@ -547,6 +547,7 @@ static int is_signaled(tm_object *o) {
 #define WAIT_TIMEOUT 0x102u
 #define WAIT_FAILED 0xFFFFFFFFu
 
+extern int tm_machine_held(void);
 uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) {
     tm_object *objs[64];
     if (n == 0 || n > 64) return WAIT_FAILED;
@@ -570,7 +571,7 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
             if (hit >= 0) { result = (uint32_t)hit; break; }
         }
         if (ms == 0) break;
-        if (!released) {
+        if (!released && tm_machine_held()) {
             /* Hand the machine to other guest threads while blocked. Lock order:
              * the machine lock is never taken while holding the sync mutex. */
             tm_sync_unlock();

@@ -1,10 +1,12 @@
 /*
  * fc3_xaudio2.c - Clean-room 32-bit XAudio2.7 COM + stereo software mixer for Far Cry 3.
  *
- * Dunia 2 (Wwise) creates CLSID_XAudio2 ({5A508685-A254-4FBA-9B82-9A24B00306AF}) via
- * CoCreateInstance and drives its audio engine from XAudio2 processing-pass & buffer-end
- * callbacks. Mixed 48 kHz stereo float frames flow into a lock-protected ring buffer that
- * ac_dsound.c pulls directly inside its AAudio callback (zero JIT calls on the audio thread).
+ * Dunia 2 (Ubisoft DARE) creates CLSID_XAudio2 ({5A508685-A254-4FBA-9B82-9A24B00306AF}) via
+ * CoCreateInstance and drives its audio engine from XAudio2 processing-pass, buffer, and loop
+ * callbacks, routing SourceVoices -> SubmixVoices -> MasteringVoice (typically 6 ch 48 kHz)
+ * with per-destination output matrices. Mixed 48 kHz stereo float frames flow into a
+ * lock-protected ring buffer pulled directly by ac_dsound.c's AAudio callback (zero JIT calls
+ * on the real-time audio thread).
  */
 #define _GNU_SOURCE
 #include "tmrt.h"
@@ -14,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -25,10 +28,13 @@ extern int  tm_parallel_jit_enabled(void);
 #define XA_MAX_VOICES  128
 #define XA_MAX_BUFS    64
 #define XA_MAX_ENG_CBS 8
-#define XA_RING_FRAMES 16384  /* power of two (~341 ms stereo float ring) */
+#define XA_MAX_SENDS   8
+#define XA_MAX_CH      8
+#define XA_RING_FRAMES 32768  /* power of two (~682 ms stereo float ring) */
 #define XA_RING_MASK   (XA_RING_FRAMES - 1)
-#define XA_QUANTUM     256    /* 5.33 ms per Wwise/XAudio2 pass */
-#define XA_TARGET_Q    3072   /* ~64 ms target buffer ahead of AAudio */
+#define XA_QUANTUM     256    /* 5.33 ms per DARE/XAudio2 pass */
+#define XA_TARGET_Q    1920   /* ~40 ms ahead of AAudio (< half of DARE's 90 ms ring buffer) */
+#define XA_END_OF_STREAM 0x0040u
 
 typedef struct {
     uint32_t data_va;
@@ -37,16 +43,29 @@ typedef struct {
     uint32_t play_begin, play_len;
     uint32_t loop_begin, loop_len, loop_count;
     uint32_t context;
+    int started;
 } xa_buf_t;
 
 typedef struct {
-    int used, kind;           /* 1 = source, 2 = submix, 3 = master */
+    uint32_t dest_obj;            /* COM guest VA of destination voice (0 = default master) */
+    int has_matrix;
+    int src_ch;
+    float mat_l[XA_MAX_CH];       /* downmixed left gain per source channel */
+    float mat_r[XA_MAX_CH];       /* downmixed right gain per source channel */
+} xa_send_t;
+
+typedef struct {
+    int used, kind;               /* 1 = source, 2 = submix, 3 = master */
+    uint32_t obj_va;
     int playing;
     int channels, sample_rate, bits_per_sample, is_float;
     float volume;
     float freq_ratio;
-    float gain_l, gain_r;
+    float ch_vol[XA_MAX_CH];
+    xa_send_t sends[XA_MAX_SENDS];
+    int n_sends;
     uint32_t callback;
+    double samples_played_f;
     uint64_t samples_played;
     xa_buf_t q[XA_MAX_BUFS];
     int qh, qn;
@@ -56,7 +75,10 @@ typedef struct {
 
 static pthread_mutex_t g_xamu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t g_ring_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  g_ring_cv = PTHREAD_COND_INITIALIZER;
+static int g_worker_sleeping = 0;
 static xa_voice_t g_voices[XA_MAX_VOICES];
+static uint32_t g_master_obj;
 static uint32_t g_eng_cbs[XA_MAX_ENG_CBS];
 static int g_eng_cb_n;
 static volatile int g_xa_running;
@@ -64,18 +86,12 @@ static int g_xa_worker_started;
 
 static float g_ring[XA_RING_FRAMES * 2];
 static uint32_t g_ring_r, g_ring_w;
+static uint32_t g_ring_qmin = XA_RING_FRAMES, g_ring_qmax = 0, g_ring_underruns = 0;
 
 static tm_com_class c_xa2, c_xa_master, c_xa_submix, c_xa_source;
 
 static float u32_to_f32(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 static uint32_t f32_to_u32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
-
-static uint32_t ring_queued(void) {
-    pthread_mutex_lock(&g_ring_mu);
-    uint32_t q = g_ring_w - g_ring_r;
-    pthread_mutex_unlock(&g_ring_mu);
-    return q;
-}
 
 static void ring_push(const float *frames, uint32_t n) {
     pthread_mutex_lock(&g_ring_mu);
@@ -87,6 +103,8 @@ static void ring_push(const float *frames, uint32_t n) {
         g_ring[idx * 2 + 1] = frames[i * 2 + 1];
     }
     g_ring_w += n;
+    uint32_t q = g_ring_w - g_ring_r;
+    if (q > g_ring_qmax) g_ring_qmax = q;
     pthread_mutex_unlock(&g_ring_mu);
 }
 
@@ -94,6 +112,8 @@ static void ring_push(const float *frames, uint32_t n) {
 void fc3_xaudio2_mix(float *out, uint32_t frames) {
     pthread_mutex_lock(&g_ring_mu);
     uint32_t avail = g_ring_w - g_ring_r;
+    if (avail < g_ring_qmin) g_ring_qmin = avail;
+    if (avail < frames && g_ring_w > 0) g_ring_underruns++;
     uint32_t take = frames < avail ? frames : avail;
     for (uint32_t i = 0; i < take; i++) {
         uint32_t idx = (g_ring_r + i) & XA_RING_MASK;
@@ -101,7 +121,115 @@ void fc3_xaudio2_mix(float *out, uint32_t frames) {
         out[i * 2 + 1] += g_ring[idx * 2 + 1];
     }
     g_ring_r += take;
+    if (g_worker_sleeping && (g_ring_w - g_ring_r) < XA_TARGET_Q) {
+        g_worker_sleeping = 0;
+        pthread_cond_signal(&g_ring_cv);
+    }
     pthread_mutex_unlock(&g_ring_mu);
+}
+
+static xa_voice_t *find_voice_by_obj_locked(uint32_t obj_va) {
+    if (!obj_va) obj_va = g_master_obj;
+    if (!obj_va) return NULL;
+    for (int i = 0; i < XA_MAX_VOICES; i++)
+        if (g_voices[i].used && g_voices[i].obj_va == obj_va) return &g_voices[i];
+    return NULL;
+}
+
+static void init_default_matrix(xa_send_t *sd, int src_ch) {
+    if (src_ch < 1) src_ch = 1;
+    if (src_ch > XA_MAX_CH) src_ch = XA_MAX_CH;
+    sd->src_ch = src_ch;
+    for (int s = 0; s < XA_MAX_CH; s++) { sd->mat_l[s] = 0.0f; sd->mat_r[s] = 0.0f; }
+    if (src_ch == 1) {
+        sd->mat_l[0] = 1.0f; sd->mat_r[0] = 1.0f;
+    } else {
+        sd->mat_l[0] = 1.0f; sd->mat_r[1] = 1.0f;
+        if (src_ch >= 3) { sd->mat_l[2] = 0.7071f; sd->mat_r[2] = 0.7071f; } /* Center */
+        if (src_ch >= 4) { sd->mat_l[3] = 0.5f;    sd->mat_r[3] = 0.5f; }    /* LFE */
+        if (src_ch >= 5) { sd->mat_l[4] = 0.7071f; }                          /* SL/BL */
+        if (src_ch >= 6) { sd->mat_r[5] = 0.7071f; }                          /* SR/BR */
+        if (src_ch >= 7) { sd->mat_l[6] = 0.7071f; }
+        if (src_ch >= 8) { sd->mat_r[7] = 0.7071f; }
+    }
+}
+
+/* Compute effective stereo (L, R) weights per source channel across this voice's send graph. */
+static float submix_bus_gain_locked(uint32_t obj_va, int depth) {
+    if (depth > 4) return 1.0f;
+    xa_voice_t *dv = find_voice_by_obj_locked(obj_va);
+    if (!dv) return 1.0f;
+    float vol = dv->volume;
+    if (dv->kind == 3) return vol; /* master */
+    if (dv->n_sends <= 0) return vol * submix_bus_gain_locked(g_master_obj, depth + 1);
+    float acc = 0.0f;
+    for (int i = 0; i < dv->n_sends; i++) {
+        xa_send_t *sd = &dv->sends[i];
+        float m = 0.0f;
+        int nc = sd->src_ch > 0 ? sd->src_ch : 2;
+        if (nc > XA_MAX_CH) nc = XA_MAX_CH;
+        for (int s = 0; s < nc; s++) {
+            float g = 0.5f * (fabsf(sd->mat_l[s]) + fabsf(sd->mat_r[s]));
+            if (g > m) m = g;
+        }
+        if (!sd->has_matrix) m = 1.0f;
+        acc += m * submix_bus_gain_locked(sd->dest_obj, depth + 1);
+    }
+    if (acc > 2.0f) acc = 2.0f;
+    return vol * acc;
+}
+
+static void voice_effective_gains_locked(const xa_voice_t *v, float out_l[XA_MAX_CH], float out_r[XA_MAX_CH]) {
+    int nc = v->channels > 0 ? v->channels : 1;
+    if (nc > XA_MAX_CH) nc = XA_MAX_CH;
+    for (int s = 0; s < XA_MAX_CH; s++) { out_l[s] = 0.0f; out_r[s] = 0.0f; }
+
+    if (v->n_sends <= 0) {
+        xa_send_t def;
+        init_default_matrix(&def, nc);
+        float dg = submix_bus_gain_locked(g_master_obj, 0);
+        for (int s = 0; s < nc; s++) {
+            float cv = v->volume * v->ch_vol[s] * dg;
+            out_l[s] = def.mat_l[s] * cv;
+            out_r[s] = def.mat_r[s] * cv;
+        }
+        return;
+    }
+
+    for (int i = 0; i < v->n_sends; i++) {
+        const xa_send_t *sd = &v->sends[i];
+        float dg = submix_bus_gain_locked(sd->dest_obj, 0);
+        for (int s = 0; s < nc; s++) {
+            float cv = v->volume * v->ch_vol[s] * dg;
+            out_l[s] += sd->mat_l[s] * cv;
+            out_r[s] += sd->mat_r[s] * cv;
+        }
+    }
+}
+
+static void apply_send_list_locked(xa_voice_t *v, uint32_t pSendList) {
+    v->n_sends = 0;
+    if (!pSendList) {
+        /* NULL send list in XAudio2 = default single send to mastering voice. */
+        v->sends[0].dest_obj = g_master_obj;
+        v->sends[0].has_matrix = 0;
+        init_default_matrix(&v->sends[0], v->channels);
+        v->n_sends = 1;
+        return;
+    }
+    /* XAUDIO2_VOICE_SENDS (x86, #pragma pack(1), 8 bytes): UINT32 SendCount +0, pSends +4.
+     * XAUDIO2_SEND_DESCRIPTOR (x86, 8 bytes): UINT32 Flags +0, IXAudio2Voice *pOutputVoice +4. */
+    uint32_t cnt = rd32(pSendList + 0);
+    uint32_t arr = rd32(pSendList + 4);
+    if (cnt > XA_MAX_SENDS) cnt = XA_MAX_SENDS;
+    if (cnt == 0 || !arr) return;
+    for (uint32_t i = 0; i < cnt; i++) {
+        uint32_t dest = rd32(arr + i * 8u + 4u);
+        v->sends[v->n_sends].dest_obj = dest;
+        v->sends[v->n_sends].has_matrix = 0;
+        init_default_matrix(&v->sends[v->n_sends], v->channels);
+        v->n_sends++;
+    }
 }
 
 static float xa_read_sample(const xa_voice_t *v, const uint8_t *d, uint32_t bytes, uint32_t frame, int ch) {
@@ -169,49 +297,93 @@ static int xa_eng_cb_alive(uint32_t cb) {
     return ok;
 }
 
+typedef struct { uint32_t cb, ctx; int slot; } xa_ev_cb_t;
+
 static void *xa_worker_main(void *arg) {
     (void)arg;
+    setpriority(PRIO_PROCESS, 0, -14);
     tm_thread_attach_worker(1u << 20);
-    TM_INFO("[xaudio2] worker thread started (%d Hz stereo, quantum %d)", XA_RATE, XA_QUANTUM);
+    TM_INFO("[xaudio2] worker thread started (%d Hz stereo, quantum %d, target_q %d)", XA_RATE, XA_QUANTUM, XA_TARGET_Q);
 
     float mix[XA_QUANTUM * 2];
     uint32_t pass_eng[XA_MAX_ENG_CBS];
     uint32_t pass_vcb[XA_MAX_VOICES];
     uint32_t pass_vreq[XA_MAX_VOICES];
-    struct { uint32_t cb, ctx; } done_cbs[64];
+    xa_ev_cb_t start_cbs[XA_MAX_VOICES];
+    xa_ev_cb_t ev_cbs[128];
 
-    float peak = 0.0f;
+    float peak = 0.0f, raw_peak = 0.0f;
     uint64_t stat_frames = 0, stat_cbs = 0;
     struct timespec last_log;
     clock_gettime(CLOCK_MONOTONIC, &last_log);
 
     for (;;) {
         if (!g_xa_running) { usleep(10000); continue; }
-        if (ring_queued() >= XA_TARGET_Q) { usleep(2000); goto maybe_log; }
+        /* Wait until AAudio drains the ring below XA_TARGET_Q (40 ms, < half of DARE's 90 ms
+         * circular streaming buffer). Because AAudio pulls at an exact hardware-paced 48.0 kHz,
+         * this naturally paces XAudio2 passes at exact real time with zero drift or underruns. */
+        pthread_mutex_lock(&g_ring_mu);
+        if ((g_ring_w - g_ring_r) >= XA_TARGET_Q) {
+            struct timespec ts;
+            clock_gettime(CLOCK_REALTIME, &ts);
+            ts.tv_nsec += 5000000L;
+            if (ts.tv_nsec >= 1000000000L) { ts.tv_sec += 1; ts.tv_nsec -= 1000000000L; }
+            g_worker_sleeping = 1;
+            pthread_cond_timedwait(&g_ring_cv, &g_ring_mu, &ts);
+            g_worker_sleeping = 0;
+            uint32_t q_after = g_ring_w - g_ring_r;
+            pthread_mutex_unlock(&g_ring_mu);
+            if (q_after >= XA_TARGET_Q) goto maybe_log;
+        } else {
+            pthread_mutex_unlock(&g_ring_mu);
+        }
 
-        int n_eng = 0, n_pv = 0;
+        int n_eng = 0, n_pv = 0, n_start = 0;
         pthread_mutex_lock(&g_xamu);
         for (int i = 0; i < g_eng_cb_n && n_eng < XA_MAX_ENG_CBS; i++)
             if (g_eng_cbs[i] >= 0x10000u) pass_eng[n_eng++] = g_eng_cbs[i];
         for (int i = 0; i < XA_MAX_VOICES; i++) {
-            const xa_voice_t *v = &g_voices[i];
-            if (!v->used || v->kind != 1 || !v->playing || v->callback < 0x10000u) continue;
-            int bps = (v->bits_per_sample / 8) * (v->channels > 0 ? v->channels : 1);
-            if (bps <= 0) bps = 4;
-            pass_vcb[n_pv] = v->callback;
-            pass_vreq[n_pv] = (uint32_t)(XA_QUANTUM * bps);
-            n_pv++;
+            xa_voice_t *v = &g_voices[i];
+            if (!v->used || v->kind != 1 || !v->playing) continue;
+            if (v->callback >= 0x10000u) {
+                int bps = (v->bits_per_sample / 8) * (v->channels > 0 ? v->channels : 1);
+                if (bps <= 0) bps = 4;
+                uint32_t req_frames = (uint32_t)(((uint64_t)XA_QUANTUM * (uint64_t)(v->sample_rate > 0 ? v->sample_rate : XA_RATE) + XA_RATE - 1) / XA_RATE);
+                pass_vcb[n_pv] = v->callback;
+                pass_vreq[n_pv] = req_frames * (uint32_t)bps;
+                n_pv++;
+            }
         }
         pthread_mutex_unlock(&g_xamu);
 
-        /* Fire pass-start callbacks so Wwise/Dunia can submit PCM buffers for this quantum. */
+        /* Fire pass-start callbacks so DARE/Wwise can submit PCM buffers for this quantum. */
         for (int i = 0; i < n_eng; i++)
             if (xa_eng_cb_alive(pass_eng[i])) xa_call_cb1(pass_eng[i], 0);
         for (int i = 0; i < n_pv; i++)
             if (xa_voice_cb_alive(pass_vcb[i])) xa_call_cb2(pass_vcb[i], 0, pass_vreq[i]);
 
+        /* Fire OnBufferStart BEFORE mixing frame 0 so DARE captures start_samples == exact
+         * buffer start (0) rather than 170 samples late after quantum 0. */
+        pthread_mutex_lock(&g_xamu);
+        for (int vi = 0; vi < XA_MAX_VOICES; vi++) {
+            xa_voice_t *v = &g_voices[vi];
+            if (!v->used || v->kind != 1 || !v->playing || v->qn == 0) continue;
+            xa_buf_t *b = &v->q[v->qh];
+            if (!b->started && b->data_va >= 0x10000u && b->data_va < 0xF0000000u && b->bytes > 0) {
+                b->started = 1;
+                if (v->callback >= 0x10000u && n_start < XA_MAX_VOICES) {
+                    start_cbs[n_start++] = (xa_ev_cb_t){ v->callback, b->context, 3 }; /* OnBufferStart */
+                }
+            }
+        }
+        pthread_mutex_unlock(&g_xamu);
+        for (int i = 0; i < n_start; i++) {
+            if (xa_voice_cb_alive(start_cbs[i].cb)) xa_call_cb2(start_cbs[i].cb, 3, start_cbs[i].ctx);
+            stat_cbs++;
+        }
+
         memset(mix, 0, sizeof mix);
-        int ndone = 0;
+        int nev = 0;
         int any_data = 0;
 
         pthread_mutex_lock(&g_xamu);
@@ -220,29 +392,47 @@ static void *xa_worker_main(void *arg) {
             if (!v->used || v->kind != 1 || !v->playing || v->qn == 0) continue;
             int bps = (v->bits_per_sample / 8) * (v->channels > 0 ? v->channels : 1);
             if (bps <= 0) continue;
+            int nc = v->channels > 0 ? v->channels : 1;
+            if (nc > XA_MAX_CH) nc = XA_MAX_CH;
             double step = ((double)(v->sample_rate > 0 ? v->sample_rate : XA_RATE) * (double)v->freq_ratio) / (double)XA_RATE;
             if (step < 0.01) step = 0.01;
             if (step > 16.0) step = 16.0;
-            float gl = v->volume * v->gain_l, gr = v->volume * v->gain_r;
+
+            float eff_l[XA_MAX_CH], eff_r[XA_MAX_CH];
+            voice_effective_gains_locked(v, eff_l, eff_r);
             any_data = 1;
 
             int f = 0, guard = 0;
-            while (f < XA_QUANTUM && v->qn > 0 && guard++ < XA_QUANTUM + XA_MAX_BUFS * 2) {
+            while (f < XA_QUANTUM && v->qn > 0 && guard++ < XA_QUANTUM + XA_MAX_BUFS * 4) {
                 xa_buf_t *b = &v->q[v->qh];
                 uint32_t total = b->bytes / (uint32_t)bps;
                 uint32_t end = (b->play_len && b->play_begin + b->play_len <= total)
                                ? (b->play_begin + b->play_len) : total;
-                uint32_t fi = (uint32_t)v->cur_pos;
-                if (fi >= end || b->data_va < 0x10000u || b->data_va >= 0xF0000000u) {
-                    if (v->loops_left > 0 && b->data_va >= 0x10000u && end > b->loop_begin) {
-                        if (v->loops_left < 255) v->loops_left--;
-                        v->cur_pos = (double)b->loop_begin;
-                        continue;
+                uint32_t loop_end = (v->loops_left > 0 && b->loop_len && b->loop_begin + b->loop_len <= total)
+                                    ? (b->loop_begin + b->loop_len) : end;
+                if (!b->started && b->data_va >= 0x10000u && b->data_va < 0xF0000000u && end > 0) {
+                    b->started = 1;
+                    if (v->callback >= 0x10000u && nev < 128) {
+                        ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, b->context, 3 }; /* OnBufferStart (chained buf) */
                     }
-                    if (v->callback >= 0x10000u && ndone < 64) {
-                        done_cbs[ndone].cb = v->callback;
-                        done_cbs[ndone].ctx = b->context;
-                        ndone++;
+                }
+                uint32_t fi = (uint32_t)v->cur_pos;
+                if (v->loops_left > 0 && b->data_va >= 0x10000u && b->data_va < 0xF0000000u && loop_end > b->loop_begin && fi >= loop_end) {
+                    if (v->loops_left < 255) v->loops_left--;
+                    v->cur_pos = (double)b->loop_begin + (v->cur_pos - (double)loop_end);
+                    if (v->cur_pos < (double)b->loop_begin || v->cur_pos >= (double)loop_end) v->cur_pos = (double)b->loop_begin;
+                    if (v->callback >= 0x10000u && nev < 128) {
+                        ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, b->context, 5 }; /* OnLoopEnd */
+                    }
+                    continue;
+                }
+                if (fi >= end || b->data_va < 0x10000u || b->data_va >= 0xF0000000u) {
+                    uint32_t bflags = b->flags;
+                    if (v->callback >= 0x10000u && nev < 128) {
+                        ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, b->context, 4 }; /* OnBufferEnd */
+                    }
+                    if ((bflags & XA_END_OF_STREAM) && v->callback >= 0x10000u && nev < 128) {
+                        ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, 0, 2 }; /* OnStreamEnd */
                     }
                     v->qh = (v->qh + 1) % XA_MAX_BUFS;
                     v->qn--;
@@ -251,12 +441,28 @@ static void *xa_worker_main(void *arg) {
                     continue;
                 }
                 const uint8_t *d = G2H(b->data_va);
-                float sl = xa_read_sample(v, d, b->bytes, fi, 0);
-                float sr = v->channels >= 2 ? xa_read_sample(v, d, b->bytes, fi, 1) : sl;
-                mix[f * 2 + 0] += sl * gl;
-                mix[f * 2 + 1] += sr * gr;
+                uint32_t fi1 = fi + 1u;
+                if (fi1 >= end) {
+                    fi1 = (v->loops_left > 0 && b->loop_begin < end) ? b->loop_begin : fi;
+                } else if (v->loops_left > 0 && loop_end > b->loop_begin && fi1 >= loop_end) {
+                    fi1 = b->loop_begin;
+                }
+                float frac = (float)(v->cur_pos - (double)fi);
+                float ml = 0.0f, mr = 0.0f;
+                for (int s = 0; s < nc; s++) {
+                    float s0 = xa_read_sample(v, d, b->bytes, fi, s);
+                    float s1 = (fi1 == fi) ? s0 : xa_read_sample(v, d, b->bytes, fi1, s);
+                    float smp = s0 + (s1 - s0) * frac;
+                    float as = fabsf(smp);
+                    if (as > raw_peak) raw_peak = as;
+                    ml += smp * eff_l[s];
+                    mr += smp * eff_r[s];
+                }
+                mix[f * 2 + 0] += ml;
+                mix[f * 2 + 1] += mr;
                 v->cur_pos += step;
-                v->samples_played++;
+                v->samples_played_f += step;
+                v->samples_played = (uint64_t)v->samples_played_f;
                 f++;
             }
             /* Retire any buffer finished on the exact last frame immediately. */
@@ -265,16 +471,24 @@ static void *xa_worker_main(void *arg) {
                 uint32_t total = b->bytes / (uint32_t)bps;
                 uint32_t end = (b->play_len && b->play_begin + b->play_len <= total)
                                ? (b->play_begin + b->play_len) : total;
-                if ((uint32_t)v->cur_pos < end && b->data_va >= 0x10000u) break;
-                if (v->loops_left > 0 && b->data_va >= 0x10000u && end > b->loop_begin) {
+                uint32_t loop_end = (v->loops_left > 0 && b->loop_len && b->loop_begin + b->loop_len <= total)
+                                    ? (b->loop_begin + b->loop_len) : end;
+                if (v->loops_left > 0 && b->data_va >= 0x10000u && b->data_va < 0xF0000000u && loop_end > b->loop_begin && (uint32_t)v->cur_pos >= loop_end) {
                     if (v->loops_left < 255) v->loops_left--;
-                    v->cur_pos = (double)b->loop_begin;
+                    v->cur_pos = (double)b->loop_begin + (v->cur_pos - (double)loop_end);
+                    if (v->cur_pos < (double)b->loop_begin || v->cur_pos >= (double)loop_end) v->cur_pos = (double)b->loop_begin;
+                    if (v->callback >= 0x10000u && nev < 128) {
+                        ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, b->context, 5 }; /* OnLoopEnd */
+                    }
                     break;
                 }
-                if (v->callback >= 0x10000u && ndone < 64) {
-                    done_cbs[ndone].cb = v->callback;
-                    done_cbs[ndone].ctx = b->context;
-                    ndone++;
+                if ((uint32_t)v->cur_pos < end && b->data_va >= 0x10000u && b->data_va < 0xF0000000u) break;
+                uint32_t bflags = b->flags;
+                if (v->callback >= 0x10000u && nev < 128) {
+                    ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, b->context, 4 }; /* OnBufferEnd */
+                }
+                if ((bflags & XA_END_OF_STREAM) && v->callback >= 0x10000u && nev < 128) {
+                    ev_cbs[nev++] = (xa_ev_cb_t){ v->callback, 0, 2 }; /* OnStreamEnd */
                 }
                 v->qh = (v->qh + 1) % XA_MAX_BUFS;
                 v->qn--;
@@ -293,9 +507,11 @@ static void *xa_worker_main(void *arg) {
             stat_frames += XA_QUANTUM;
         }
 
-        for (int i = 0; i < ndone; i++) {
-            if (xa_voice_cb_alive(done_cbs[i].cb))
-                xa_call_cb2(done_cbs[i].cb, 4, done_cbs[i].ctx); /* OnBufferEnd */
+        for (int i = 0; i < nev; i++) {
+            if (xa_voice_cb_alive(ev_cbs[i].cb)) {
+                if (ev_cbs[i].slot == 2) xa_call_cb1(ev_cbs[i].cb, 2);
+                else xa_call_cb2(ev_cbs[i].cb, ev_cbs[i].slot, ev_cbs[i].ctx);
+            }
             stat_cbs++;
         }
         for (int i = 0; i < n_pv; i++)
@@ -310,10 +526,17 @@ static void *xa_worker_main(void *arg) {
         clock_gettime(CLOCK_MONOTONIC, &now);
         double dt = (double)(now.tv_sec - last_log.tv_sec) + (double)(now.tv_nsec - last_log.tv_nsec) * 1e-9;
         if (dt >= 10.0) {
-            TM_INFO("[xaudio2] last %.1fs: peak %.3f frames %llu cbs %llu ring %u",
-                    dt, peak, (unsigned long long)stat_frames, (unsigned long long)stat_cbs, ring_queued());
+            pthread_mutex_lock(&g_ring_mu);
+            uint32_t qnow = g_ring_w - g_ring_r, qmin = g_ring_qmin, qmax = g_ring_qmax, ur = g_ring_underruns;
+            g_ring_qmin = qnow; g_ring_qmax = qnow; g_ring_underruns = 0;
+            pthread_mutex_unlock(&g_ring_mu);
+            double khz = dt > 0.0 ? ((double)stat_frames / dt) * 1e-3 : 0.0;
+            TM_INFO("[xaudio2] last %.1fs: peak %.3f (raw %.3f) frames %llu (%.1fkHz) cbs %llu q %u..%u now=%u ur=%u",
+                    dt, peak, raw_peak, (unsigned long long)stat_frames, khz,
+                    (unsigned long long)stat_cbs, qmin, qmax, qnow, ur);
             last_log = now;
             peak = 0.0f;
+            raw_peak = 0.0f;
             stat_frames = stat_cbs = 0;
         }
     }
@@ -344,8 +567,7 @@ static xa_voice_t *alloc_voice(int kind) {
             v->bits_per_sample = 16;
             v->volume = 1.0f;
             v->freq_ratio = 1.0f;
-            v->gain_l = 1.0f;
-            v->gain_r = 1.0f;
+            for (int c = 0; c < XA_MAX_CH; c++) v->ch_vol[c] = 1.0f;
             pthread_mutex_unlock(&g_xamu);
             return v;
         }
@@ -368,6 +590,20 @@ static void xv_GetVoiceDetails(void) {
     }
     RET(0, 2);
 }
+static void xv_SetOutputVoices(void) {
+    xa_voice_t *v = voice_of(ARG(0));
+    uint32_t pSendList = ARG(1);
+    if (v) {
+        pthread_mutex_lock(&g_xamu);
+        apply_send_list_locked(v, pSendList);
+        pthread_mutex_unlock(&g_xamu);
+        static int sl_log = 0;
+        if (sl_log++ < 12)
+            TM_INFO("[xaudio2] SetOutputVoices(v=%08X kind=%d n_sends=%d d0=%08X)",
+                    ARG(0), v->kind, v->n_sends, v->n_sends > 0 ? v->sends[0].dest_obj : 0);
+    }
+    RET(0, 2);
+}
 static void xv_ok2(void) { RET(0, 2); }
 static void xv_ok3(void) { RET(0, 3); }
 static void xv_ok4(void) { RET(0, 4); }
@@ -377,7 +613,12 @@ static void xv_GetFilterParameters(void) { if (ARG(1)) memset(G2H(ARG(1)), 0, 12
 static void xv_GetOutputFilterParameters(void) { if (ARG(2)) memset(G2H(ARG(2)), 0, 12); RET(0, 3); }
 static void xv_SetVolume(void) {
     xa_voice_t *v = voice_of(ARG(0));
-    if (v) v->volume = u32_to_f32(ARG(1));
+    float vol = u32_to_f32(ARG(1));
+    if (v) {
+        pthread_mutex_lock(&g_xamu);
+        v->volume = vol;
+        pthread_mutex_unlock(&g_xamu);
+    }
     RET(0, 3);
 }
 static void xv_GetVolume(void) {
@@ -389,8 +630,10 @@ static void xv_SetChannelVolumes(void) {
     xa_voice_t *v = voice_of(ARG(0));
     uint32_t n = ARG(1), p = ARG(2);
     if (v && p && n >= 1) {
-        v->gain_l = u32_to_f32(rd32(p));
-        v->gain_r = n >= 2 ? u32_to_f32(rd32(p + 4)) : v->gain_l;
+        pthread_mutex_lock(&g_xamu);
+        for (uint32_t i = 0; i < n && i < XA_MAX_CH; i++)
+            v->ch_vol[i] = u32_to_f32(rd32(p + i * 4u));
+        pthread_mutex_unlock(&g_xamu);
     }
     RET(0, 4);
 }
@@ -399,23 +642,66 @@ static void xv_GetChannelVolumes(void) {
     uint32_t n = ARG(1), p = ARG(2);
     if (p) {
         for (uint32_t i = 0; i < n; i++)
-            wr32(p + i * 4, f32_to_u32(v ? (i == 0 ? v->gain_l : v->gain_r) : 1.0f));
+            wr32(p + i * 4, f32_to_u32(v && i < XA_MAX_CH ? v->ch_vol[i] : 1.0f));
     }
     RET(0, 3);
 }
 static void xv_SetOutputMatrix(void) {
-    /* (this, pDestVoice, SrcCh, DstCh, pLevelMatrix, OperationSet) */
+    /* (this, pDestVoice, SrcCh, DstCh, pLevelMatrix, OperationSet)
+     * Matrix layout (row-major): pLevelMatrix[dst_ch * SrcCh + src_ch].
+     * Downmix multi-channel destinations (5.1/7.1) to stereo per-destination send without
+     * clobbering other sends on the same voice (e.g. main dry bus vs low-level reverb aux). */
     xa_voice_t *v = voice_of(ARG(0));
-    uint32_t src = ARG(2), dst = ARG(3), mva = ARG(4);
+    uint32_t dest = ARG(1), src = ARG(2), dst = ARG(3), mva = ARG(4);
     if (v && mva && src >= 1 && dst >= 1 && src <= 16 && dst <= 16) {
-        float l = 0.0f, r = 0.0f;
-        for (uint32_t s = 0; s < src; s++) {
-            l += u32_to_f32(rd32(mva + (0 * src + s) * 4));
-            r += dst >= 2 ? u32_to_f32(rd32(mva + (1 * src + s) * 4)) : u32_to_f32(rd32(mva + (0 * src + s) * 4));
+        if (dest == 0) dest = g_master_obj;
+        pthread_mutex_lock(&g_xamu);
+        xa_send_t *sd = NULL;
+        for (int i = 0; i < v->n_sends; i++) {
+            if (v->sends[i].dest_obj == dest || (v->sends[i].dest_obj == 0 && dest == g_master_obj)) {
+                sd = &v->sends[i];
+                break;
+            }
         }
-        if (src > 1) { l /= (float)src; r /= (float)src; }
-        v->gain_l = l;
-        v->gain_r = r;
+        if (!sd && v->n_sends < XA_MAX_SENDS) {
+            sd = &v->sends[v->n_sends++];
+            memset(sd, 0, sizeof *sd);
+            sd->dest_obj = dest;
+        }
+        if (sd) {
+            sd->has_matrix = 1;
+            sd->src_ch = (int)(src > XA_MAX_CH ? XA_MAX_CH : src);
+            for (int s = 0; s < XA_MAX_CH; s++) { sd->mat_l[s] = 0.0f; sd->mat_r[s] = 0.0f; }
+            for (uint32_t s = 0; s < src && s < XA_MAX_CH; s++) {
+                float fl = 0.0f, fr = 0.0f;
+                for (uint32_t d = 0; d < dst; d++) {
+                    float w = u32_to_f32(rd32(mva + (d * src + s) * 4u));
+                    if (w == 0.0f) continue;
+                    if (dst == 1) {
+                        fl += w; fr += w;
+                    } else if (d == 0) {
+                        fl += w;                       /* FL */
+                    } else if (d == 1) {
+                        fr += w;                       /* FR */
+                    } else if (d == 2) {
+                        fl += w * 0.7071f; fr += w * 0.7071f; /* FC (dialogue/center) */
+                    } else if (d == 3) {
+                        fl += w * 0.5f;    fr += w * 0.5f;    /* LFE */
+                    } else if ((d & 1u) == 0) {
+                        fl += w * 0.7071f;             /* SL / BL */
+                    } else {
+                        fr += w * 0.7071f;             /* SR / BR */
+                    }
+                }
+                sd->mat_l[s] = fl;
+                sd->mat_r[s] = fr;
+            }
+            static int mx_log = 0;
+            if (mx_log++ < 16)
+                TM_INFO("[xaudio2] SetOutputMatrix(v=%08X->%08X %ux%u) s0=(%.3f,%.3f) s1=(%.3f,%.3f)",
+                        ARG(0), dest, src, dst, sd->mat_l[0], sd->mat_r[0], sd->mat_l[1], sd->mat_r[1]);
+        }
+        pthread_mutex_unlock(&g_xamu);
     }
     RET(0, 6);
 }
@@ -427,7 +713,7 @@ static void xv_GetOutputMatrix(void) {
 static void xv_DestroyVoice(void) {
     xa_voice_t *v = voice_of(ARG(0));
     pthread_mutex_lock(&g_xamu);
-    if (v) { v->playing = 0; v->qn = 0; v->used = 0; }
+    if (v) { v->playing = 0; v->qn = 0; v->used = 0; v->obj_va = 0; }
     pthread_mutex_unlock(&g_xamu);
     RET(0, 1);
 }
@@ -467,8 +753,14 @@ static void xsv_SubmitSourceBuffer(void) {
         b->loop_len   = rd32(bp + 24);
         b->loop_count = rd32(bp + 28);
         b->context    = rd32(bp + 32);
+        b->started    = 0;
         if (v->qn == 0) { v->cur_pos = (double)b->play_begin; v->loops_left = b->loop_count; }
         v->qn++;
+        static int sb_log = 0;
+        if (sb_log++ < 12)
+            TM_INFO("[xaudio2] SubmitSourceBuffer(v=%08X bytes=%u flags=%#x play=%u+%u loop=%u+%u x%u ctx=%08X)",
+                    ARG(0), b->bytes, b->flags, b->play_begin, b->play_len,
+                    b->loop_begin, b->loop_len, b->loop_count, b->context);
     }
     pthread_mutex_unlock(&g_xamu);
     RET(0, 3);
@@ -583,7 +875,7 @@ static void xa2_UnregisterForCallbacks(void) {
 }
 static void xa2_CreateSourceVoice(void) {
     /* (this, ppSourceVoice, pSourceFormat, Flags, MaxFreqRatio, pCallback, pSendList, pEffectChain) */
-    uint32_t pp = ARG(1), wfx = ARG(2), cb = ARG(5);
+    uint32_t pp = ARG(1), wfx = ARG(2), cb = ARG(5), send_list = ARG(6);
     xa_voice_t *v = alloc_voice(1);
     if (!v) RET(0x8007000Eu, 8);
     if (wfx) {
@@ -595,11 +887,15 @@ static void xa2_CreateSourceVoice(void) {
     }
     v->callback = cb;
     uint32_t obj = tm_com_new(&c_xa_source, v);
+    pthread_mutex_lock(&g_xamu);
+    v->obj_va = obj;
+    apply_send_list_locked(v, send_list);
+    pthread_mutex_unlock(&g_xamu);
     if (pp) wr32(pp, obj);
     static int sv_log = 0;
     if (sv_log++ < 8)
-        TM_INFO("[xaudio2] CreateSourceVoice -> %08X (%d ch %d Hz %d-bit %s cb=%08X)",
-                obj, v->channels, v->sample_rate, v->bits_per_sample, v->is_float ? "float" : "pcm", cb);
+        TM_INFO("[xaudio2] CreateSourceVoice -> %08X (%d ch %d Hz %d-bit %s cb=%08X sends=%d)",
+                obj, v->channels, v->sample_rate, v->bits_per_sample, v->is_float ? "float" : "pcm", cb, v->n_sends);
     RET(0, 8);
 }
 static void xa2_CreateSubmixVoice(void) {
@@ -608,7 +904,16 @@ static void xa2_CreateSubmixVoice(void) {
     if (!v) RET(0x8007000Eu, 8);
     v->channels = ARG(2) ? (int)ARG(2) : 2;
     v->sample_rate = ARG(3) ? (int)ARG(3) : XA_RATE;
-    if (ARG(1)) wr32(ARG(1), tm_com_new(&c_xa_submix, v));
+    uint32_t obj = tm_com_new(&c_xa_submix, v);
+    pthread_mutex_lock(&g_xamu);
+    v->obj_va = obj;
+    apply_send_list_locked(v, ARG(6));
+    pthread_mutex_unlock(&g_xamu);
+    if (ARG(1)) wr32(ARG(1), obj);
+    static int sm_log = 0;
+    if (sm_log++ < 8)
+        TM_INFO("[xaudio2] CreateSubmixVoice -> %08X (%d ch %d Hz stage=%u sends=%d)",
+                obj, v->channels, v->sample_rate, ARG(5), v->n_sends);
     RET(0, 8);
 }
 static void xa2_CreateMasteringVoice(void) {
@@ -618,6 +923,10 @@ static void xa2_CreateMasteringVoice(void) {
     v->channels = ARG(2) ? (int)ARG(2) : 2;
     v->sample_rate = ARG(3) ? (int)ARG(3) : XA_RATE;
     uint32_t obj = tm_com_new(&c_xa_master, v);
+    pthread_mutex_lock(&g_xamu);
+    v->obj_va = obj;
+    g_master_obj = obj;
+    pthread_mutex_unlock(&g_xamu);
     if (ARG(1)) wr32(ARG(1), obj);
     g_xa_running = 1;
     xa_ensure_worker();
@@ -640,7 +949,7 @@ static tm_shim_fn xa2_m[] = {
 };
 
 static tm_shim_fn xa_voice_m[] = {
-    xv_GetVoiceDetails, xv_ok2, xv_ok2, xv_ok3, xv_ok3,
+    xv_GetVoiceDetails, xv_SetOutputVoices, xv_ok2, xv_ok3, xv_ok3,
     xv_GetEffectState, xv_ok5, xv_ok4, xv_ok3, xv_GetFilterParameters,
     xv_ok4, xv_GetOutputFilterParameters, xv_SetVolume, xv_GetVolume,
     xv_SetChannelVolumes, xv_GetChannelVolumes, xv_SetOutputMatrix, xv_GetOutputMatrix,
@@ -648,7 +957,7 @@ static tm_shim_fn xa_voice_m[] = {
 };
 
 static tm_shim_fn xa_source_m[] = {
-    xv_GetVoiceDetails, xv_ok2, xv_ok2, xv_ok3, xv_ok3,
+    xv_GetVoiceDetails, xv_SetOutputVoices, xv_ok2, xv_ok3, xv_ok3,
     xv_GetEffectState, xv_ok5, xv_ok4, xv_ok3, xv_GetFilterParameters,
     xv_ok4, xv_GetOutputFilterParameters, xv_SetVolume, xv_GetVolume,
     xv_SetChannelVolumes, xv_GetChannelVolumes, xv_SetOutputMatrix, xv_GetOutputMatrix,
