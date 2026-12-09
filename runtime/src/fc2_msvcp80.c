@@ -219,6 +219,8 @@ typedef struct {
     size_t len_a, cap_a, pos_a;
     uint16_t *buf_w;
     size_t len_w, cap_w, pos_w;
+    uint32_t guest_buf_a;
+    size_t guest_cap_a;
     int32_t state;
     int32_t flags;
     int32_t width;
@@ -308,6 +310,7 @@ static void stream_free(uint32_t self) {
     if (id > 0 && id < MAX_STREAMS && g_streams[id].used) {
         free(g_streams[id].buf_a);
         free(g_streams[id].buf_w);
+        if (g_streams[id].guest_buf_a) tm_gfree(g_streams[id].guest_buf_a);
         memset(&g_streams[id], 0, sizeof g_streams[id]);
     }
     pthread_mutex_unlock(&g_stream_mu);
@@ -462,6 +465,133 @@ static void shim_ios_width_set64(void) {
     if (st) st->width = (int32_t)ARG(0);
     g_eax = (uint32_t)old; g_edx = (uint32_t)((uint64_t)old >> 32); g_esp += 12u; /* ret + int64 arg */
 }
+/* MSVC 2010 streambuf guest buffer bridge. The host stringstream remains
+ * authoritative; a guest mirror is refreshed on pointer access and committed
+ * when the put pointer advances. */
+static void stream_guest_a_ensure(fc2_stream *st, size_t need) {
+    if (!st) return;
+    if (need < 64) need = 64;
+    if (st->guest_cap_a < need) {
+        size_t cap = st->guest_cap_a ? st->guest_cap_a : 64;
+        while (cap < need) cap *= 2;
+        uint32_t p = tm_galloc((uint32_t)cap);
+        if (st->guest_buf_a) tm_gfree(st->guest_buf_a);
+        st->guest_buf_a = p;
+        st->guest_cap_a = cap;
+    }
+    if (st->guest_buf_a) {
+        if (st->len_a) memcpy(G2H(st->guest_buf_a), st->buf_a, st->len_a);
+        wr8(st->guest_buf_a + (uint32_t)st->len_a, 0);
+    }
+}
+static void stream_guest_a_commit(fc2_stream *st) {
+    if (!st || !st->guest_buf_a) return;
+    size_t need = st->len_a + 1;
+    if (need > st->cap_a) {
+        size_t cap = st->cap_a ? st->cap_a : 64;
+        while (cap < need) cap *= 2;
+        st->buf_a = realloc(st->buf_a, cap);
+        st->cap_a = cap;
+    }
+    if (st->len_a) memcpy(st->buf_a, G2H(st->guest_buf_a), st->len_a);
+    st->buf_a[st->len_a] = 0;
+}
+static void shim_sb_setbuf(void) { RET(g_ecx, 3); }
+static void shim_sb_sync(void) { stream_guest_a_commit(stream_from_obj(g_ecx)); RET(0, 0); }
+static void shim_sb_imbue(void) { RET(0, 1); }
+static void shim_sb_gptr(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    if (!st) RET(0, 0);
+    stream_guest_a_ensure(st, st->len_a + 1);
+    RET(st->guest_buf_a ? st->guest_buf_a + (uint32_t)st->pos_a : 0, 0);
+}
+static void shim_sb_pptr(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    if (!st) RET(0, 0);
+    stream_guest_a_commit(st);
+    stream_guest_a_ensure(st, st->len_a + 1);
+    RET(st->guest_buf_a ? st->guest_buf_a + (uint32_t)st->len_a : 0, 0);
+}
+static void shim_sb_pbump(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    if (st) {
+        int32_t n = (int32_t)ARG(0);
+        if (n < 0 && (size_t)(-n) > st->len_a) st->len_a = 0;
+        else st->len_a = (size_t)((int64_t)st->len_a + n);
+        stream_guest_a_commit(st);
+        stream_guest_a_ensure(st, st->len_a + 1);
+    }
+    RET(0, 1);
+}
+static void shim_sb_gbump(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    if (st) {
+        int32_t n = (int32_t)ARG(0);
+        if (n < 0 && (size_t)(-n) > st->pos_a) st->pos_a = 0;
+        else st->pos_a = (size_t)((int64_t)st->pos_a + n);
+        if (st->pos_a > st->len_a) st->pos_a = st->len_a;
+    }
+    RET(0, 1);
+}
+static void shim_sb_pninc(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    if (!st) RET(0, 0);
+    stream_guest_a_ensure(st, st->len_a + 2);
+    uint32_t p = st->guest_buf_a ? st->guest_buf_a + (uint32_t)st->len_a : 0;
+    st->len_a++;
+    RET(p, 0);
+}
+static void shim_sb_xsputn64(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    uint32_t src = ARG(0);
+    uint64_t count = (uint64_t)ARG(1) | ((uint64_t)ARG(2) << 32);
+    if (count > 0x7FFFFFFFu) count = 0x7FFFFFFFu;
+    if (st) {
+        stream_guest_a_commit(st);
+        if (src && count) stream_append_a(st, (const char *)G2H(src), (size_t)count);
+        stream_guest_a_ensure(st, st->len_a + 1);
+    }
+    RET64(count, 3);
+}
+static void shim_sb_xsgetn64(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    uint32_t dst = ARG(0);
+    uint64_t count = (uint64_t)ARG(1) | ((uint64_t)ARG(2) << 32);
+    if (count > 0x7FFFFFFFu) count = 0x7FFFFFFFu;
+    uint32_t got = 0;
+    if (st && dst && st->buf_a && st->pos_a < st->len_a) {
+        size_t avail = st->len_a - st->pos_a;
+        got = (uint32_t)(count < avail ? count : avail);
+        if (got) memcpy(G2H(dst), st->buf_a + st->pos_a, got);
+        st->pos_a += got;
+    }
+    RET64(got, 3);
+}
+static void shim_sb_showmanyc64(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    uint64_t n = st && st->len_a > st->pos_a ? st->len_a - st->pos_a : 0;
+    RET64(n, 0);
+}
+static void shim_sb_uflow(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    if (!st || !st->buf_a || st->pos_a >= st->len_a) RET(0xFFFFFFFFu, 0);
+    RET((uint8_t)st->buf_a[st->pos_a++], 0);
+}
+static void shim_sb_ctor(void) { RET(g_ecx, 0); }
+static void shim_sb_dtor(void) { RET(0, 0); }
+static void shim_ios_ctor(void) { RET(g_ecx, 0); }
+static void shim_ios_dtor(void) { RET(0, 0); }
+static void shim_ostream_ctor(void) {
+    uint32_t self = g_ecx;
+    if (self) wr32(self + 24, ARG(0)); /* basic_ios::rdbuf subobject */
+    RET(self, 2);
+}
+static void shim_ostream_dtor(void) { RET(0, 0); }
+static void shim_container_ctor(void) { RET(g_ecx, 0); }
+static void shim_container_dtor(void) { RET(0, 0); }
+static void shim_container_orphan(void) { RET(0, 0); }
+static void shim_flt_max(void) { RETC_ST0((double)FLT_MAX); }
+
 static void shim_lockit_ctor(void) { RET(g_ecx, 1); }
 static void shim_lockit_dtor(void) { RET(0, 0); }
 static void shim_xlength_error(void) { TM_WARN("MSVCP100!_Xlength_error(%s)", ARGS(0) ? ARGS(0) : ""); RETC(0); }
@@ -502,7 +632,34 @@ static void shim_sb_w_sputn(void) {
 }
 
 #define P(sym, fn) { "msvcp80.dll", sym, fn }, { "msvcp100.dll", sym, fn }
+#define P100(sym, fn) { "msvcp100.dll", sym, fn }
 static const tm_shim_def msvcp80_shims[] = {
+    /* MSVC10 streambuf / iostream / container surface used by FC3.dll */
+    P100("?setbuf@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEPAV12@PAD_J@Z", shim_sb_setbuf),
+    P100("?sync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEHXZ", shim_sb_sync),
+    P100("?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEXABVlocale@2@@Z", shim_sb_imbue),
+    P100("?gptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IBEPADXZ", shim_sb_gptr),
+    P100("?pbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEXH@Z", shim_sb_pbump),
+    P100("?gbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEXH@Z", shim_sb_gbump),
+    P100("?_Pninc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEPADXZ", shim_sb_pninc),
+    P100("??1?$basic_ostream@DU?$char_traits@D@std@@@std@@UAE@XZ", shim_ostream_dtor),
+    P100("??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAE@XZ", shim_sb_ctor),
+    P100("??1?$basic_ios@DU?$char_traits@D@std@@@std@@UAE@XZ", shim_ios_dtor),
+    P100("??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@PAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z", shim_ostream_ctor),
+    P100("??0?$basic_ios@DU?$char_traits@D@std@@@std@@IAE@XZ", shim_ios_ctor),
+    P100("??1_Container_base12@std@@QAE@XZ", shim_container_dtor),
+    P100("?_Orphan_all@_Container_base12@std@@QAEXXZ", shim_container_orphan),
+    P100("??0_Container_base12@std@@QAE@XZ", shim_container_ctor),
+    P100("?_Orphan_all@_Container_base0@std@@QAEXXZ", shim_container_orphan),
+    P100("?max@?$numeric_limits@M@std@@SAMXZ", shim_flt_max),
+    P100("?pptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IBEPADXZ", shim_sb_pptr),
+    P100("?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE_JPBD_J@Z", shim_sb_xsputn64),
+    P100("??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAE@XZ", shim_sb_dtor),
+    P100("?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAEXXZ", shim_sb_lock),
+    P100("?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAEXXZ", shim_sb_unlock),
+    P100("?showmanyc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE_JXZ", shim_sb_showmanyc64),
+    P100("?uflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEHXZ", shim_sb_uflow),
+    P100("?xsgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE_JPAD_J@Z", shim_sb_xsgetn64),
     /* MSVC10 additions */
     P("??0_Lockit@std@@QAE@H@Z", shim_lockit_ctor),
     P("??1_Lockit@std@@QAE@XZ", shim_lockit_dtor),
@@ -595,6 +752,7 @@ static const tm_shim_def msvcp80_shims[] = {
     P("?sputn@?$basic_streambuf@GU?$char_traits@G@std@@@std@@QAEHPBGH@Z", shim_sb_w_sputn),
 };
 #undef P
+#undef P100
 
 void fc2_msvcp80_register(void) {
     tm_register_shims(msvcp80_shims, sizeof msvcp80_shims / sizeof msvcp80_shims[0]);
@@ -606,6 +764,9 @@ void fc2_msvcp80_register(void) {
         "?npos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@2IB", npos_va);
     tm_register_data_import("msvcp100.dll",
         "?npos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@2IB", npos_va);
+    uint32_t badoff_va = tm_galloc(8);
+    memset(G2H(badoff_va), 0xFF, 8); /* std::streamoff _BADOFF == -1 */
+    tm_register_data_import("msvcp100.dll", "?_BADOFF@std@@3_JB", badoff_va);
     /* std::cout object for MSVCP100.dll */
     uint32_t cout_va = tm_galloc(128);
     memset(G2H(cout_va), 0, 128);
