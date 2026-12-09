@@ -939,6 +939,15 @@ static FILE *crt_fopen_impl(const char *wpath, const char *mode) {
 }
 static void shim_fopen(void)   { RETC(fp_alloc(crt_fopen_impl(ARGS(0), ARGS(1)))); }
 static void shim__fsopen(void) { RETC(fp_alloc(crt_fopen_impl(ARGS(0), ARGS(1)))); }
+/* fopen_s(FILE **out, const char *path, const char *mode), MSVC cdecl. */
+static void shim_fopen_s(void) {
+    uint32_t out = ARG(0);
+    if (!out) RETC(EINVAL);
+    FILE *f = crt_fopen_impl(ARGS(1), ARGS(2));
+    if (!f) { wr32(out, 0); RETC((uint32_t)(errno ? errno : ENOENT)); }
+    wr32(out, fp_alloc(f));
+    RETC(0);
+}
 static void shim_fclose(void) {
     uint32_t va = ARG(0);
     pthread_mutex_lock(&g_io_mu);
@@ -1291,6 +1300,49 @@ static void shim__beginthreadex(void) {
 }
 static void shim__endthreadex(void) { tm_exit_thread(ARG(0)); }
 
+/* MSVC 2010 CRT imports used by FC3.dll but not by the FC2 title. */
+static void shim__gcvt(void) {
+    double value = arg_f64(0);
+    int digits = (int)ARG(2);
+    uint32_t out = ARG(3);
+    if (!out) RETC(0);
+    if (digits < 1) digits = 1;
+    if (digits > 64) digits = 64;
+    snprintf((char *)G2H(out), 128, "%.*g", digits, value);
+    RETC(out);
+}
+static void shim__wassert(void) {
+    char expr[512] = "", file[1024] = "";
+    if (ARG(0)) tm_w2u(ARG(0), expr, sizeof expr);
+    if (ARG(1)) tm_w2u(ARG(1), file, sizeof file);
+    tm_fatal("MSVCR100!_wassert: %s (%s:%u)", expr, file, ARG(2));
+}
+static void shim__splitpath(void) {
+    const char *path = ARGS(0);
+    uint32_t drive_out = ARG(1), dir_out = ARG(2), name_out = ARG(3), ext_out = ARG(4);
+    char drive[4] = "", dir[1024] = "", name[1024] = "", ext[256] = "";
+    if (path) {
+        const char *p = path;
+        if (p[0] && p[1] == ':') { drive[0] = p[0]; drive[1] = ':'; drive[2] = 0; p += 2; }
+        const char *slash = strrchr(p, '/');
+        const char *bslash = strrchr(p, '\\\\');
+        if (bslash && (!slash || bslash > slash)) slash = bslash;
+        const char *base = slash ? slash + 1 : p;
+        if (slash) { size_t n = (size_t)(slash + 1 - p); if (n >= sizeof dir) n = sizeof dir - 1; memcpy(dir, p, n); dir[n] = 0; }
+        const char *dot = strrchr(base, '.');
+        if (dot && dot != base) {
+            size_t n = (size_t)(dot - base); if (n >= sizeof name) n = sizeof name - 1;
+            memcpy(name, base, n); name[n] = 0;
+            snprintf(ext, sizeof ext, "%s", dot);
+        } else snprintf(name, sizeof name, "%s", base);
+    }
+    if (drive_out) snprintf((char *)G2H(drive_out), 4, "%s", drive);
+    if (dir_out) snprintf((char *)G2H(dir_out), 1024, "%s", dir);
+    if (name_out) snprintf((char *)G2H(name_out), 1024, "%s", name);
+    if (ext_out) snprintf((char *)G2H(ext_out), 256, "%s", ext);
+    RETC(0);
+}
+
 /* ---------------------------------------------------------------- registration */
 #define C(n) { "msvcr100.dll", #n, shim_##n }, { "msvcr80.dll", #n, shim_##n }
 #define CX(sym, fn) { "msvcr100.dll", sym, fn }, { "msvcr80.dll", sym, fn }
@@ -1318,6 +1370,7 @@ static const tm_shim_def msvcr80_shims[] = {
     C(__libm_sse2_expf), C(__libm_sse2_log10f), C(__libm_sse2_logf), C(__libm_sse2_powf),
     C(__libm_sse2_sinf), C(__libm_sse2_tanf),
     C(_aligned_free), C(_aligned_malloc), C(_aligned_msize), C(_aligned_realloc), C(_amsg_exit), C(_atoi64),
+    C(_gcvt), C(_wassert), C(_splitpath), C(fopen_s),
     C(_beginthreadex), C(_cexit), C(_chmod), C(_clearfp), C(_close),
     C(_configthreadlocale), C(_controlfp), C(_controlfp_s), C(_crt_debugger_hook),
     C(_decode_pointer), C(_difftime64), C(_encode_pointer), C(_encoded_null),
