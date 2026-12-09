@@ -342,8 +342,35 @@ static void shim_UPLAY_SAVE_Remove(void) {
 
 static void shim_UPLAY_OVERLAY_Show(void) { mark_overlapped(ARG(1), 0); RETC(1); }
 static void shim_UPLAY_PARTY_Noop(void) { RETC(0); }
+static void shim_UPLAY_Init(void) { RETC(0); }
+static void shim_UPLAY_EmptyAsync(void) {
+    mark_overlapped(ARG(0), 0);
+    RETC(1);
+}
+static void shim_UPLAY_EmptyListAsync(void) {
+    uint32_t ov = ARG(0), out = ARG(1);
+    if (out) {
+        uint32_t list = tm_galloc(8);
+        wr32(list, 0);
+        wr32(list + 4, 0);
+        wr32(out, list);
+    }
+    mark_overlapped(ov, 0);
+    RETC(1);
+}
+static void shim_UPLAY_Release(void) { RETC(0); }
+static void shim_UPLAY_AVATAR_GetAvatarIdForCurrentUser(void) { RETC(0); }
+static void shim_UPLAY_PARTY_IsPartyLeader(void) { RETC(0); }
+static void shim_UPLAY_PARTY_SetUserData(void) { RETC(0); }
+static void shim_UPLAY_PARTY_GetFullMemberList(void) { mark_overlapped(ARG(0), 0); RETC(1); }
+static void shim_UPLAY_FRIENDS_GetFriendList(void) { mark_overlapped(ARG(0), 0); RETC(1); }
+static void shim_UPLAY_FRIENDS_Init(void) { RETC(1); }
+static void shim_UPLAY_PARTY_Init(void) { RETC(1); }
+static void shim_UPLAY_SetGameSession(void) { RETC(1); }
+static void shim_UPLAY_ClearGameSession(void) { RETC(1); }
+static void shim_UPLAY_USER_IsConnected(void) { RETC(0); }
 
-#define U(n) { "upc_r1_loader.dll", #n, shim_##n }, { "uplay_r1.dll", #n, shim_##n }
+#define U(n) { "upc_r1_loader.dll", #n, shim_##n }, { "uplay_r1.dll", #n, shim_##n }, { "uplay_r1_loader.dll", #n, shim_##n }
 static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_Start),
     U(UPLAY_Startup),
@@ -358,6 +385,22 @@ static const tm_shim_def fc3_uplay_shims[] = {
     { "uplay_r1.dll",      "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
     U(UPLAY_USER_GetAccountIdUtf8),
     U(UPLAY_ACH_EarnAchievement),
+    { "uplay_r1_loader.dll", "UPLAY_Init", shim_UPLAY_Init },
+    { "uplay_r1_loader.dll", "UPLAY_ACH_GetAchievements", shim_UPLAY_EmptyListAsync },
+    { "uplay_r1_loader.dll", "UPLAY_USER_GetCredentials", shim_UPLAY_EmptyAsync },
+    { "uplay_r1_loader.dll", "UPLAY_USER_GetCdKeys", shim_UPLAY_EmptyAsync },
+    { "uplay_r1_loader.dll", "UPLAY_AVATAR_GetBitmap", shim_UPLAY_EmptyAsync },
+    { "uplay_r1_loader.dll", "UPLAY_Release", shim_UPLAY_Release },
+    { "uplay_r1_loader.dll", "UPLAY_AVATAR_GetAvatarIdForCurrentUser", shim_UPLAY_AVATAR_GetAvatarIdForCurrentUser },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_IsPartyLeader", shim_UPLAY_PARTY_IsPartyLeader },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_SetUserData", shim_UPLAY_PARTY_SetUserData },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_GetFullMemberList", shim_UPLAY_PARTY_GetFullMemberList },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_Init", shim_UPLAY_PARTY_Init },
+    { "uplay_r1_loader.dll", "UPLAY_FRIENDS_GetFriendList", shim_UPLAY_FRIENDS_GetFriendList },
+    { "uplay_r1_loader.dll", "UPLAY_FRIENDS_Init", shim_UPLAY_FRIENDS_Init },
+    { "uplay_r1_loader.dll", "UPLAY_SetGameSession", shim_UPLAY_SetGameSession },
+    { "uplay_r1_loader.dll", "UPLAY_ClearGameSession", shim_UPLAY_ClearGameSession },
+    { "uplay_r1_loader.dll", "UPLAY_USER_IsConnected", shim_UPLAY_USER_IsConnected },
     U(UPLAY_PRODUCT_GetProductList),
     U(UPLAY_PRODUCT_ReleaseProductList),
     U(UPLAY_WIN_ReleaseRewardList),
