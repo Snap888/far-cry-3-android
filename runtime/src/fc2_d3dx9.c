@@ -598,6 +598,14 @@ static void shim_D3DXFilterTexture(void) {
 }
 
 /* D3DXSHProjectCubeMap(UINT uOrder, IDirect3DCubeTexture9 *pCubeMap, FLOAT *pROut, FLOAT *pGOut, FLOAT *pBOut) : 5 args */
+/* D3DXGetPixelShaderProfile(device): the Android backend exposes the
+ * Direct3D 9 feature level used by this port (shader model 3.0). */
+static void shim_D3DXGetPixelShaderProfile(void) {
+    static uint32_t profile_va;
+    if (!profile_va) profile_va = tm_gstrdup("ps_3_0");
+    RET(profile_va, 1);
+}
+
 static void shim_D3DXSHProjectCubeMap(void) {
     uint32_t order = ARG(0), r_va = ARG(2), g_va = ARG(3), b_va = ARG(4);
     if (order < 2) order = 2;
@@ -622,6 +630,7 @@ static void shim_D3DXSaveTextureToFileW(void) {
 
 #define X(n) { "d3dx9_43.dll", #n, shim_##n }, { "d3dx9_38.dll", #n, shim_##n }
 static const tm_shim_def fc2_d3dx9_shims[] = {
+    X(D3DXGetPixelShaderProfile),
     X(D3DXMatrixTranspose),
     X(D3DXMatrixInverse),
     X(D3DXPlaneNormalize),
