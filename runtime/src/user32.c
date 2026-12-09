@@ -483,6 +483,8 @@ static void shim_LoadStringA(void) {
  * helpers; the game itself blits through Direct3D, so these only need to answer sensibly) */
 static void shim_GetWindowLongA(void) { shim_GetWindowLongW(); }
 static void shim_GetActiveWindow(void) { RET(g_focus ? g_focus : g_win[0].hwnd, 0); }
+/* With the Android single-window host there is no separate popup stack. */
+static void shim_GetLastActivePopup(void) { RET(ARG(0), 1); }
 static void shim_GetWindowThreadProcessId(void) { if (ARG(1)) wr32(ARG(1), 0x1000); RET(tm_thread_id(), 2); }
 static void shim_GetClassLongA(void) { RET(0, 2); }
 static void shim_RegisterClassA(void) { static uint32_t a = 0xC100; RET(a++, 1); }
@@ -514,7 +516,7 @@ static const tm_shim_def user32_shims[] = {
     U(DispatchMessageA), U(LoadCursorA), U(SystemParametersInfoA), U(IsWindow), U(IsWindowVisible), U(ClipCursor),
     U(GetCursorPos), U(ScreenToClient), U(GetKeyboardState), U(ToUnicode), U(SetWindowsHookExA),
     U(UnhookWindowsHookEx), U(CallNextHookEx), U(AdjustWindowRect), U(EnumDisplayMonitors), U(LoadStringA),
-    U(GetWindowLongA), U(GetActiveWindow), U(GetWindowThreadProcessId), U(GetClassLongA), U(RegisterClassA),
+    U(GetWindowLongA), U(GetActiveWindow), U(GetLastActivePopup), U(GetWindowThreadProcessId), U(GetClassLongA), U(RegisterClassA),
     U(UnregisterClassA), U(ChangeDisplaySettingsA), U(GetTopWindow), U(GetWindow), U(BeginPaint), U(EndPaint),
     U(ClientToScreen), U(SetCursor),
 #undef U
