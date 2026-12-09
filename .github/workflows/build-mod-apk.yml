@@ -32,6 +32,9 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
+      - name: Report source revision
+        run: echo "Building ${GITHUB_SHA} from ${GITHUB_REF_NAME}"
+
       - name: Verify clean source tree
         run: python3 tools/audit_clean_tree.py
 
