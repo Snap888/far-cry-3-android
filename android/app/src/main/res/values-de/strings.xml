@@ -69,4 +69,6 @@
     <string name="imp_done">"Spieldaten importiert: %1$d Dateien, %2$.1f GB."</string>
     <string name="touch_high">"FEUER"</string>
     <string name="touch_lock">"ZIELEN"</string>
+    <string name="set_hud">"FPS-Anzeige"</string>
+    <string name="set_hud_vals">"ein|aus"</string>
 </resources>
