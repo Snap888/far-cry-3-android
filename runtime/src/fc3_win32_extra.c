@@ -246,6 +246,14 @@ static void shim_RegOpenKeyA(void) {
     if (ARG(2)) wr32(ARG(2), 0);
     RET(2 /* ERROR_FILE_NOT_FOUND */, 3);
 }
+/* RegOpenKeyExW(hKey, subKey, options, samDesired, phkResult).
+ * This clean-room runtime intentionally exposes no host registry. Report the
+ * documented missing-key status instead of returning a success/null handle. */
+static void shim_RegOpenKeyExW(void) {
+    uint32_t out = ARG(4);
+    if (out) wr32(out, 0);
+    RET(2 /* ERROR_FILE_NOT_FOUND */, 5);
+}
 static void shim_CoTaskMemAlloc(void) {
     uint32_t cb = ARG(0);
     RET(tm_galloc(cb ? cb : 1), 1);
@@ -341,6 +349,7 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     TM_SHIM("kernel32.dll", SetThreadContext),
     TM_SHIM("kernel32.dll", SetThreadIdealProcessor),
     TM_SHIM("advapi32.dll", RegOpenKeyA),
+    TM_SHIM("advapi32.dll", RegOpenKeyExW),
     TM_SHIM("ole32.dll",    CoTaskMemAlloc),
     TM_SHIM("shlwapi.dll",  PathCanonicalizeW),
     TM_SHIM("user32.dll",   LockWorkStation),
