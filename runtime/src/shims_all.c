@@ -17,6 +17,7 @@ void fc2_msvcp80_register(void);
 void fc2_d3dx9_register(void);
 void fc2_win32_register(void);
 void fc3_uplay_register(void);
+void fc3_orbit_r2_register(void);
 void fc3_win32_extra_register(void);
 
 void tm_shims_register_all(void) {
@@ -37,5 +38,6 @@ void tm_shims_register_all(void) {
     fc2_d3dx9_register();
     fc2_win32_register();
     fc3_uplay_register();
+    fc3_orbit_r2_register();
     fc3_win32_extra_register();
 }
