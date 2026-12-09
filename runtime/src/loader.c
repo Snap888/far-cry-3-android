@@ -432,8 +432,11 @@ static int bind_imports_at(uint32_t base, uint32_t *lo_out, uint32_t *hi_out, in
             else snprintf(name, sizeof name, "%s", (const char *)G2H(base + ent + 2));
             uint32_t va = tm_import_va(dll, name, 1);
             if (!tm_proc_address(dll, name)) {
-                if (missing < 40) TM_WARN("  missing import: %s!%s", dll, name);
+                /* Do not truncate at 40: lifted modules such as FC3.dll can
+                 * have dozens of unresolved imports, and the complete list is
+                 * required to distinguish absent shims from ABI/name mismatches. */
                 missing++;
+                TM_WARN("  missing import[%d]: %s!%s", missing, dll, name);
             }
             wr32(iat + 4 * k, va);
             if (iat + 4 * k < lo) lo = iat + 4 * k;
