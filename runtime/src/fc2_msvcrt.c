@@ -1320,7 +1320,7 @@ static void shim__wassert(void) {
 static void shim__splitpath(void) {
     const char *path = ARGS(0);
     uint32_t drive_out = ARG(1), dir_out = ARG(2), name_out = ARG(3), ext_out = ARG(4);
-    char drive[4] = "", dir[1024] = "", name[1024] = "", ext[256] = "";
+    char drive[4] = "", dir[256] = "", name[256] = "", ext[256] = "";
     if (path) {
         const char *p = path;
         if (p[0] && p[1] == ':') { drive[0] = p[0]; drive[1] = ':'; drive[2] = 0; p += 2; }
@@ -1337,8 +1337,8 @@ static void shim__splitpath(void) {
         } else snprintf(name, sizeof name, "%s", base);
     }
     if (drive_out) snprintf((char *)G2H(drive_out), 4, "%s", drive);
-    if (dir_out) snprintf((char *)G2H(dir_out), 1024, "%s", dir);
-    if (name_out) snprintf((char *)G2H(name_out), 1024, "%s", name);
+    if (dir_out) snprintf((char *)G2H(dir_out), 256, "%s", dir);
+    if (name_out) snprintf((char *)G2H(name_out), 256, "%s", name);
     if (ext_out) snprintf((char *)G2H(ext_out), 256, "%s", ext);
     RETC(0);
 }
