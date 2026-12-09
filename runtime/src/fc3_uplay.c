@@ -415,8 +415,10 @@ static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_OVERLAY_Show),
     { "upc_r1_loader.dll", "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
     { "uplay_r1.dll",      "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
     { "upc_r1_loader.dll", "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
     { "uplay_r1.dll",      "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
 };
 #undef U
 
