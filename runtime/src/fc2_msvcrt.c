@@ -1325,7 +1325,7 @@ static void shim__splitpath(void) {
         const char *p = path;
         if (p[0] && p[1] == ':') { drive[0] = p[0]; drive[1] = ':'; drive[2] = 0; p += 2; }
         const char *slash = strrchr(p, '/');
-        const char *bslash = strrchr(p, '\\\\');
+        const char *bslash = strrchr(p, '\\');
         if (bslash && (!slash || bslash > slash)) slash = bslash;
         const char *base = slash ? slash + 1 : p;
         if (slash) { size_t n = (size_t)(slash + 1 - p); if (n >= sizeof dir) n = sizeof dir - 1; memcpy(dir, p, n); dir[n] = 0; }
