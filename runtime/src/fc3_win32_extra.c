@@ -254,6 +254,19 @@ static void shim_RegOpenKeyExW(void) {
     if (out) wr32(out, 0);
     RET(2 /* ERROR_FILE_NOT_FOUND */, 5);
 }
+/* Registry is intentionally isolated from Android host state. */
+static void shim_RegQueryValueExW(void) {
+    uint32_t type = ARG(3), size = ARG(5);
+    if (type) wr32(type, 0);
+    if (size) wr32(size, 0);
+    RET(2 /* ERROR_FILE_NOT_FOUND */, 6);
+}
+/* GDI+ ICM stream decoding is not available in the headless runtime. */
+static void shim_GdipCreateBitmapFromStreamICM(void) {
+    if (ARG(1)) wr32(ARG(1), 0);
+    TM_WARN("GDI+ GdipCreateBitmapFromStreamICM: color-managed stream decode unavailable");
+    RET(6 /* NotImplemented */, 2);
+}
 static void shim_CoTaskMemAlloc(void) {
     uint32_t cb = ARG(0);
     RET(tm_galloc(cb ? cb : 1), 1);
@@ -345,11 +358,13 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     { "oleaut32.dll", "#200", shim_GetErrorInfo },
     { "oleaut32.dll", "#201", shim_SetErrorInfo },
     { "oleaut32.dll", "#202", shim_CreateErrorInfo },
+    TM_SHIM("gdiplus.dll", GdipCreateBitmapFromStreamICM),
     TM_SHIM("kernel32.dll", SetProcessAffinityMask),
     TM_SHIM("kernel32.dll", SetThreadContext),
     TM_SHIM("kernel32.dll", SetThreadIdealProcessor),
     TM_SHIM("advapi32.dll", RegOpenKeyA),
     TM_SHIM("advapi32.dll", RegOpenKeyExW),
+    TM_SHIM("advapi32.dll", RegQueryValueExW),
     TM_SHIM("ole32.dll",    CoTaskMemAlloc),
     TM_SHIM("shlwapi.dll",  PathCanonicalizeW),
     TM_SHIM("user32.dll",   LockWorkStation),
