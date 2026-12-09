@@ -1,0 +1,27 @@
+[package]
+name = "ac-jit"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Clean-room on-device x86-32 to ARM64/x86-64 Lazy JIT backend (iced-x86 + Cranelift)"
+
+[lib]
+name = "acjit"
+crate-type = ["staticlib", "rlib"]
+
+[[bin]]
+name = "fc2-aot"
+path = "src/bin/fc2_aot.rs"
+
+[dependencies]
+iced-x86 = { version = "1.22", default-features = false, features = ["std", "decoder", "instr_info", "intel"] }
+cranelift-codegen = { version = "0.138", default-features = false, features = ["std", "host-arch", "arm64", "x86", "unwind"] }
+cranelift-frontend = "0.138"
+target-lexicon = "0.13"
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

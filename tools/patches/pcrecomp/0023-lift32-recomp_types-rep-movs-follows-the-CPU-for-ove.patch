@@ -1,0 +1,86 @@
+From 74bbcf90d92c50c3555d7d8f7c138a3759cacf81 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Mon, 23 Nov 2026 16:23:37 +0100
+Subject: [PATCH] lift32/recomp_types: rep movs follows the CPU for overlapping
+ copies (assassins-creed-android)
+
+A destination that overlaps its source ahead of the copy re-reads elements the
+same instruction just wrote; compilers and hand-written code use that to fill
+a block with a repeating element (store one, rep movs base -> base + size).
+memmove copied the original source instead, which left Assassin's Creed's
+Judy-array JP tables uninitialised and corrupted the arrays 90 inserts later.
+recomp_rep_movs copies element by element in the DF direction in that case and
+keeps memmove otherwise.
+---
+ runtime/recomp32/recomp_types.h | 26 ++++++++++++++++++++++++++
+ tools/lift/lift32.py            | 13 ++++++-------
+ 2 files changed, 32 insertions(+), 7 deletions(-)
+
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index a310097..e79f718 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -314,8 +314,34 @@ extern ptrdiff_t g_mem_base;
+ #define ADDR(va)     ((uintptr_t)(uint32_t)(va))
+ #else
+ #define ADDR(va)     ((uintptr_t)(uint32_t)(va) + g_mem_base)
++
+ #endif
+ 
++/* rep movs with the CPU's semantics. Elements move one at a time in the DF direction, so a
++ * destination that overlaps its source AHEAD of the copy (forward: src < dst < src + len;
++ * backward: src - len < dst < src) re-reads elements this instruction just wrote: the
++ * pattern-fill idiom "store one element, then rep movs from base to base + size" (Assassin's
++ * Creed initialises Judy-array JP tables this way). memmove would copy the original source
++ * and leave the rest of the block unfilled. Without that overlap memmove gives the same
++ * result and stays the fast path. */
++static inline void recomp_rep_movs(uint32_t dst, uint32_t src, uint32_t n, uint32_t esz, int df) {
++    uint32_t b = n * esz;
++    if (!b) return;
++    if (df > 0) {
++        if (dst > src && dst - src < b) {
++            for (uint32_t i = 0; i < b; i += esz) {
++                uint32_t t; memcpy(&t, (const void *)ADDR(src + i), esz); memcpy((void *)ADDR(dst + i), &t, esz);
++            }
++        } else memmove((void *)ADDR(dst), (const void *)ADDR(src), b);
++    } else {
++        if (dst < src && src - dst < b) {
++            for (uint32_t i = 0; i < b; i += esz) {
++                uint32_t t; memcpy(&t, (const void *)ADDR(src - i), esz); memcpy((void *)ADDR(dst - i), &t, esz);
++            }
++        } else memmove((void *)ADDR(dst - b + esz), (const void *)ADDR(src - b + esz), b);
++    }
++}
++
+ /* Thread-relative segment bases. In Win32, fs: points at the TIB/TEB; gs is
+  * unused on x86. The lifter emits fs:/gs: accesses as FS_BASE/GS_BASE + addr,
+  * so the runtime points g_fs_base at a simulated TIB (VA). cs/ds/es/ss are flat. */
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index af81147..45eacbc 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1413,15 +1413,14 @@ class Lifter:
+                     # path for an overlapping blit, and it smashed the object
+                     # sitting after its destination.
+                     #
+-                    # memmove, not memcpy: overlap is the whole reason the
+-                    # backward form exists.
++                    # Overlap follows the CPU (recomp_rep_movs): a destination
++                    # ahead of its source replicates the leading elements, the
++                    # pattern-fill idiom; memmove alone would not.
+                     lines.append(
+                         f"{{ uint32_t _n = ecx, _b = _n * {esz}u; {comment}"
+-                        f" if (_df > 0) {{ memmove((void*)ADDR(edi),"
+-                        f" (void*)ADDR(esi), _b); esi += _b; edi += _b; }}"
+-                        f" else {{ memmove((void*)ADDR(edi - _b + {esz}u),"
+-                        f" (void*)ADDR(esi - _b + {esz}u), _b);"
+-                        f" esi -= _b; edi -= _b; }} ecx = 0; }}")
++                        f" recomp_rep_movs(edi, esi, _n, {esz}u, _df);"
++                        f" if (_df > 0) {{ esi += _b; edi += _b; }}"
++                        f" else {{ esi -= _b; edi -= _b; }} ecx = 0; }}")
+                 elif esz == 1:
+                     lines.append(f"MEM8(edi) = MEM8(esi); esi += _df; edi += _df; {comment}")
+                 elif esz == 2:
+-- 
+2.54.1
+

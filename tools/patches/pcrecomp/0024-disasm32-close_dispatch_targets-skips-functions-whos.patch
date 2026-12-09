@@ -1,0 +1,29 @@
+From efa71c9db36d91728d00f1077a1a5d0530d9057f Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Mon, 23 Nov 2026 18:19:31 +0100
+Subject: [PATCH] disasm32: close_dispatch_targets skips functions whose bytes
+ cannot be read (assassins-creed-android)
+
+A function catalogued up to the end of a DLL's code section has no readable
+bytes for its full size; capstone was handed None and the catalog step of
+binkw32.dll stopped with a TypeError.
+---
+ tools/disasm/disasm32.py | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/tools/disasm/disasm32.py b/tools/disasm/disasm32.py
+index 5e9d0fe..ae4acf5 100644
+--- a/tools/disasm/disasm32.py
++++ b/tools/disasm/disasm32.py
+@@ -1317,6 +1317,8 @@ def close_dispatch_targets(read_va, functions, code_start, code_end,
+                 code = read_va(addr, size)
+             except Exception:
+                 continue
++            if not code:          # a function running past the end of its section (DLLs)
++                continue
+             end = addr + size
+             for ins in md.disasm(code, addr):
+                 if ins.mnemonic.split()[-1] not in BRANCH:
+-- 
+2.54.1
+

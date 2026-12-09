@@ -1,0 +1,23 @@
+# Game files, generated code and build output stay local (never committed)
+ref/
+gen/
+work/
+out/
+third_party
+third_party/
+jit/target/
+.venv/
+__pycache__/
+*.pyc
+*.apk
+*.idsig
+*.so
+*.dxvk-cache
+*.log
+*.keystore
+*.jks
+android/build/
+android/app/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/jniLibs/

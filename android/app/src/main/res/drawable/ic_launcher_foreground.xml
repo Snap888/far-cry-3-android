@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- feather vane -->
+    <path android:fillColor="#E9E4D8"
+        android:pathData="M70,26 C58,30 44,44 38,62 C36,68 35,73 35,78 L40,73 C44,60 54,46 66,36 C60,46 52,58 46,70 L50,68 C60,58 70,44 74,30 Z"/>
+    <!-- shaft -->
+    <path android:fillColor="#B8322E"
+        android:pathData="M71,28 L33,82 L35,83 L73,29 Z"/>
+    <!-- horizon -->
+    <path android:fillColor="#5D6676"
+        android:pathData="M28,84 L80,84 L80,86 L28,86 Z"/>
+</vector>

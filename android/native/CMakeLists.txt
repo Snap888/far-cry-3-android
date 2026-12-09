@@ -1,0 +1,146 @@
+# libacrecomp.so: portable runtime + lifted AssassinsCreed_Dx9.exe + D3D9 bridge over DXVK
+# for arm64-v8a. Built locally (tools/build_android_so.sh); the result is copied into
+# app/src/main/jniLibs and is never committed (derived from the game).
+cmake_minimum_required(VERSION 3.22)
+project(fc3recomp C CXX ASM)
+set(AC_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+set(PCRECOMP ${AC_ROOT}/third_party/pcrecomp)
+option(AC_LAZY_JIT "Build clean-room Lazy JIT arm64 library (zero generated C)" OFF)
+set(AC_JIT_LIB "" CACHE FILEPATH "path to arm64 libacjit.a when AC_LAZY_JIT=ON")
+set(AC_AOT_BUNDLE "" CACHE FILEPATH "optional precompiled ARM64 AOT bundle (.bin) linked into libfc3recomp.so")
+set(GEN_DIR "" CACHE PATH "generated recomp_*.c")
+set(DXVK_SOURCE ${AC_ROOT}/work/dxvk9-source CACHE PATH "prepared DXVK")
+file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${AC_ROOT}/runtime/src/*.c)
+# RECOMP_CPU_STRUCT + RECOMP_CPU_TLS_SLOT=2: the guest machine state is one object per
+# thread, found through bionic's TLS_SLOT_APP (free for apps since Android 10).
+# In AOT mode: RECOMP_FIXED_BASE + RECOMP_REG_ABI keep _cpu/_mb in x28/x27 and pass 8 GPRs in w0..w7.
+# In Lazy JIT mode: AC_LAZY_JIT compiles zero generated C and links the clean-room Rust Cranelift JIT.
+if(AC_LAZY_JIT)
+  set(COMMON_DEFS RECOMP_STRICT_ICALL RECOMP_X87_WINDOW "RECOMP_TLS=__thread" RECOMP_CPU_STRUCT RECOMP_CPU_TLS_SLOT=2 RECOMP_FAST_DISPATCH AC_LAZY_JIT)
+else()
+  set(COMMON_DEFS RECOMP_STRICT_ICALL RECOMP_X87_WINDOW "RECOMP_TLS=__thread" RECOMP_CPU_STRUCT RECOMP_CPU_TLS_SLOT=2 RECOMP_FAST_DISPATCH RECOMP_FIXED_BASE RECOMP_REG_ABI)
+endif()
+
+# Strip NDK's default Cortex-A53 erratum 843419 linker workaround (inserts branch veneers across
+# the large lifted .text and hurts I-cache/ITLB on modern ARMv8.1+ SoCs).
+foreach(v CMAKE_SHARED_LINKER_FLAGS CMAKE_SHARED_LINKER_FLAGS_RELEASE CMAKE_EXE_LINKER_FLAGS)
+  if(DEFINED ${v})
+    string(REPLACE "-Wl,--fix-cortex-a53-843419" "" ${v} "${${v}}")
+    string(REPLACE "--fix-cortex-a53-843419" "" ${v} "${${v}}")
+  endif()
+endforeach()
+
+add_subdirectory(${AC_ROOT}/gfx/dxvk9 dxvk9)
+add_library(ac_d3d9 STATIC ${AC_ROOT}/gfx/d3d9/d3d9_bridge.cpp ${AC_ROOT}/gfx/d3d9/d3d9_glue.cpp)
+target_include_directories(ac_d3d9 PRIVATE ${AC_ROOT}/runtime/include ${PCRECOMP}/runtime/recomp32 ${AC_ROOT}/gfx/d3d9)
+target_link_libraries(ac_d3d9 PRIVATE ac_dxvk9)
+target_compile_definitions(ac_d3d9 PRIVATE ${COMMON_DEFS})
+target_compile_options(ac_d3d9 PRIVATE -O3 -march=armv8-a -moutline-atomics -fno-stack-protector -flto=thin -g -w -fno-strict-aliasing -fsigned-char)
+set_property(TARGET ac_d3d9 PROPERTY POSITION_INDEPENDENT_CODE ON)
+
+add_link_options("-Wl,-z,max-page-size=16384")
+
+set(ADRENO_DIR "")
+if(EXISTS ${AC_ROOT}/third_party/libadrenotools/CMakeLists.txt)
+  set(ADRENO_DIR ${AC_ROOT}/third_party/libadrenotools)
+  add_subdirectory(${ADRENO_DIR} adrenotools)
+endif()
+
+if(AC_LAZY_JIT)
+  set(AOT_SOURCES "")
+  if(AC_AOT_BUNDLE AND EXISTS "${AC_AOT_BUNDLE}")
+    set(AOT_ASM "${CMAKE_CURRENT_BINARY_DIR}/aot_bundle.S")
+    file(WRITE "${AOT_ASM}"
+      ".section .rodata.aot_bundle,\"a\",@progbits\n"
+      ".balign 16\n"
+      ".globl ac_aot_bundle_start\n"
+      ".hidden ac_aot_bundle_start\n"
+      "ac_aot_bundle_start:\n"
+      "  .incbin \"${AC_AOT_BUNDLE}\"\n"
+      ".globl ac_aot_bundle_end\n"
+      ".hidden ac_aot_bundle_end\n"
+      "ac_aot_bundle_end:\n")
+    list(APPEND AOT_SOURCES "${AOT_ASM}")
+  endif()
+  add_library(fc3recomp SHARED ${CMAKE_CURRENT_SOURCE_DIR}/jni_main.c ${CMAKE_CURRENT_SOURCE_DIR}/vk_driver.cpp ${RT_SOURCES} ${AOT_SOURCES})
+  target_include_directories(fc3recomp PRIVATE ${AC_ROOT}/runtime/include ${PCRECOMP}/runtime/recomp32)
+  target_compile_definitions(fc3recomp PRIVATE ${COMMON_DEFS})
+  if(AOT_SOURCES)
+    target_compile_definitions(fc3recomp PRIVATE AC_AOT_BUNDLE=1)
+  endif()
+  if(ADRENO_DIR)
+    target_compile_definitions(fc3recomp PRIVATE AC_ADRENOTOOLS)
+    target_link_libraries(fc3recomp PRIVATE adrenotools)
+    target_link_options(fc3recomp PRIVATE "-Wl,--exclude-libs,libadrenotools.a:liblinkernsbypass.a")
+  endif()
+  target_compile_options(fc3recomp PRIVATE -O2 -march=armv8-a -moutline-atomics -fno-stack-protector -g -Wall -Wno-unused-parameter -Wno-missing-field-initializers -fno-strict-aliasing -fsigned-char)
+  target_link_libraries(fc3recomp PRIVATE ${AC_JIT_LIB} ac_d3d9 ac_dxvk9 vulkan aaudio log android m)
+  target_link_options(fc3recomp PRIVATE "-Wl,-z,max-page-size=16384")
+  set_target_properties(fc3recomp PROPERTIES LINKER_LANGUAGE CXX)
+else()
+file(GLOB GEN_SOURCES CONFIGURE_DEPENDS ${GEN_DIR}/recomp_*.c ${GEN_DIR}/extra/extra_recomp_*.c ${GEN_DIR}/bk/bk_recomp_*.c)
+set(GUEST_COLD_OPT "-O0" CACHE STRING "optimisation for the huge cold generated files")
+set(COLD_SOURCES "")
+if(EXISTS ${AC_ROOT}/config/cold_files.txt)
+  file(STRINGS ${AC_ROOT}/config/cold_files.txt COLD_LINES REGEX "^[a-z]")
+  foreach(c ${COLD_LINES})
+    string(STRIP "${c}" c)
+    if(EXISTS ${GEN_DIR}/${c})
+      list(APPEND COLD_SOURCES ${GEN_DIR}/${c})
+    endif()
+  endforeach()
+endif()
+list(REMOVE_ITEM GEN_SOURCES ${COLD_SOURCES})
+add_library(ac_guest OBJECT ${GEN_SOURCES})
+target_include_directories(ac_guest PRIVATE ${PCRECOMP}/runtime/recomp32 ${GEN_DIR} ${GEN_DIR}/extra ${GEN_DIR}/bk)
+target_compile_definitions(ac_guest PRIVATE ${COMMON_DEFS} RECOMP_LOCAL_REGS RECOMP_FAST_CALLS "RECOMP_MEM_QUAL=")
+set(GUEST_OPT "-O1" CACHE STRING "optimisation for generated code")
+# No unwind tables for the lifted C: nothing unwinds through guest frames.
+target_compile_options(ac_guest PRIVATE ${GUEST_OPT} -march=armv8-a -moutline-atomics -fno-stack-protector -ffixed-x27 -ffixed-x28 -w -fwrapv -fno-strict-aliasing -ffp-contract=off -g0 -fvisibility=hidden
+    -fno-unwind-tables -fno-asynchronous-unwind-tables -include ${AC_ROOT}/runtime/include/guest_prelude.h)
+set_property(TARGET ac_guest PROPERTY POSITION_INDEPENDENT_CODE ON)
+# The files with the hottest lifted code (config/hot_files.txt, from a device profile) get a stronger
+# optimisation; the source property comes after the target options, so it wins.
+set(GUEST_HOT_OPT "-O2" CACHE STRING "optimisation for the hottest generated files (empty = GUEST_OPT)")
+if(EXISTS ${AC_ROOT}/config/hot_files.txt AND NOT GUEST_HOT_OPT STREQUAL "")
+  file(STRINGS ${AC_ROOT}/config/hot_files.txt HOT_LINES REGEX "^[a-z]")
+  foreach(h ${HOT_LINES})
+    string(STRIP "${h}" h)
+    if(EXISTS ${GEN_DIR}/${h})
+      set_source_files_properties(${GEN_DIR}/${h} PROPERTIES COMPILE_OPTIONS "${GUEST_HOT_OPT}")
+    endif()
+  endforeach()
+endif()
+# Huge, cold generated files (config/cold_files.txt: 50-250 MB of C each) get their own object
+# library, compiled with GUEST_COLD_OPT and one at a time (ninja pool "cold"): next to the other
+# compile jobs the biggest one was OOM-killed.
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS cold=1)
+set(COLD_OBJS "")
+if(COLD_SOURCES)
+  add_library(ac_guest_cold OBJECT ${COLD_SOURCES})
+  target_include_directories(ac_guest_cold PRIVATE ${PCRECOMP}/runtime/recomp32 ${GEN_DIR} ${GEN_DIR}/extra ${GEN_DIR}/bk)
+  target_compile_definitions(ac_guest_cold PRIVATE ${COMMON_DEFS} RECOMP_LOCAL_REGS RECOMP_FAST_CALLS "RECOMP_MEM_QUAL=")
+  target_compile_options(ac_guest_cold PRIVATE ${GUEST_COLD_OPT} -march=armv8-a -moutline-atomics -fno-stack-protector -ffixed-x27 -ffixed-x28 -w -fwrapv -fno-strict-aliasing -ffp-contract=off -g0 -fvisibility=hidden
+      -fno-unwind-tables -fno-asynchronous-unwind-tables -include ${AC_ROOT}/runtime/include/guest_prelude.h)
+  set_property(TARGET ac_guest_cold PROPERTY POSITION_INDEPENDENT_CODE ON)
+  set_property(TARGET ac_guest_cold PROPERTY JOB_POOL_COMPILE cold)
+  set(COLD_OBJS $<TARGET_OBJECTS:ac_guest_cold>)
+endif()
+
+add_library(fc3recomp SHARED ${CMAKE_CURRENT_SOURCE_DIR}/jni_main.c ${CMAKE_CURRENT_SOURCE_DIR}/vk_driver.cpp ${RT_SOURCES} $<TARGET_OBJECTS:ac_guest> ${COLD_OBJS})
+target_include_directories(fc3recomp PRIVATE ${AC_ROOT}/runtime/include ${PCRECOMP}/runtime/recomp32)
+target_compile_definitions(fc3recomp PRIVATE ${COMMON_DEFS})
+if(ADRENO_DIR)
+  target_compile_definitions(fc3recomp PRIVATE AC_ADRENOTOOLS)
+  target_link_libraries(fc3recomp PRIVATE adrenotools)
+  target_link_options(fc3recomp PRIVATE "-Wl,--exclude-libs,libadrenotools.a:liblinkernsbypass.a")
+endif()
+# -fsigned-char: plain char is unsigned on arm64 but signed on the x86 hosts the runtime is developed on.
+target_compile_options(fc3recomp PRIVATE -O2 -march=armv8-a -moutline-atomics -fno-stack-protector -g -Wall -Wno-unused-parameter -Wno-missing-field-initializers -fno-strict-aliasing -fsigned-char)
+target_link_libraries(fc3recomp PRIVATE ac_d3d9 ac_dxvk9 vulkan aaudio log android m)
+target_link_options(fc3recomp PRIVATE "-flto=thin" "-Wl,--thinlto-jobs=12" "-Wl,--lto-O2" "-Wl,-z,max-page-size=16384")
+if(EXISTS ${AC_ROOT}/config/hot_order.txt)
+  target_link_options(fc3recomp PRIVATE "-Wl,--symbol-ordering-file=${AC_ROOT}/config/hot_order.txt" "-Wl,--no-warn-symbol-ordering")
+endif()
+set_target_properties(fc3recomp PROPERTIES LINKER_LANGUAGE CXX)
+endif()

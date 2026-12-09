@@ -1,0 +1,46 @@
+From 5598fec7e2dbbf1cb059659aef1a2a1496070804 Mon Sep 17 00:00:00 2001
+From: build <build@localhost>
+Date: Mon, 23 Nov 2026 14:57:33 +0100
+Subject: [PATCH] disasm32: pass 1 stops a linear scan at an already decoded
+ instruction (assassins-creed-android)
+
+Each jump into a long straight-line run re-decoded the rest of the run, which
+is quadratic in the function's size: a 100 KB function took 2.4 million
+decodes (50 s). Decoding from the same address yields the same instructions up
+to the same terminator, and that earlier scan already recorded the leaders.
+---
+ tools/disasm/disasm32.py | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/tools/disasm/disasm32.py b/tools/disasm/disasm32.py
+index 8557d4b..5e9d0fe 100644
+--- a/tools/disasm/disasm32.py
++++ b/tools/disasm/disasm32.py
+@@ -484,6 +484,13 @@ class Disassembler:
+         visited = set()
+         work = [start_va]
+         block_leaders = {start_va}
++        # Every instruction address pass 1 has decoded. A linear scan that reaches one
++        # stops there: decoding from the same address gives the same instructions up to
++        # the same terminator, and that scan already recorded its leaders. Without this,
++        # each jump into a long straight-line run re-decoded the rest of the run --
++        # quadratic in a function's size (a 100 KB function in Assassin's Creed:
++        # 2.4 million decodes, 50 s, instead of ~25 thousand).
++        decoded = set()
+ 
+         # Pass 1: discover all block leaders
+         while work:
+@@ -495,6 +502,10 @@ class Disassembler:
+             insns = self.disassemble_at(addr, max_bytes=SCAN_WINDOW)
+             last = None
+             for insn in insns:
++                if insn.address in decoded:
++                    last = None
++                    break
++                decoded.add(insn.address)
+                 last = insn
+                 if insn.is_call:
+                     target = insn.get_branch_target()
+-- 
+2.54.1
+

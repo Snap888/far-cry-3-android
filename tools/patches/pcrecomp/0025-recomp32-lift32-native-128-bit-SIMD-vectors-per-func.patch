@@ -1,0 +1,425 @@
+From 89cb4353e17479efc864f51dd44fa84f40924435 Mon Sep 17 00:00:00 2001
+From: assassins-creed-android <build@localhost>
+Date: Fri, 27 Nov 2026 09:48:30 +0100
+Subject: [PATCH] recomp32/lift32: native 128-bit SIMD vectors, per-function
+ local XMM, fast backedge
+
+---
+ runtime/recomp32/recomp_simd.h  | 137 ++++++++++++++++++++++++++++++--
+ runtime/recomp32/recomp_types.h |  44 ++++++++--
+ tools/lift/lift32.py            |  21 ++++-
+ tools/lift/simd32.py            |  55 +++++++------
+ 4 files changed, 214 insertions(+), 43 deletions(-)
+
+diff --git a/runtime/recomp32/recomp_simd.h b/runtime/recomp32/recomp_simd.h
+index 70a0f0e..b81b89e 100644
+--- a/runtime/recomp32/recomp_simd.h
++++ b/runtime/recomp32/recomp_simd.h
+@@ -16,6 +16,18 @@
+ #include <math.h>
+ 
+ #ifndef RECOMP_V128_DEFINED                  /* RECOMP_CPU_STRUCT defines it for its state object */
++#if defined(__clang__) || defined(__GNUC__)
++typedef float    recomp_v4f32 __attribute__((vector_size(16)));
++typedef double   recomp_v2f64 __attribute__((vector_size(16)));
++typedef uint32_t recomp_v4u32 __attribute__((vector_size(16)));
++typedef int32_t  recomp_v4i32 __attribute__((vector_size(16)));
++typedef uint64_t recomp_v2u64 __attribute__((vector_size(16)));
++typedef int64_t  recomp_v2i64 __attribute__((vector_size(16)));
++typedef uint16_t recomp_v8u16 __attribute__((vector_size(16)));
++typedef int16_t  recomp_v8i16 __attribute__((vector_size(16)));
++typedef uint8_t  recomp_v16u8 __attribute__((vector_size(16)));
++typedef int8_t   recomp_v16i8 __attribute__((vector_size(16)));
++#endif
+ typedef union {
+     float    f32[4];
+     double   f64[2];
+@@ -27,6 +39,18 @@ typedef union {
+     int32_t  i32[4];
+     uint64_t u64[2];
+     int64_t  i64[2];
++#if defined(__clang__) || defined(__GNUC__)
++    recomp_v4f32 vf32;
++    recomp_v2f64 vf64;
++    recomp_v4u32 vu32;
++    recomp_v4i32 vi32;
++    recomp_v2u64 vu64;
++    recomp_v2i64 vi64;
++    recomp_v8u16 vu16;
++    recomp_v8i16 vi16;
++    recomp_v16u8 vu8;
++    recomp_v16i8 vi8;
++#endif
+ } V128;
+ #endif
+ 
+@@ -35,8 +59,105 @@ extern RECOMP_TLS V128     g_xmm[8];
+ extern RECOMP_TLS uint32_t g_mxcsr;          /* only the rounding field (bits 13-14) is honoured */
+ #endif
+ 
+-static inline V128 v128_q(uint64_t q) { V128 v; v.u64[0] = q; v.u64[1] = 0; return v; }
+-static inline V128 v128_d(uint32_t d) { V128 v; memset(&v, 0, sizeof v); v.u32[0] = d; return v; }
++static inline V128 v128_q(uint64_t q) {
++#if defined(__clang__) || defined(__GNUC__)
++    V128 v; v.vu64 = (recomp_v2u64){ q, 0 }; return v;
++#else
++    V128 v; v.u64[0] = q; v.u64[1] = 0; return v;
++#endif
++}
++static inline V128 v128_d(uint32_t d) {
++#if defined(__clang__) || defined(__GNUC__)
++    V128 v; v.vu32 = (recomp_v4u32){ d, 0, 0, 0 }; return v;
++#else
++    V128 v; memset(&v, 0, sizeof v); v.u32[0] = d; return v;
++#endif
++}
++
++/* Native 128-bit vector primitives for Clang/GCC (compiles straight to ARM64 NEON / x86 SSE). */
++#if defined(__clang__)
++#define RECOMP_VOP_PS(d, s, op)          ((V128){ .vf32 = (d).vf32 op (s).vf32 })
++#define RECOMP_VOP_PD(d, s, op)          ((V128){ .vf64 = (d).vf64 op (s).vf64 })
++#define RECOMP_VLOGIC(d, s, op)          ((V128){ .vu64 = (d).vu64 op (s).vu64 })
++#define RECOMP_VANDN(d, s)               ((V128){ .vu64 = ~(d).vu64 & (s).vu64 })
++#define RECOMP_SHUFPS(d, s, a, b, c, e)  ((V128){ .vf32 = __builtin_shufflevector((d).vf32, (s).vf32, (a), (b), 4 + (c), 4 + (e)) })
++#define RECOMP_UNPCKLPS(d, s)            ((V128){ .vf32 = __builtin_shufflevector((d).vf32, (s).vf32, 0, 4, 1, 5) })
++#define RECOMP_UNPCKHPS(d, s)            ((V128){ .vf32 = __builtin_shufflevector((d).vf32, (s).vf32, 2, 6, 3, 7) })
++#define RECOMP_PSHUFD(s, a, b, c, e)     ((V128){ .vu32 = __builtin_shufflevector((s).vu32, (s).vu32, (a), (b), (c), (e)) })
++#define RECOMP_SHUFPD(d, s, a, b)        ((V128){ .vu64 = __builtin_shufflevector((d).vu64, (s).vu64, (a), 2 + (b)) })
++#define RECOMP_CVTDQ2PS(s)               ((V128){ .vf32 = __builtin_convertvector((s).vi32, recomp_v4f32) })
++#define RECOMP_RCPPS(s)                  ((V128){ .vf32 = (recomp_v4f32){ 1.0f, 1.0f, 1.0f, 1.0f } / (s).vf32 })
++#define RECOMP_VMINPS(d, s) ({ V128 _md = (d), _ms = (s); recomp_v4u32 _m = (recomp_v4u32)(_md.vf32 < _ms.vf32); (V128){ .vu32 = (_md.vu32 & _m) | (_ms.vu32 & ~_m) }; })
++#define RECOMP_VMAXPS(d, s) ({ V128 _md = (d), _ms = (s); recomp_v4u32 _m = (recomp_v4u32)(_md.vf32 > _ms.vf32); (V128){ .vu32 = (_md.vu32 & _m) | (_ms.vu32 & ~_m) }; })
++#define RECOMP_VMINPD(d, s) ({ V128 _md = (d), _ms = (s); recomp_v2u64 _m = (recomp_v2u64)(_md.vf64 < _ms.vf64); (V128){ .vu64 = (_md.vu64 & _m) | (_ms.vu64 & ~_m) }; })
++#define RECOMP_VMAXPD(d, s) ({ V128 _md = (d), _ms = (s); recomp_v2u64 _m = (recomp_v2u64)(_md.vf64 > _ms.vf64); (V128){ .vu64 = (_md.vu64 & _m) | (_ms.vu64 & ~_m) }; })
++#define RECOMP_VCMPPS_eq(a, b)    ((V128){ .vu32 = (recomp_v4u32)((a).vf32 == (b).vf32) })
++#define RECOMP_VCMPPS_lt(a, b)    ((V128){ .vu32 = (recomp_v4u32)((a).vf32 <  (b).vf32) })
++#define RECOMP_VCMPPS_le(a, b)    ((V128){ .vu32 = (recomp_v4u32)((a).vf32 <= (b).vf32) })
++#define RECOMP_VCMPPS_unord(a, b) ((V128){ .vu32 = (recomp_v4u32)((a).vf32 != (a).vf32) | (recomp_v4u32)((b).vf32 != (b).vf32) })
++#define RECOMP_VCMPPS_neq(a, b)   ((V128){ .vu32 = ~(recomp_v4u32)((a).vf32 == (b).vf32) })
++#define RECOMP_VCMPPS_nlt(a, b)   ((V128){ .vu32 = ~(recomp_v4u32)((a).vf32 <  (b).vf32) })
++#define RECOMP_VCMPPS_nle(a, b)   ((V128){ .vu32 = ~(recomp_v4u32)((a).vf32 <= (b).vf32) })
++#define RECOMP_VCMPPS_ord(a, b)   ((V128){ .vu32 = ~((recomp_v4u32)((a).vf32 != (a).vf32) | (recomp_v4u32)((b).vf32 != (b).vf32)) })
++#define RECOMP_VCMPPD_eq(a, b)    ((V128){ .vu64 = (recomp_v2u64)((a).vf64 == (b).vf64) })
++#define RECOMP_VCMPPD_lt(a, b)    ((V128){ .vu64 = (recomp_v2u64)((a).vf64 <  (b).vf64) })
++#define RECOMP_VCMPPD_le(a, b)    ((V128){ .vu64 = (recomp_v2u64)((a).vf64 <= (b).vf64) })
++#define RECOMP_VCMPPD_unord(a, b) ((V128){ .vu64 = (recomp_v2u64)((a).vf64 != (a).vf64) | (recomp_v2u64)((b).vf64 != (b).vf64) })
++#define RECOMP_VCMPPD_neq(a, b)   ((V128){ .vu64 = ~(recomp_v2u64)((a).vf64 == (b).vf64) })
++#define RECOMP_VCMPPD_nlt(a, b)   ((V128){ .vu64 = ~(recomp_v2u64)((a).vf64 <  (b).vf64) })
++#define RECOMP_VCMPPD_nle(a, b)   ((V128){ .vu64 = ~(recomp_v2u64)((a).vf64 <= (b).vf64) })
++#define RECOMP_VCMPPD_ord(a, b)   ((V128){ .vu64 = ~((recomp_v2u64)((a).vf64 != (a).vf64) | (recomp_v2u64)((b).vf64 != (b).vf64)) })
++#define RECOMP_PSRLDQ(d, k) ({ \
++    V128 _rd = (d); \
++    recomp_v16u8 _z = {0}; \
++    (V128){ .vu8 = __builtin_shufflevector(_rd.vu8, _z, \
++        (k)+0<16?(k)+0:16, (k)+1<16?(k)+1:16, (k)+2<16?(k)+2:16, (k)+3<16?(k)+3:16, \
++        (k)+4<16?(k)+4:16, (k)+5<16?(k)+5:16, (k)+6<16?(k)+6:16, (k)+7<16?(k)+7:16, \
++        (k)+8<16?(k)+8:16, (k)+9<16?(k)+9:16, (k)+10<16?(k)+10:16, (k)+11<16?(k)+11:16, \
++        (k)+12<16?(k)+12:16, (k)+13<16?(k)+13:16, (k)+14<16?(k)+14:16, (k)+15<16?(k)+15:16) }; })
++#define RECOMP_PSLLDQ(d, k) ({ \
++    V128 _rd = (d); \
++    recomp_v16u8 _z = {0}; \
++    (V128){ .vu8 = __builtin_shufflevector(_z, _rd.vu8, \
++        0>=(k)?16+0-(k):0, 1>=(k)?16+1-(k):0, 2>=(k)?16+2-(k):0, 3>=(k)?16+3-(k):0, \
++        4>=(k)?16+4-(k):0, 5>=(k)?16+5-(k):0, 6>=(k)?16+6-(k):0, 7>=(k)?16+7-(k):0, \
++        8>=(k)?16+8-(k):0, 9>=(k)?16+9-(k):0, 10>=(k)?16+10-(k):0, 11>=(k)?16+11-(k):0, \
++        12>=(k)?16+12-(k):0, 13>=(k)?16+13-(k):0, 14>=(k)?16+14-(k):0, 15>=(k)?16+15-(k):0) }; })
++#else
++#define RECOMP_VOP_PS(d, s, op) ({ V128 _vd=(d),_vs=(s); _vd.f32[0]=_vd.f32[0] op _vs.f32[0]; _vd.f32[1]=_vd.f32[1] op _vs.f32[1]; _vd.f32[2]=_vd.f32[2] op _vs.f32[2]; _vd.f32[3]=_vd.f32[3] op _vs.f32[3]; _vd; })
++#define RECOMP_VOP_PD(d, s, op) ({ V128 _vd=(d),_vs=(s); _vd.f64[0]=_vd.f64[0] op _vs.f64[0]; _vd.f64[1]=_vd.f64[1] op _vs.f64[1]; _vd; })
++#define RECOMP_VLOGIC(d, s, op) ({ V128 _vd=(d),_vs=(s); _vd.u64[0]=_vd.u64[0] op _vs.u64[0]; _vd.u64[1]=_vd.u64[1] op _vs.u64[1]; _vd; })
++#define RECOMP_VANDN(d, s)      ({ V128 _vd=(d),_vs=(s); _vd.u64[0]=~_vd.u64[0]&_vs.u64[0]; _vd.u64[1]=~_vd.u64[1]&_vs.u64[1]; _vd; })
++#define RECOMP_SHUFPS(d, s, a, b, c, e) ({ V128 _vd=(d),_vs=(s),_vr; _vr.u32[0]=_vd.u32[a]; _vr.u32[1]=_vd.u32[b]; _vr.u32[2]=_vs.u32[c]; _vr.u32[3]=_vs.u32[e]; _vr; })
++#define RECOMP_UNPCKLPS(d, s)           ({ V128 _vd=(d),_vs=(s),_vr; _vr.u32[0]=_vd.u32[0]; _vr.u32[1]=_vs.u32[0]; _vr.u32[2]=_vd.u32[1]; _vr.u32[3]=_vs.u32[1]; _vr; })
++#define RECOMP_UNPCKHPS(d, s)           ({ V128 _vd=(d),_vs=(s),_vr; _vr.u32[0]=_vd.u32[2]; _vr.u32[1]=_vs.u32[2]; _vr.u32[2]=_vd.u32[3]; _vr.u32[3]=_vs.u32[3]; _vr; })
++#define RECOMP_PSHUFD(s, a, b, c, e)    ({ V128 _vs=(s),_vr; _vr.u32[0]=_vs.u32[a]; _vr.u32[1]=_vs.u32[b]; _vr.u32[2]=_vs.u32[c]; _vr.u32[3]=_vs.u32[e]; _vr; })
++#define RECOMP_SHUFPD(d, s, a, b)       ({ V128 _vd=(d),_vs=(s),_vr; _vr.u64[0]=_vd.u64[a]; _vr.u64[1]=_vs.u64[b]; _vr; })
++#define RECOMP_CVTDQ2PS(s) ({ V128 _vs=(s),_vr; for(int _i=0;_i<4;_i++) _vr.f32[_i]=(float)_vs.i32[_i]; _vr; })
++#define RECOMP_RCPPS(s)    ({ V128 _vs=(s),_vr; for(int _i=0;_i<4;_i++) _vr.f32[_i]=1.0f/_vs.f32[_i]; _vr; })
++#define RECOMP_VMINPS(d, s) ({ V128 _vd=(d),_vs=(s); for(int _i=0;_i<4;_i++) _vd.f32[_i]=(_vd.f32[_i]<_vs.f32[_i])?_vd.f32[_i]:_vs.f32[_i]; _vd; })
++#define RECOMP_VMAXPS(d, s) ({ V128 _vd=(d),_vs=(s); for(int _i=0;_i<4;_i++) _vd.f32[_i]=(_vd.f32[_i]>_vs.f32[_i])?_vd.f32[_i]:_vs.f32[_i]; _vd; })
++#define RECOMP_VMINPD(d, s) ({ V128 _vd=(d),_vs=(s); for(int _i=0;_i<2;_i++) _vd.f64[_i]=(_vd.f64[_i]<_vs.f64[_i])?_vd.f64[_i]:_vs.f64[_i]; _vd; })
++#define RECOMP_VMAXPD(d, s) ({ V128 _vd=(d),_vs=(s); for(int _i=0;_i<2;_i++) _vd.f64[_i]=(_vd.f64[_i]>_vs.f64[_i])?_vd.f64[_i]:_vs.f64[_i]; _vd; })
++#define RECOMP_VCMPPS_eq(a, b)    ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=(_va.f32[_i]==_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_lt(a, b)    ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=(_va.f32[_i]<_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_le(a, b)    ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=(_va.f32[_i]<=_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_unord(a, b) ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=(_va.f32[_i]!=_va.f32[_i]||_vb.f32[_i]!=_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_neq(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=!(_va.f32[_i]==_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_nlt(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=!(_va.f32[_i]<_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_nle(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=!(_va.f32[_i]<=_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPS_ord(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<4;_i++) _vr.u32[_i]=!(_va.f32[_i]!=_va.f32[_i]||_vb.f32[_i]!=_vb.f32[_i])?0xFFFFFFFFu:0; _vr; })
++#define RECOMP_VCMPPD_eq(a, b)    ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=(_va.f64[_i]==_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_lt(a, b)    ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=(_va.f64[_i]<_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_le(a, b)    ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=(_va.f64[_i]<=_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_unord(a, b) ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=(_va.f64[_i]!=_va.f64[_i]||_vb.f64[_i]!=_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_neq(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=!(_va.f64[_i]==_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_nlt(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=!(_va.f64[_i]<_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_nle(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=!(_va.f64[_i]<=_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_VCMPPD_ord(a, b)   ({ V128 _va=(a),_vb=(b),_vr; for(int _i=0;_i<2;_i++) _vr.u64[_i]=!(_va.f64[_i]!=_va.f64[_i]||_vb.f64[_i]!=_vb.f64[_i])?~(uint64_t)0:0; _vr; })
++#define RECOMP_PSRLDQ(d, k) ({ V128 _rd=(d),_rt; for(int _i=0;_i<16;_i++) _rt.u8[_i]=(_i+(k)<16)?_rd.u8[_i+(k)]:0; _rt; })
++#define RECOMP_PSLLDQ(d, k) ({ V128 _rd=(d),_rt; for(int _i=0;_i<16;_i++) _rt.u8[_i]=(_i>=(k))?_rd.u8[_i-(k)]:0; _rt; })
++#endif
+ 
+ static inline V128     rdv128(uint32_t va) { V128 v; memcpy(&v, (const void *)ADDR(va), 16); return v; }
+ static inline void     wrv128(uint32_t va, V128 v) { memcpy((void *)ADDR(va), &v, 16); }
+@@ -59,19 +180,19 @@ static inline int32_t simd_sat_u16(int32_t v) { return v > 65535 ? 65535 : v < 0
+ static inline int32_t simd_cvtt_i32(double v) {
+     return (v >= -2147483648.0 && v < 2147483648.0) ? (int32_t)v : (int32_t)0x80000000;
+ }
+-static inline int32_t simd_cvt_i32(double v) {
++static inline int32_t simd_cvt_i32_mxcsr(double v, uint32_t mxcsr) {
+     double r;
+-    switch ((g_mxcsr >> 13) & 3) {
+-    case 0:  /* to nearest, ties to even -- computed, not taken from the host's mode */
+-             r = floor(v + 0.5);
+-             if (r - v == 0.5 && fmod(r, 2.0) != 0.0) r -= 1.0;
+-             break;
++    switch ((mxcsr >> 13) & 3) {
++    case 0:  r = nearbyint(v); break;
+     case 1:  r = floor(v); break;
+     case 2:  r = ceil(v); break;
+     default: r = trunc(v); break;
+     }
+     return simd_cvtt_i32(r);
+ }
++static inline int32_t simd_cvt_i32(double v) {
++    return simd_cvt_i32_mxcsr(v, g_mxcsr);
++}
+ 
+ /* (U)COMISS/SD: an EFLAGS image for the lifter's FK_EFLAGS state.
+  * unordered ZF=PF=CF=1; less CF=1; equal ZF=1; OF/SF/AF cleared. */
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index e79f718..aa4b4b6 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -48,6 +48,18 @@
+ #define RECOMP_X87_SLOTS 256
+ #define ICALL_TRACE_SIZE 128
+ #define RECOMP_V128_DEFINED
++#if defined(__clang__) || defined(__GNUC__)
++typedef float    recomp_v4f32 __attribute__((vector_size(16)));
++typedef double   recomp_v2f64 __attribute__((vector_size(16)));
++typedef uint32_t recomp_v4u32 __attribute__((vector_size(16)));
++typedef int32_t  recomp_v4i32 __attribute__((vector_size(16)));
++typedef uint64_t recomp_v2u64 __attribute__((vector_size(16)));
++typedef int64_t  recomp_v2i64 __attribute__((vector_size(16)));
++typedef uint16_t recomp_v8u16 __attribute__((vector_size(16)));
++typedef int16_t  recomp_v8i16 __attribute__((vector_size(16)));
++typedef uint8_t  recomp_v16u8 __attribute__((vector_size(16)));
++typedef int8_t   recomp_v16i8 __attribute__((vector_size(16)));
++#endif
+ typedef union {
+     float    f32[4];
+     double   f64[2];
+@@ -59,6 +71,18 @@ typedef union {
+     int32_t  i32[4];
+     uint64_t u64[2];
+     int64_t  i64[2];
++#if defined(__clang__) || defined(__GNUC__)
++    recomp_v4f32 vf32;
++    recomp_v2f64 vf64;
++    recomp_v4u32 vu32;
++    recomp_v4i32 vi32;
++    recomp_v2u64 vu64;
++    recomp_v2i64 vi64;
++    recomp_v8u16 vu16;
++    recomp_v8i16 vi16;
++    recomp_v16u8 vu8;
++    recomp_v16i8 vi8;
++#endif
+ } V128;
+ /* Members carry a c_ prefix: generated code defines eax, esp, ... as macros. */
+ typedef struct recomp_cpu {
+@@ -244,13 +268,21 @@ extern const uint32_t recomp_dispatch_count;
+ #else
+ #define RECOMP_STATE_LOCALS
+ #endif
++#ifndef RECOMP_XMM_OUT
++#define RECOMP_XMM_OUT() ((void)0)
++#define RECOMP_XMM_IN()  ((void)0)
++#endif
+ #define RECOMP_REGS_LOCALS RECOMP_STATE_LOCALS uint32_t l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp;
+-#define RECOMP_REGS_OUT() (g_eax = l_eax, g_ecx = l_ecx, g_edx = l_edx, g_ebx = l_ebx, g_esp = l_esp, g_esi = l_esi, g_edi = l_edi, g_ebp = l_ebp)
+-#define RECOMP_REGS_IN() (l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp)
++#define RECOMP_REGS_OUT() (g_eax = l_eax, g_ecx = l_ecx, g_edx = l_edx, g_ebx = l_ebx, g_esp = l_esp, g_esi = l_esi, g_edi = l_edi, g_ebp = l_ebp, RECOMP_XMM_OUT())
++#define RECOMP_REGS_IN() (l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp, RECOMP_XMM_IN())
+ #else
++#ifndef RECOMP_XMM_OUT
++#define RECOMP_XMM_OUT() ((void)0)
++#define RECOMP_XMM_IN()  ((void)0)
++#endif
+ #define RECOMP_REGS_LOCALS
+-#define RECOMP_REGS_OUT() ((void)0)
+-#define RECOMP_REGS_IN() ((void)0)
++#define RECOMP_REGS_OUT() RECOMP_XMM_OUT()
++#define RECOMP_REGS_IN()  RECOMP_XMM_IN()
+ #endif
+ /* The one way out of a lifted function body: the registers go back to the
+  * globals first when they are locals. */
+@@ -1364,9 +1396,9 @@ RECOMP_WEAK RECOMP_TLS uint32_t g_backedges;
+ #define RECOMP_YIELD_EVERY 0x10000u
+ #endif
+ #define RECOMP_BACKEDGE() do { \
+-    if (++g_backedges >= RECOMP_YIELD_EVERY && recomp_yield_hook) { \
++    if (__builtin_expect(++g_backedges >= RECOMP_YIELD_EVERY, 0)) { \
+         g_backedges = 0; \
+-        RECOMP_REGS_OUT(); recomp_yield_hook(); RECOMP_REGS_IN(); \
++        if (recomp_yield_hook) { RECOMP_REGS_OUT(); recomp_yield_hook(); RECOMP_REGS_IN(); } \
+     } } while (0)
+ 
+ /* Host hook before the instruction at `va` (Lifter hook_sites). The host
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 45eacbc..01e3b0b 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -2287,4 +2287,23 @@ class Lifter:
+         # Every exit writes local registers back (RECOMP_RETURN is a plain
+         # `return` unless RECOMP_LOCAL_REGS). Rewritten on the text so that no
+         # emitter of a `return;` can forget it.
+-        return re.sub(r'\breturn;', 'RECOMP_RETURN();', '\n'.join(lines))
++        code = re.sub(r'\breturn;', 'RECOMP_RETURN();', '\n'.join(lines))
++        # Per-function local XMM registers: keep only the XMM registers touched by
++        # this function in host SIMD locals, synced across calls/returns via
++        # RECOMP_XMM_OUT/IN. Prevents guest memory stores (wrv128/MEM32) from
++        # forcing Clang to spill/reload _cpu->c_xmm on every SSE instruction.
++        used_xmm = sorted({int(m) for m in re.findall(r'\bg_xmm\[(\d)\]', code)})
++        if used_xmm:
++            decls = ", ".join(f"l_xmm{k} = g_xmm[{k}]" for k in used_xmm)
++            xout = ", ".join(f"g_xmm[{k}] = l_xmm{k}" for k in used_xmm)
++            xin = ", ".join(f"l_xmm{k} = g_xmm[{k}]" for k in used_xmm)
++            code = re.sub(r'\bg_xmm\[(\d)\]', r'l_xmm\1', code)
++            code = code.replace("    RECOMP_REGS_LOCALS\n",
++                                f"    RECOMP_REGS_LOCALS\n    V128 {decls};\n", 1)
++            code = (f"#undef RECOMP_XMM_OUT\n#undef RECOMP_XMM_IN\n"
++                    f"#define RECOMP_XMM_OUT() ({xout})\n"
++                    f"#define RECOMP_XMM_IN() ({xin})\n"
++                    + code
++                    + "\n#undef RECOMP_XMM_OUT\n#undef RECOMP_XMM_IN\n"
++                    + "#define RECOMP_XMM_OUT() ((void)0)\n#define RECOMP_XMM_IN() ((void)0)")
++        return code
+diff --git a/tools/lift/simd32.py b/tools/lift/simd32.py
+index 36db075..091fceb 100644
+--- a/tools/lift/simd32.py
++++ b/tools/lift/simd32.py
+@@ -281,9 +281,14 @@ class SimdEmitter:
+         # ---- logic ----
+         if m in LOGIC:
+             op = LOGIC[m]
++            w = self.width(d)
++            if w == 128 and self.is_x(d):
++                if op == "andn":
++                    return [f"g_xmm[{self.idx(d)}] = RECOMP_VANDN(g_xmm[{self.idx(d)}], {self.vread(s, 128)});"]
++                return [f"g_xmm[{self.idx(d)}] = RECOMP_VLOGIC(g_xmm[{self.idx(d)}], {self.vread(s, 128)}, {op});"]
+             body = ("_d.u64[0] = ~_d.u64[0] & _s.u64[0]; _d.u64[1] = ~_d.u64[1] & _s.u64[1];"
+                     if op == "andn" else f"_d.u64[0] {op}= _s.u64[0]; _d.u64[1] {op}= _s.u64[1];")
+-            return [f"{{ V128 _s = {self.vread(s, self.width(d))}; V128 _d = {self.vread(d)}; {body} {self.vwrite(d, '_d')} }}"]
++            return [f"{{ V128 _s = {self.vread(s, w)}; V128 _d = {self.vread(d)}; {body} {self.vwrite(d, '_d')} }}"]
+ 
+         # ---- packed integer ----
+         if m in PINT:
+@@ -367,20 +372,19 @@ class SimdEmitter:
+             return [f"{{ {cnt} int _i; V128 _d = {self.vread(d)}; {body} {self.vwrite(d, '_d')} }}"]
+         if m in ("pslldq", "psrldq"):
+             k = min(s.imm & 0xFF, 16)
+-            pick = (f"(_i >= {k}) ? _d.u8[_i - {k}] : 0" if m == "pslldq"
+-                    else f"(_i + {k} < 16) ? _d.u8[_i + {k}] : 0")
+-            return [f"{{ V128 _d = {self.vread(d)}, _t; int _i; for (_i = 0; _i < 16; _i++) _t.u8[_i] = {pick}; {self.vwrite(d, '_t')} }}"]
++            mac = "RECOMP_PSLLDQ" if m == "pslldq" else "RECOMP_PSRLDQ"
++            return [self.vwrite(d, f"{mac}({self.vread(d)}, {k})")]
+ 
+         # ---- shuffles ----
+         if m in ("shufps", "shufpd", "pshufd", "pshuflw", "pshufhw", "pshufw"):
+             imm = ops[2].imm & 0xFF
+             if m == "shufpd":
+-                body = f"_r.u64[0] = _d.u64[{imm & 1}]; _r.u64[1] = _s.u64[{(imm >> 1) & 1}];"
+-            elif m == "shufps":
+-                body = " ".join(f"_r.u32[{i}] = {'_d' if i < 2 else '_s'}.u32[{(imm >> (2*i)) & 3}];" for i in range(4))
+-            elif m == "pshufd":
+-                body = " ".join(f"_r.u32[{i}] = _s.u32[{(imm >> (2*i)) & 3}];" for i in range(4))
+-            elif m == "pshufw":
++                return [self.vwrite(d, f"RECOMP_SHUFPD({self.vread(d)}, {self.vread(s, 128)}, {imm & 1}, {(imm >> 1) & 1})")]
++            if m == "shufps":
++                return [self.vwrite(d, f"RECOMP_SHUFPS({self.vread(d)}, {self.vread(s, 128)}, {imm & 3}, {(imm >> 2) & 3}, {(imm >> 4) & 3}, {(imm >> 6) & 3})")]
++            if m == "pshufd":
++                return [self.vwrite(d, f"RECOMP_PSHUFD({self.vread(s, 128)}, {imm & 3}, {(imm >> 2) & 3}, {(imm >> 4) & 3}, {(imm >> 6) & 3})")]
++            if m == "pshufw":
+                 body = " ".join(f"_r.u16[{i}] = _s.u16[{(imm >> (2*i)) & 3}];" for i in range(4))
+             else:
+                 b = 4 if m == "pshufhw" else 0
+@@ -392,12 +396,9 @@ class SimdEmitter:
+             lo = m[5] == "l"     # unpcklps / unpckhps: the letter after "unpck"
+             if m.endswith("pd"):
+                 k = 0 if lo else 1
+-                body = f"_r.u64[0] = _d.u64[{k}]; _r.u64[1] = _s.u64[{k}];"
+-            else:
+-                a, b = (0, 1) if lo else (2, 3)
+-                body = (f"_r.u32[0] = _d.u32[{a}]; _r.u32[1] = _s.u32[{a}]; "
+-                        f"_r.u32[2] = _d.u32[{b}]; _r.u32[3] = _s.u32[{b}];")
+-            return [f"{{ V128 _s = {self.vread(s, 128)}; V128 _d = {self.vread(d)}; V128 _r; {body} {self.vwrite(d, '_r')} }}"]
++                return [self.vwrite(d, f"RECOMP_SHUFPD({self.vread(d)}, {self.vread(s, 128)}, {k}, {k})")]
++            mac = "RECOMP_UNPCKLPS" if lo else "RECOMP_UNPCKHPS"
++            return [self.vwrite(d, f"{mac}({self.vread(d)}, {self.vread(s, 128)})")]
+ 
+         # ---- float arithmetic ----
+         if m in FARITH:
+@@ -406,9 +407,8 @@ class SimdEmitter:
+                 rd = self.sd if w == "sd" else self.ss
+                 ct = "double" if w == "sd" else "float"
+                 return [f"{{ {ct} _b = {rd(s)}; {rd(d)} = ({ct})({rd(d)} {op} _b); }}"]
+-            lane, n = ("f64", 2) if w == "pd" else ("f32", 4)
+-            body = " ".join(f"_d.{lane}[{i}] = _d.{lane}[{i}] {op} _s.{lane}[{i}];" for i in range(n))
+-            return [f"{{ V128 _s = {self.vread(s, 128)}; V128 _d = {self.vread(d)}; {body} {self.vwrite(d, '_d')} }}"]
++            mac = "RECOMP_VOP_PD" if w == "pd" else "RECOMP_VOP_PS"
++            return [self.vwrite(d, f"{mac}({self.vread(d)}, {self.vread(s, 128)}, {op})")]
+         if m in ("sqrtss", "sqrtsd", "rcpss", "rsqrtss"):
+             rd = self.sd if m == "sqrtsd" else self.ss
+             f = {"sqrtss": "sqrtf(_b)", "sqrtsd": "sqrt(_b)", "rcpss": "1.0f / _b",
+@@ -416,9 +416,11 @@ class SimdEmitter:
+             ct = "double" if m == "sqrtsd" else "float"
+             return [f"{{ {ct} _b = {rd(s)}; {rd(d)} = {f}; }}"]
+         if m in ("sqrtps", "sqrtpd", "rcpps", "rsqrtps"):
++            if m == "rcpps":
++                return [self.vwrite(d, f"RECOMP_RCPPS({self.vread(s, 128)})")]
+             lane, n = ("f64", 2) if m == "sqrtpd" else ("f32", 4)
+             f = {"sqrtps": "sqrtf(_s.f32[%d])", "sqrtpd": "sqrt(_s.f64[%d])",
+-                 "rcpps": "1.0f / _s.f32[%d]", "rsqrtps": "1.0f / sqrtf(_s.f32[%d])"}[m]
++                 "rsqrtps": "1.0f / sqrtf(_s.f32[%d])"}[m]
+             body = " ".join(f"_d.{lane}[{i}] = " + (f % i) + ";" for i in range(n))
+             return [f"{{ V128 _s = {self.vread(s, 128)}; V128 _d = {self.vread(d)}; {body} {self.vwrite(d, '_d')} }}"]
+         if m in ("minps", "maxps", "minpd", "maxpd", "minss", "maxss", "minsd", "maxsd"):
+@@ -428,9 +430,8 @@ class SimdEmitter:
+                 rd = self.sd if w == "sd" else self.ss
+                 ct = "double" if w == "sd" else "float"
+                 return [f"{{ {ct} _a = {rd(d)}, _b = {rd(s)}; {rd(d)} = (_a {cmp} _b) ? _a : _b; }}"]
+-            lane, n = ("f64", 2) if w == "pd" else ("f32", 4)
+-            body = " ".join(f"_d.{lane}[{i}] = (_d.{lane}[{i}] {cmp} _s.{lane}[{i}]) ? _d.{lane}[{i}] : _s.{lane}[{i}];" for i in range(n))
+-            return [f"{{ V128 _s = {self.vread(s, 128)}; V128 _d = {self.vread(d)}; {body} {self.vwrite(d, '_d')} }}"]
++            mac = f"RECOMP_V{'MIN' if m.startswith('min') else 'MAX'}{w.upper()}"
++            return [self.vwrite(d, f"{mac}({self.vread(d)}, {self.vread(s, 128)})")]
+ 
+         # ---- compares ----
+         if m in ("ucomiss", "comiss", "ucomisd", "comisd"):
+@@ -447,10 +448,8 @@ class SimdEmitter:
+                 rd = self.sd if w == "sd" else self.ss
+                 ct, lane, ones = ("double", "u64", "~(uint64_t)0") if w == "sd" else ("float", "u32", "0xFFFFFFFFu")
+                 return [f"{{ {ct} _a = {rd(d)}, _b = {rd(s)}; g_xmm[{self.idx(d)}].{lane}[0] = {P} ? {ones} : 0; }}"]
+-            ct, lane, il, n, ones = (("double", "f64", "u64", 2, "~(uint64_t)0") if w == "pd"
+-                                     else ("float", "f32", "u32", 4, "0xFFFFFFFFu"))
+-            body = " ".join(f"{{ {ct} _a = _d.{lane}[{i}], _b = _s.{lane}[{i}]; _r.{il}[{i}] = {P} ? {ones} : 0; }}" for i in range(n))
+-            return [f"{{ V128 _s = {self.vread(s, 128)}; V128 _d = {self.vread(d)}; V128 _r; {body} {self.vwrite(d, '_r')} }}"]
++            mac = f"RECOMP_VCMP{w.upper()}_{pred}"
++            return [self.vwrite(d, f"{mac}({self.vread(d)}, {self.vread(s, 128)})")]
+ 
+         # ---- conversions ----
+         if m in ("cvtsi2ss", "cvtsi2sd"):
+@@ -468,7 +467,7 @@ class SimdEmitter:
+             return [f"{{ double _b = {self.sd(s)}; g_xmm[{self.idx(d)}].f32[0] = (float)_b; }}"]
+         if m in ("cvtdq2ps", "cvtps2dq", "cvttps2dq"):
+             if m == "cvtdq2ps":
+-                body = " ".join(f"_d.f32[{i}] = (float)_s.i32[{i}];" for i in range(4))
++                return [f"g_xmm[{self.idx(d)}] = RECOMP_CVTDQ2PS({self.vread(s, 128)});"]
+             else:
+                 fn = "simd_cvtt_i32" if m == "cvttps2dq" else "simd_cvt_i32"
+                 body = " ".join(f"_d.i32[{i}] = {fn}((double)_s.f32[{i}]);" for i in range(4))
+-- 
+2.54.1
+
