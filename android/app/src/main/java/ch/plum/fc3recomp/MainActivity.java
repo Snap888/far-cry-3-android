@@ -68,7 +68,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native int nativeClearJitCache(String dir);
     static native String nativeVulkanDriverSummary();
 
-    private TextView status, log;
+    private TextView status, log, fpsHud;
+    private int fpsSampleCount;
+    private long fpsSampleTime;
+    private final Runnable fpsHudTicker = new Runnable() {
+        @Override public void run() {
+            if (fpsHud == null || prefs == null) return;
+            if (!started || !"1".equals(Launcher.get(prefs, "hud"))) {
+                fpsHud.setVisibility(View.GONE); fpsSampleTime = 0; ui.postDelayed(this, 500); return;
+            }
+            int frames = nativePresentCount(); long now = SystemClock.uptimeMillis();
+            if (fpsSampleTime > 0 && now > fpsSampleTime) {
+                float fps = Math.max(0f, (frames - fpsSampleCount) * 1000f / (now - fpsSampleTime));
+                fpsHud.setText(String.format(java.util.Locale.US, "FPS %.1f", fps));
+            }
+            fpsSampleCount = frames; fpsSampleTime = now; fpsHud.setVisibility(View.VISIBLE); ui.postDelayed(this, 500);
+        }
+    };
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
@@ -180,6 +196,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        fpsHud = new TextView(this);
+        fpsHud.setText("FPS --"); fpsHud.setTextSize(13); fpsHud.setTextColor(Color.WHITE);
+        fpsHud.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); fpsHud.setPadding(10, 5, 10, 5);
+        fpsHud.setBackgroundColor(Color.argb(150, 0, 0, 0)); fpsHud.setVisibility(View.GONE);
+        FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+        int fpsMargin = Math.round(12 * getResources().getDisplayMetrics().density);
+        fpsParams.setMargins(fpsMargin, fpsMargin, 0, 0); frame.addView(fpsHud, fpsParams);
         // Soft keyboard + quick TouchPad toggle top-right.
         textSink = new TextSink(this, (vk, down) -> nativeKey(vk, down));
         frame.addView(textSink, new FrameLayout.LayoutParams(1, 1));
@@ -298,6 +321,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         frame.addView(launcher.root, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         launcher.root.setVisibility(started ? View.GONE : View.VISIBLE);
         setContentView(frame);
+        ui.post(fpsHudTicker);
         immersive();
         refreshLauncher();
 
@@ -431,12 +455,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     @Override protected void onPause() {
         resumed = false;
+        ui.removeCallbacks(fpsHudTicker);
         if (started) nativePause(true);      // returns when no frame is being presented any more
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        ui.removeCallbacks(fpsHudTicker);
+        ui.post(fpsHudTicker);
         immersive();
         if (started && surfaceReady) nativePause(false);
     }
