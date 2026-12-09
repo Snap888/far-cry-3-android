@@ -69,4 +69,6 @@
     <string name="log_exporting">"Exportando registro …"</string>
     <string name="log_exported">"Registro exportado para GitHub (%1$d KB)."</string>
     <string name="log_export_failed">"No se pudo exportar el registro: %1$s"</string>
+    <string name="set_hud">"Contador de FPS"</string>
+    <string name="set_hud_vals">"activado|desactivado"</string>
 </resources>
