@@ -243,7 +243,7 @@ static uint32_t fc3_langid(void) {
     if (!strcasecmp(lang, "Spanish") || !strcasecmp(lang, "es")) return 0x0C0Au;
     return 0x0409u;
 }
-static void shim_GetUserDefaultLangID(void) { RET(fc3_langid(), 0); }
+static void shim_GetUserDefaultLangID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetUserDefaultLangID -> 0x%04X", id); RET(id, 0); }
 static void shim_HeapValidate(void) { RET(1, 3); }
 static void shim_VariantChangeType(void) { RET(0x80020005u /* DISP_E_TYPEMISMATCH */, 4); }
 static void shim_GetErrorInfo(void) { if (ARG(1)) wr32(ARG(1), 0); RET(1 /* S_FALSE */, 2); }
