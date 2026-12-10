@@ -69,4 +69,10 @@
     <string name="log_exporting">"Esportazione log …"</string>
     <string name="log_exported">"Log esportato per GitHub (%1$d KB)."</string>
     <string name="log_export_failed">"Impossibile esportare il log: %1$s"</string>
+    <string name="btn_touch_setup">"CONFIGURA I COMANDI TOUCH"</string>
+    <string name="touch_config_title">"Comandi su schermo"</string>
+    <string name="touch_size_value">"Dimensione di pulsanti e stick: %1$d%%"</string>
+    <string name="touch_opacity_value">"Opacità dei comandi: %1$d%%"</string>
+    <string name="touch_reset">"RIPRISTINA"</string>
+    <string name="touch_done">"FATTO"</string>
 </resources>
