@@ -470,6 +470,77 @@ int tm_bind_imports(void) {
     return missing;
 }
 
+/* ------------------------------------------------ FC3 retail compatibility patches */
+/*
+ * FC3.dll's CFCXPlaylistUI setup can attempt to register a listener with an
+ * optional service container that is absent in offline/mobile startup.
+ *
+ * The retail helper at RVA 0x004CCE11 immediately reads [ECX+0x848] and
+ * crashes when the service lookup returned NULL. The caller is the
+ * CFCXPlaylistUI constructor (the vtable/type name is present in FC3.dll's
+ * .rdata). In that case listener registration is optional, so make this
+ * one helper a null-safe no-op while preserving its original path for a
+ * valid container.
+ *
+ * The trampoline is placed in a verified 0xCC code cave in the FC3.dll
+ * .text section. Signature checks make the patch fail closed for a
+ * different DLL build instead of corrupting unknown code.
+ */
+static void patch_fc3_playlist_registry_null_guard(const char *dll,
+                                                    uint32_t base,
+                                                    uint32_t size) {
+    if (!dll || strcasecmp(dll, "FC3.dll") != 0) return;
+
+    const uint32_t fn_rva = 0x004CCE11u;
+    const uint32_t cave_rva = 0x0141CE23u;
+    const uint32_t fn_len = 9u;
+    const uint32_t trampoline_len = 23u;
+    if (size <= cave_rva + trampoline_len || size <= fn_rva + fn_len) {
+        TM_WARN("[fc3-fix] FC3.dll image too small for playlist null guard (size=%08X)", size);
+        return;
+    }
+
+    static const uint8_t expected[9] = {
+        0x55, 0x8B, 0xEC,             /* push ebp; mov ebp, esp */
+        0x8B, 0x81, 0x48, 0x08, 0x00, 0x00 /* mov eax, [ecx+848h] */
+    };
+    uint8_t *fn = (uint8_t *)G2H(base + fn_rva);
+    uint8_t *cave = (uint8_t *)G2H(base + cave_rva);
+    if (memcmp(fn, expected, sizeof expected) != 0) {
+        TM_WARN("[fc3-fix] FC3.dll playlist helper signature mismatch at %08X; patch skipped",
+                base + fn_rva);
+        return;
+    }
+    for (uint32_t i = 0; i < trampoline_len; ++i) {
+        if (cave[i] != 0xCC) {
+            TM_WARN("[fc3-fix] FC3.dll trampoline code cave is not empty at %08X; patch skipped",
+                    base + cave_rva);
+            return;
+        }
+    }
+
+    /* test ecx; jz null; replay the displaced 9-byte prologue/load; jump back */
+    uint8_t trampoline[23] = {
+        0x85, 0xC9, 0x74, 0x0E,
+        0x55, 0x8B, 0xEC,
+        0x8B, 0x81, 0x48, 0x08, 0x00, 0x00,
+        0xE9, 0x00, 0x00, 0x00, 0x00,
+        0x33, 0xC0, 0xC2, 0x04, 0x00
+    };
+    int32_t back_rel = (int32_t)((base + fn_rva + fn_len) -
+                                 (base + cave_rva + 18u));
+    memcpy(&trampoline[14], &back_rel, sizeof back_rel);
+
+    uint8_t detour[9] = { 0xE9, 0, 0, 0, 0, 0x90, 0x90, 0x90, 0x90 };
+    int32_t detour_rel = (int32_t)((base + cave_rva) - (base + fn_rva + 5u));
+    memcpy(&detour[1], &detour_rel, sizeof detour_rel);
+
+    memcpy(cave, trampoline, sizeof trampoline);
+    memcpy(fn, detour, sizeof detour);
+    TM_INFO("[fc3-fix] applied CFCXPlaylistUI optional-container null guard: %08X -> %08X",
+            base + fn_rva, base + cave_rva);
+}
+
 /* ------------------------------------------------ lifted bundled DLLs */
 /* Map one DLL from the game directory at the base it was lifted for. Returns
  * its entry point VA (0 if none), or 0xFFFFFFFF on failure. */
@@ -516,6 +587,7 @@ static uint32_t load_module(const tm_lifted_module *m) {
             b += bsz;
         }
     }
+    patch_fc3_playlist_registry_null_guard(m->dll, base, size);
     int missing = 0;
     int bound = bind_imports_at(base, NULL, NULL, &missing);
     if (g_nloaded_dlls < 32) {
