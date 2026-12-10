@@ -106,7 +106,7 @@ static int has_sav_extension(const char *name) {
 static void safe_save_name(const char *input, char *out, size_t cap) {
     const char *base = input ? input : "";
     const char *slash = strrchr(base, '/');
-    const char *backslash = strrchr(base, '\\\\');
+    const char *backslash = strrchr(base, '\\');
     if (slash && slash + 1 > base) base = slash + 1;
     if (backslash && backslash + 1 > base) base = backslash + 1;
     size_t n = 0;
