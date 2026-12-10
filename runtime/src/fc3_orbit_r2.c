@@ -24,6 +24,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <limits.h>
+#include <pthread.h>
 
 #ifndef PATH_MAX
 #define PATH_MAX 4096
@@ -56,15 +57,19 @@ typedef struct {
 } save_entry;
 
 static uint32_t g_empty_wide;
+static pthread_mutex_t g_save_mu = PTHREAD_MUTEX_INITIALIZER;
 static save_writer g_writers[SAVE_HANDLE_COUNT];
 static save_reader g_readers[SAVE_HANDLE_COUNT];
 
 static uint32_t empty_wide(void) {
+    pthread_mutex_lock(&g_save_mu);
     if (!g_empty_wide) {
         g_empty_wide = tm_galloc(2);
         if (g_empty_wide) wr16(g_empty_wide, 0);
     }
-    return g_empty_wide;
+    uint32_t result = g_empty_wide;
+    pthread_mutex_unlock(&g_save_mu);
+    return result;
 }
 
 static void get_save_dir(char *out, size_t cap) {
@@ -337,8 +342,10 @@ static void shim_OrbitClient_GetSavegameList(void) {
 
 static void shim_OrbitClient_GetSavegameWriter(void) {
     uint32_t request = ARG(0), listener = ARG(1), writer_va = 0;
+    pthread_mutex_lock(&g_save_mu);
     save_writer *w = new_writer(&writer_va);
     uint32_t status = w ? 0u : 1u;
+    pthread_mutex_unlock(&g_save_mu);
     TM_INFO("Orbit R2: GetSavegameWriter request=%u listener=%08X extra=%u/%u overwrite=%u writer=%08X status=%u",
             request, listener, ARG(2), ARG(3), ARG(4), writer_va, status);
     call_listener3(listener, request, status, writer_va);
@@ -348,9 +355,11 @@ static void shim_OrbitClient_GetSavegameWriter(void) {
 static void shim_OrbitClient_GetSavegameReader(void) {
     uint32_t request = ARG(0), listener = ARG(1), save_id = ARG(3), reader_va = 0;
     char path[SAVE_PATH_CAP];
+    pthread_mutex_lock(&g_save_mu);
     int found = find_save_path(save_id, path, sizeof path);
     save_reader *r = found ? new_reader(path, &reader_va) : NULL;
     uint32_t status = r ? 0u : 1u;
+    pthread_mutex_unlock(&g_save_mu);
     TM_INFO("Orbit R2: GetSavegameReader request=%u listener=%08X extra=%u saveId=%08X found=%d reader=%08X status=%u",
             request, listener, ARG(2), save_id, found, reader_va, status);
     call_listener3(listener, request, status, reader_va);
@@ -368,6 +377,7 @@ static void shim_SavegameInfo_GetName(void) {
 }
 
 static void shim_SavegameWriter_SetName(void) {
+    pthread_mutex_lock(&g_save_mu);
     save_writer *w = find_writer(g_ecx);
     char wide_name[SAVE_NAME_CAP * 2];
     char name[SAVE_NAME_CAP];
@@ -376,14 +386,17 @@ static void shim_SavegameWriter_SetName(void) {
     if (w) {
         snprintf(w->final_name, sizeof w->final_name, "%s", name);
         TM_INFO("Orbit R2: SavegameWriter::SetName writer=%08X name=%s", g_ecx, w->final_name);
+        pthread_mutex_unlock(&g_save_mu);
         RET(1, 1);
     }
     TM_WARN("Orbit R2: SavegameWriter::SetName for unknown writer=%08X name=%s", g_ecx, name);
+    pthread_mutex_unlock(&g_save_mu);
     RET(0, 1);
 }
 
 static void shim_SavegameWriter_Write(void) {
     uint32_t request = ARG(0), listener = ARG(1), data = ARG(2), size = ARG(3);
+    pthread_mutex_lock(&g_save_mu);
     save_writer *w = find_writer(g_ecx);
     uint32_t written = 0;
     if (w && w->fp && !w->failed && (data || size == 0)) {
@@ -395,12 +408,14 @@ static void shim_SavegameWriter_Write(void) {
     }
     TM_INFO("Orbit R2: SavegameWriter::Write writer=%08X request=%u listener=%08X data=%08X size=%u written=%u",
             g_ecx, request, listener, data, size, written);
+    pthread_mutex_unlock(&g_save_mu);
     call_listener2(listener, request, written);
     RET(0, 4);
 }
 
 static void shim_SavegameWriter_Close(void) {
     uint32_t guest = g_ecx;
+    pthread_mutex_lock(&g_save_mu);
     save_writer *w = find_writer(guest);
     int success = ARG(0) != 0;
     if (w) {
@@ -426,11 +441,13 @@ static void shim_SavegameWriter_Close(void) {
     } else {
         TM_WARN("Orbit R2: SavegameWriter::Close unknown writer=%08X", guest);
     }
+    pthread_mutex_unlock(&g_save_mu);
     RET(0, 1);
 }
 
 static void shim_SavegameReader_Read(void) {
     uint32_t request = ARG(0), listener = ARG(1), offset = ARG(2), data = ARG(3), size = ARG(4);
+    pthread_mutex_lock(&g_save_mu);
     save_reader *r = find_reader(g_ecx);
     uint32_t bytes_read = 0;
     if (r && r->fp && data && size && offset <= r->size) {
@@ -442,12 +459,14 @@ static void shim_SavegameReader_Read(void) {
     }
     TM_INFO("Orbit R2: SavegameReader::Read reader=%08X request=%u listener=%08X offset=%u data=%08X size=%u read=%u",
             g_ecx, request, listener, offset, data, size, bytes_read);
+    pthread_mutex_unlock(&g_save_mu);
     call_listener2(listener, request, bytes_read);
     RET(0, 5);
 }
 
 static void shim_SavegameReader_Close(void) {
     uint32_t guest = g_ecx;
+    pthread_mutex_lock(&g_save_mu);
     save_reader *r = find_reader(guest);
     if (r) {
         if (r->fp) fclose(r->fp);
@@ -457,6 +476,7 @@ static void shim_SavegameReader_Close(void) {
     } else {
         TM_WARN("Orbit R2: SavegameReader::Close unknown reader=%08X", guest);
     }
+    pthread_mutex_unlock(&g_save_mu);
     RET(0, 0);
 }
 
