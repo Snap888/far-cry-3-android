@@ -33,6 +33,8 @@
     <string name="btn_pick_zip">"CHOOSE ZIP FILE"</string>
     <string name="setting_line">"%1$s:  %2$s"</string>
     <string name="set_lang">"Language"</string>
+    <string name="set_voice">"Voice language"</string>
+    <string name="set_voice_vals">"Auto (installed)|English|German|French|Italian|Spanish|Russian"</string>
     <string name="set_fps">"Frame rate"</string>
     <string name="set_fps_vals">"60 fps (recommended)|30 fps (battery saver)"</string>
     <string name="set_touch">"Touch controls"</string>
