@@ -216,6 +216,31 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
             }
         }
     }
+    /* FC3 text archives are language-specific. Some installations contain only
+     * fc3_main_russian.dat; the game may still probe the English archive first.
+     * When Russian is selected, retry that exact archive request against the
+     * Russian sibling instead of treating the optional English file as fatal. */
+    if (fd < 0 && errno == ENOENT) {
+        const char *lang = getenv("AC_LANGUAGE");
+        const char *base = strrchr(host, '/');
+        base = base ? base + 1 : host;
+        size_t blen = strlen(base);
+        if (lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru")) &&
+            blen == sizeof("fc3_main_english.dat") - 1 &&
+            !strcasecmp(base, "fc3_main_english.dat")) {
+            char alt[2048];
+            snprintf(alt, sizeof alt, "%s", host);
+            char *ab = strrchr(alt, '/');
+            ab = ab ? ab + 1 : alt;
+            memcpy(ab + strlen("fc3_main_"), "russian.dat", sizeof("russian.dat"));
+            int altfd = open(alt, flags | O_CLOEXEC, 0644);
+            if (altfd >= 0) {
+                TM_INFO("language archive fallback: %s is missing; using %s (AC_LANGUAGE=%s)", base, alt, lang);
+                fd = altfd;
+                snprintf(host, sizeof host, "%s", alt);
+            }
+        }
+    }
     if (fd < 0) {
         uint32_t e = win_err(errno);
         if (errno == ENOENT) { char par[2048]; snprintf(par, sizeof par, "%s", host); char *s = strrchr(par, '/'); if (s) { *s = 0; if (stat(par, &st) != 0) e = 3; } }
