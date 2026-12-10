@@ -2,6 +2,7 @@
 #include "android_resolution.h"
 #ifdef __ANDROID__
 #include <android/native_window.h>
+#include <android/log.h>
 #else
 #define VK_USE_PLATFORM_XLIB_KHR
 #include <X11/Xlib.h>
@@ -32,6 +33,14 @@ uint32_t renderWidth=0,renderHeight=0;
 // window's own size. The swap chain must use it: a screen-sized swap chain on
 // smaller buffers is cropped to their top-left corner by Android.
 uint32_t bufferWidth=0,bufferHeight=0;
+#ifdef __ANDROID__
+void logGeometry(const char* event) {
+    __android_log_print(ANDROID_LOG_INFO,"FC3Recomp",
+        "[WSI] %s screen=%ux%u render=%ux%u buffer=%ux%u window=%p",
+        event,screenWidth,screenHeight,renderWidth,renderHeight,
+        bufferWidth,bufferHeight,static_cast<void*>(currentWindow));
+}
+#endif
 HMONITOR monitor(){return reinterpret_cast<HMONITOR>(uintptr_t{1});}
 // The Vulkan driver DXVK talks to: the linked system loader, or an imported
 // adrenotools driver chosen in the launcher (set before the device exists).
@@ -46,6 +55,7 @@ extern "C" void dxvkAndroidSetRenderSize(uint32_t width,uint32_t height){std::lo
     // Same as dxvkAndroidSetWindow when the window came first.
     if(currentWindow&&!bufferWidth&&width&&height&&width<screenWidth&&height<screenHeight&&
        ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;}
+    logGeometry("SetRenderSize");
 #endif
 }
 extern "C" HWND dxvkAndroidGetWindowHandle(){std::lock_guard<std::mutex> guard(windowMutex);return currentHandle;}
@@ -64,6 +74,7 @@ extern "C" void dxvkAndroidSetWindow(ANativeWindow* window){
     if(window&&renderWidth&&renderHeight&&renderWidth<screenWidth&&renderHeight<screenHeight&&
        ANativeWindow_setBuffersGeometry(window,renderWidth,renderHeight,0)==0){bufferWidth=renderWidth;bufferHeight=renderHeight;}
     currentHandle=window?reinterpret_cast<HWND>(++windowGeneration):nullptr;
+    logGeometry("SetWindow");
 #else
     currentHandle=window;
 #endif
@@ -125,10 +136,25 @@ bool getDisplayMode(HMONITOR handle,uint32_t index,WsiMode* mode){
     auto sizes=androidRenderModes(screenWidth,screenHeight,renderWidth?renderWidth:screenWidth,renderHeight?renderHeight:screenHeight);
     *mode={sizes[index].width,sizes[index].height,{60,1},32,false};return true;
 }
-void getWindowSize(HWND window,uint32_t* width,uint32_t* height){std::lock_guard<std::mutex> guard(windowMutex);bool valid=currentWindow&&window==currentHandle;if(width)*width=valid?(bufferWidth?bufferWidth:screenWidth):0;if(height)*height=valid?(bufferHeight?bufferHeight:screenHeight):0;}
+void getWindowSize(HWND window,uint32_t* width,uint32_t* height){
+    std::lock_guard<std::mutex> guard(windowMutex);
+    bool valid=currentWindow&&window==currentHandle;
+    uint32_t w=valid?(bufferWidth?bufferWidth:screenWidth):0;
+    uint32_t h=valid?(bufferHeight?bufferHeight:screenHeight):0;
+    if(width)*width=w;if(height)*height=h;
+#ifdef __ANDROID__
+    static uint32_t lastW=0,lastH=0;static HWND lastWindow=nullptr;
+    if(w!=lastW||h!=lastH||window!=lastWindow){
+        lastW=w;lastH=h;lastWindow=window;
+        __android_log_print(ANDROID_LOG_INFO,"FC3Recomp",
+            "[WSI] getWindowSize=%ux%u valid=%d screen=%ux%u buffer=%ux%u",
+            w,h,valid?1:0,screenWidth,screenHeight,bufferWidth,bufferHeight);
+    }
+#endif
+}
 void resizeWindow(HWND window,DxvkWindowState*,uint32_t width,uint32_t height){std::lock_guard<std::mutex> guard(windowMutex);
 #ifdef __ANDROID__
-if(currentWindow&&window==currentHandle&&ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;}
+if(currentWindow&&window==currentHandle&&ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;logGeometry("resizeWindow");}
 #else
 (void)window;(void)width;(void)height;
 #endif
