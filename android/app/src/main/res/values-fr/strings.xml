@@ -69,4 +69,10 @@
     <string name="log_exporting">"Exportation du journal …"</string>
     <string name="log_exported">"Journal exporté pour GitHub (%1$d Ko)."</string>
     <string name="log_export_failed">"Impossible d'exporter le journal : %1$s"</string>
+    <string name="btn_touch_setup">"CONFIGURER LES COMMANDES TACTILES"</string>
+    <string name="touch_config_title">"Commandes à l’écran"</string>
+    <string name="touch_size_value">"Taille des boutons et sticks : %1$d%%"</string>
+    <string name="touch_opacity_value">"Opacité des commandes : %1$d%%"</string>
+    <string name="touch_reset">"RÉINITIALISER"</string>
+    <string name="touch_done">"TERMINÉ"</string>
 </resources>
