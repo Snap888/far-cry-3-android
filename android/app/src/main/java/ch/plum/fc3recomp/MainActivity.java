@@ -841,7 +841,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         String uiLanguage = Launcher.get(prefs, "lang");
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", uiLanguage);
-        if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language=" + gameLanguageArgument(uiLanguage));
+        if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language " + gameLanguageArgument(uiLanguage) + " -language=" + gameLanguageArgument(uiLanguage));
         String voiceLang = Launcher.get(prefs, "voice");
         String selectedVoice = soundProfileLanguage(voiceLang, uiLanguage);
         ensureVoiceLanguageMarker(gameDir(), selectedVoice);
@@ -902,19 +902,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void logLocalizationAssets(File root, String uiLanguage, String voiceLanguage) {
         if (root == null) return;
         File data = new File(root, "data_win32");
-        String[] names = {
-            "fc3_main_russian.fat", "fc3_main_russian.dat",
-            "multicommon_russian.fat", "multicommon_russian.dat",
+        String[] paths = {
+            "worlds/fc3_main/fc3_main_russian.fat", "worlds/fc3_main/fc3_main_russian.dat",
+            "worlds/multicommon/multicommon_russian.fat", "worlds/multicommon/multicommon_russian.dat",
             "sound_russian.fat", "sound_russian.dat",
-            "fc3_main_english.fat", "fc3_main_english.dat",
-            "multicommon_english.fat", "multicommon_english.dat"
+            "worlds/fc3_main/fc3_main_english.fat", "worlds/fc3_main/fc3_main_english.dat",
+            "worlds/multicommon/multicommon_english.fat", "worlds/multicommon/multicommon_english.dat",
+            "sound_english.fat", "sound_english.dat"
         };
         Log.i(TAG, "[localization] selected UI language=" + uiLanguage
-                + " commandLine=-language=" + gameLanguageArgument(uiLanguage)
-                + " voice=" + voiceLanguage);
-        for (String name : names) {
-            File f = new File(data, name);
-            Log.i(TAG, "[localization] asset " + name + " exists=" + f.isFile()
+                + " commandLine=-language " + gameLanguageArgument(uiLanguage)
+                + " | -language=" + gameLanguageArgument(uiLanguage) + " voice=" + voiceLanguage);
+        for (String relative : paths) {
+            File f = new File(data, relative);
+            Log.i(TAG, "[localization] asset " + relative + " exists=" + f.isFile()
                     + " bytes=" + (f.isFile() ? f.length() : 0));
         }
     }
@@ -950,11 +951,24 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     int count;
                     while ((count = in.read(chunk)) >= 0) bytes.write(chunk, 0, count);
                     String oldXml = bytes.toString("UTF-8");
-                    String newXml = oldXml.replaceAll("(<SoundProfile\\b[^>]*\\bLanguage=\")[^\"]*(\")", "$1" + soundLanguage + "$2");
+                    java.util.regex.Pattern soundTag = java.util.regex.Pattern.compile("(<SoundProfile\\b)([^>]*?)(\\s*/?>)", java.util.regex.Pattern.CASE_INSENSITIVE);
+                    java.util.regex.Matcher soundMatch = soundTag.matcher(oldXml);
+                    String newXml;
+                    if (soundMatch.find()) {
+                        String attrs = soundMatch.group(2).replaceAll("\\s+Language\\s*=\\s*\"[^\"]*\"", "");
+                        String replacement = soundMatch.group(1) + attrs + " Language=\"" + soundLanguage + "\"" + soundMatch.group(3);
+                        newXml = soundMatch.replaceFirst(java.util.regex.Matcher.quoteReplacement(replacement));
+                    } else {
+                        String soundNode = "\\r\\n\\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" Language=\"" + soundLanguage + "\" />";
+                        newXml = oldXml.replaceFirst("(?i)(<GamerProfile\\b[^>]*>)", java.util.regex.Matcher.quoteReplacement("$1" + soundNode));
+                    }
                     if (!newXml.equals(oldXml)) {
                         try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
                             out.write(newXml.getBytes("UTF-8"));
+                            out.flush();
+                            out.getFD().sync();
                         }
+                        Log.i(TAG, "[audio] GamerProfile SoundProfile Language=" + soundLanguage);
                     }
                 }
                 return;
