@@ -662,6 +662,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
+        String voiceLang = Launcher.get(prefs, "voice");
+        if (!envs.contains(";AC_VOICE=") && !"auto".equalsIgnoreCase(voiceLang)) nativeSetEnv("AC_VOICE", voiceLang);
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
         if ("custom".equals(drvMode) && customDrivers.hasInstalled()) {
@@ -673,7 +675,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File temp = new File(getCacheDir(), "temp");
         File saves = savesDir();
         user.mkdirs(); temp.mkdirs(); saves.mkdirs();
-        ensureDefaultGamerProfile(user);
+        ensureDefaultGamerProfile(user, Launcher.get(prefs, "lang"), voiceLang);
         if (!envs.contains(";FC3_SAVES_DIR=")) nativeSetEnv("FC3_SAVES_DIR", saves.getAbsolutePath());
         status.setText("Starting farcry3.exe ...");
         // Report the controllers as connected from the start (handhelds have one built in):
@@ -684,14 +686,34 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
 
-    private void ensureDefaultGamerProfile(File user) {
+    private static String soundProfileLanguage(String voice, String ui) {
+        String code = voice == null ? "auto" : voice;
+        if ("Eng".equalsIgnoreCase(code)) return "english";
+        if ("Ger".equalsIgnoreCase(code)) return "german";
+        if ("Fre".equalsIgnoreCase(code)) return "french";
+        if ("Ita".equalsIgnoreCase(code)) return "italian";
+        if ("Spa".equalsIgnoreCase(code)) return "spanish";
+        if ("Rus".equalsIgnoreCase(code)) return "russian";
+        String lang = ui == null ? "English" : ui;
+        switch (lang.toLowerCase(java.util.Locale.ROOT)) {
+            case "german": return "german";
+            case "french": return "french";
+            case "italian": return "italian";
+            case "spanish": return "spanish";
+            case "russian": return "russian";
+            default: return "english";
+        }
+    }
+
+    private void ensureDefaultGamerProfile(File user, String uiLanguage, String voiceLanguage) {
         try {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
             if (cfg.isFile() && cfg.length() > 100) return;
             dir.mkdirs();
+            String soundLanguage = soundProfileLanguage(voiceLanguage, uiLanguage);
             String xml = "<GamerProfile>\r\n"
-                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"english\" />\r\n"
+                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + soundLanguage + "\" />\r\n"
                 + "\t<RenderProfile MSAALevel=\"0\" AlphaToCoverage=\"0\" SSAOLevel=\"0\" SDSM=\"0\" ResolutionX=\"1280\" ResolutionY=\"720\" Quality=\"custom\" QualityEditor=\"editor_ps3\" Fullscreen=\"1\" Borderless=\"0\" UseD3D11=\"0\" D3D11MultithreadedRendering=\"0\" WidescreenLetterbox=\"0\" UseWidescreenFOV=\"1\" FOVScaleFactor=\"1\" EnableSubResolution=\"0\" SubResolutionX=\"960\" SubResolutionY=\"540\" VSync=\"0\" RefreshRate=\"60\" DisableMip0Loading=\"0\" GPUMaxBufferedFrames=\"1\" ShowFPS=\"0\" Brightness=\"1\" Contrast=\"1\" GammaRamp=\"1\" AllowAsynchShaderLoading=\"1\">\r\n"
                 + "\t\t<CustomQuality>\r\n"
                 + "\t\t\t<quality ResolutionX=\"1280\" ResolutionY=\"720\" EnvironmentQuality=\"medium\" AntiPortalQuality=\"default\" PortalQuality=\"medium\" PostFxQuality=\"low\" TextureQuality=\"medium\" TextureResolutionQuality=\"medium\" WaterQuality=\"medium\" DepthPassQuality=\"medium\" VegetationQuality=\"medium\" TerrainQuality=\"medium\" GeometryQuality=\"medium\" AmbientQuality=\"medium\" DeferredAmbientQuality=\"low\" ShadowQuality=\"low\" EditorQuality=\"\" Hdr=\"1\" HdrFP32=\"0\" ReflectionHdr=\"0\" EnableVertexBinding=\"1\" id=\"custom\" />\r\n"
