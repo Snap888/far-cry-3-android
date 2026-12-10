@@ -8,6 +8,7 @@ on:
       - resolution-fix
       - fix/savegame-localization-audio
       - feature/touch-controls-save-transfer
+      - fix/controls-localization-audio
     tags:
       - 'v*'
   workflow_dispatch:
