@@ -61,6 +61,11 @@ static void shim_UPLAY_Start(void) {
     RETC(0); /* UPLAY_START_OK = 0 */
 }
 
+static void shim_UPLAY_Init(void) {
+    TM_INFO("UPLAY_Init() -> 1 (OK)");
+    RETC(1); /* BOOL TRUE */
+}
+
 static void shim_UPLAY_Startup(void) {
     TM_INFO("UPLAY_Startup -> 0 (OK)");
     RETC(0);
@@ -384,9 +389,39 @@ static void shim_UPLAY_Release(void) {
     if (ptr) tm_gfree(ptr);
     RETC(1);
 }
+static void shim_UPLAY_USER_IsConnected(void) { RETC(0); } /* offline */
+static void shim_UPLAY_USER_IsInOfflineMode(void) { RETC(1); }
+static void shim_UPLAY_PARTY_Init(void) { RETC(1); }
+static void shim_UPLAY_PARTY_IsPartyLeader(void) { RETC(1); }
+static void shim_UPLAY_PARTY_SetUserData(void) { RETC(1); }
+static void shim_UPLAY_PARTY_GetFullMemberList(void) {
+    uint32_t out_list = ARG(0);
+    if (out_list) {
+        uint32_t list_va = tm_galloc(8);
+        wr32(list_va + 0, 0);
+        wr32(list_va + 4, 0);
+        wr32(out_list, list_va);
+    }
+    RETC(1);
+}
+static void shim_UPLAY_FRIENDS_Init(void) { RETC(1); }
+static void shim_UPLAY_FRIENDS_GetFriendList(void) {
+    /* UPLAY_FRIENDS_GetFriendList(filter, outList*) */
+    uint32_t out_list = ARG(1);
+    if (out_list) {
+        uint32_t list_va = tm_galloc(8);
+        wr32(list_va + 0, 0);
+        wr32(list_va + 4, 0);
+        wr32(out_list, list_va);
+    }
+    RETC(1);
+}
+static void shim_UPLAY_SetGameSession(void) { RETC(1); }
+static void shim_UPLAY_ClearGameSession(void) { RETC(1); }
 
 #define U(n) { "upc_r1_loader.dll", #n, shim_##n }, { "uplay_r1.dll", #n, shim_##n }, { "uplay_r1_loader.dll", #n, shim_##n }
 static const tm_shim_def fc3_uplay_shims[] = {
+    U(UPLAY_Init),
     U(UPLAY_Start),
     U(UPLAY_Startup),
     U(UPLAY_Quit),
@@ -396,6 +431,8 @@ static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_HasOverlappedOperationCompleted),
     U(UPLAY_GetOverlappedOperationResult),
     U(UPLAY_Release),
+    U(UPLAY_SetGameSession),
+    U(UPLAY_ClearGameSession),
     U(UPLAY_USER_GetNameUtf8),
     { "upc_r1_loader.dll",   "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
     { "uplay_r1.dll",        "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
@@ -403,10 +440,18 @@ static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_USER_GetAccountIdUtf8),
     U(UPLAY_USER_GetCredentials),
     U(UPLAY_USER_GetCdKeys),
+    U(UPLAY_USER_IsConnected),
+    U(UPLAY_USER_IsInOfflineMode),
     U(UPLAY_ACH_GetAchievements),
     U(UPLAY_ACH_EarnAchievement),
     U(UPLAY_AVATAR_GetAvatarIdForCurrentUser),
     U(UPLAY_AVATAR_GetBitmap),
+    U(UPLAY_FRIENDS_Init),
+    U(UPLAY_FRIENDS_GetFriendList),
+    U(UPLAY_PARTY_Init),
+    U(UPLAY_PARTY_IsPartyLeader),
+    U(UPLAY_PARTY_SetUserData),
+    U(UPLAY_PARTY_GetFullMemberList),
     U(UPLAY_PRODUCT_GetProductList),
     U(UPLAY_PRODUCT_ReleaseProductList),
     U(UPLAY_WIN_ReleaseRewardList),

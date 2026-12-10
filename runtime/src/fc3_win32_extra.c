@@ -233,7 +233,8 @@ static void shim_DeleteFiber(void) {
 }
 
 /* ---------------------------------------------------------------- Kernel32 / Advapi32 / OLE32 */
-static void shim_GetUserDefaultLangID(void) { RET(0x0409u /* en-US */, 0); }
+extern uint32_t tm_current_lcid(void);
+static void shim_GetUserDefaultLangID(void) { RET(tm_current_lcid() & 0xFFFFu, 0); }
 static void shim_HeapValidate(void) { RET(1, 3); }
 static void shim_VariantChangeType(void) { RET(0x80020005u /* DISP_E_TYPEMISMATCH */, 4); }
 static void shim_GetErrorInfo(void) { if (ARG(1)) wr32(ARG(1), 0); RET(1 /* S_FALSE */, 2); }

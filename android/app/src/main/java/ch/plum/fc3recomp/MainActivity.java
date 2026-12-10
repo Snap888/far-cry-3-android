@@ -634,11 +634,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // (avoids FIFO half-rate quantization to 20/30 fps), FIFO (1) on stock Qualcomm driver.
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
+        String detectedLang = detectGameLanguage();
         if (!envs.contains(";AC_LANGUAGE=")) {
-            String detected = detectGameLanguage();
-            String cap = detected.isEmpty() ? Launcher.get(prefs, "lang")
-                    : Character.toUpperCase(detected.charAt(0)) + detected.substring(1);
+            String cap = detectedLang.isEmpty() ? Launcher.get(prefs, "lang")
+                    : Character.toUpperCase(detectedLang.charAt(0)) + detectedLang.substring(1);
             nativeSetEnv("AC_LANGUAGE", cap);
+        }
+        if (!envs.contains(";TM_CMDLINE=") && !detectedLang.isEmpty() && !detectedLang.equals("english")) {
+            nativeSetEnv("TM_CMDLINE", "-language=" + detectedLang);
         }
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
@@ -709,7 +712,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                                 .compile("Language=\"([^\"]+)\"").matcher(cur);
                         if (m.find()) {
                             String curLang = m.group(1).toLowerCase(java.util.Locale.ROOT);
-                            if (!curLang.equals(gameLang) && !hasLanguageArchive(curLang)) {
+                            if (!curLang.equals(gameLang) && (hasLanguageArchive(gameLang) || !hasLanguageArchive(curLang))) {
                                 String fixed = cur.replaceFirst("Language=\"[^\"]+\"", "Language=\"" + gameLang + "\"");
                                 try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
                                     out.write(fixed.getBytes("UTF-8"));
