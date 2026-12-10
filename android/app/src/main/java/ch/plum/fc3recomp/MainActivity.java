@@ -293,6 +293,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 launcher.setStatusNotice(S.t(R.string.log_copied));
             }
             @Override public void exportLog() { pickExportLog(); }
+            @Override public void configureTouchControls() { showTouchControlsDialog(); }
             @Override public void quit() { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }
         });
         frame.addView(launcher.root, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -349,6 +350,58 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }).start();
         } else if (autostart && gameReady()) startGame();
         poll();
+    }
+
+    /** Configure the virtual gamepad without changing the game's XInput mapping. */
+    private void showTouchControlsDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        TextView sizeLabel = new TextView(this);
+        TextView opacityLabel = new TextView(this);
+        android.widget.SeekBar size = new android.widget.SeekBar(this);
+        android.widget.SeekBar opacity = new android.widget.SeekBar(this);
+        size.setMax(100);
+        opacity.setMax(90);
+        int initialSize = prefs.getInt("touch_size", 100);
+        int initialOpacity = prefs.getInt("touch_opacity", 55);
+        size.setProgress(Math.max(0, Math.min(100, initialSize - 50)));
+        opacity.setProgress(Math.max(0, Math.min(90, initialOpacity - 10)));
+        Runnable update = () -> {
+            int s = size.getProgress() + 50;
+            int o = opacity.getProgress() + 10;
+            sizeLabel.setText(S.f(R.string.touch_size_value, s));
+            opacityLabel.setText(S.f(R.string.touch_opacity_value, o));
+            prefs.edit().putInt("touch_size", s).putInt("touch_opacity", o).apply();
+            if (touchPad != null) touchPad.invalidate();
+        };
+        sizeLabel.setText(S.f(R.string.touch_size_value, initialSize));
+        opacityLabel.setText(S.f(R.string.touch_opacity_value, initialOpacity));
+        size.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int v, boolean fromUser) { update.run(); }
+            public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            public void onStopTrackingTouch(android.widget.SeekBar b) { }
+        });
+        opacity.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar b, int v, boolean fromUser) { update.run(); }
+            public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            public void onStopTrackingTouch(android.widget.SeekBar b) { }
+        });
+        box.addView(sizeLabel);
+        box.addView(size);
+        box.addView(opacityLabel);
+        box.addView(opacity);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_config_title)
+                .setView(box)
+                .setNeutralButton(R.string.touch_reset, (d, w) -> {
+                    prefs.edit().putInt("touch_size", 100).putInt("touch_opacity", 55).apply();
+                    if (touchPad != null) touchPad.invalidate();
+                    showTouchControlsDialog();
+                })
+                .setPositiveButton(R.string.touch_done, null)
+                .show();
     }
 
     void immersive() {
