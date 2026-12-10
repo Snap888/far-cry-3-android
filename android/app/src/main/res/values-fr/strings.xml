@@ -106,7 +106,7 @@
     <string name="overlay_editor">Éditeur des commandes</string>
     <string name="overlay_analog">Sticks et caméra</string>
     <string name="btn_saves">IMPORTER / EXPORTER LES SAUVEGARDES</string>
-    <string name="saves_info">Les sauvegardes (.sav) sont stockées dans le profil Far Cry 2 de l’application. Importez un ou plusieurs fichiers ou exportez une sauvegarde vers le stockage partagé.</string>
+    <string name="saves_info">Les sauvegardes (.sav) sont stockées dans le profil Far Cry 3 de l’application. Importez un ou plusieurs fichiers ou exportez une sauvegarde vers le stockage partagé.</string>
     <string name="saves_import">IMPORTER DES FICHIERS .SAV</string>
     <string name="saves_export">EXPORTER UN FICHIER .SAV</string>
     <string name="saves_no_valid_files">Sélectionnez un ou plusieurs fichiers .sav.</string>
