@@ -544,14 +544,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         return new File(getExternalFilesDir(null), folder);
     }
     File savesDir() {
-        File[] media = getExternalMediaDirs();
-        if (media != null && media.length > 0 && media[0] != null) {
-            File sd = new File(media[0], "saves");
-            sd.mkdirs();
-            try { new File(media[0], ".nomedia").createNewFile(); } catch (Exception ignored) { }
-            return sd;
-        }
-        File sd = new File(userDir(), "saves");
+        // Orbit product saves must live beside the Windows Documents profile.
+        // The native shim appends the product id (46), so this is the exact
+        // Far Cry 3 root containing GamerProfile.xml, TutorialProfile.xml and 46/.
+        File sd = new File(userDir(),
+                "Users/Player/Documents/My Games/Far Cry 3");
         sd.mkdirs();
         return sd;
     }
