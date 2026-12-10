@@ -318,13 +318,13 @@ static uint32_t fc3_reg_query_a(uint32_t key, const char *name, uint32_t type, u
     if (cap < required) { wr32(size, required); return 234u /* ERROR_MORE_DATA */; }
     memcpy(G2H(data), value, required);
     wr32(size, required);
-    TM_INFO("[localization] registry Language=%s", value);
+    TM_INFO("[localization] registry %s=%s", name, value);
     return 0;
 }
 static uint32_t fc3_reg_query_w(uint32_t key, uint32_t name_va, uint32_t type, uint32_t data, uint32_t size) {
     char name[128]; tm_w2u(name_va, name, sizeof name);
     if (key != FC3_REGISTRY_KEY || !fc3_is_language_value(name)) return 2;
-    const char *value = fc3_registry_language();
+    const char *value = fc3_registry_value(name);
     uint32_t required = ((uint32_t)strlen(value) + 1u) * 2u;
     if (type) wr32(type, 1u /* REG_SZ */);
     if (!size) return 87u;
