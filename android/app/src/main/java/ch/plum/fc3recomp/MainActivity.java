@@ -889,11 +889,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             if (started) sendMergedPad();
         } else updateTouchPad();
     }
-    private void showTouchControlsDialog() {
-        new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.touch_editor_title))
-                .setMessage(S.t(R.string.touch_editor_open_after_start))
-                .setPositiveButton(S.t(R.string.btn_back), null).show();
-    }
     private static final String[] EDITOR_ACTION_NAMES = {
             "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3",
             "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "START", "BACK", "Left Stick", "Right Stick"
