@@ -16,7 +16,7 @@ void ac_jit_set_aot_bundle(const uint8_t *ptr, size_t len);
 int  ac_jit_init(const char *cache_dir, uint32_t exe_base, const uint8_t *exe_ptr,
                  uint32_t exe_size, const uint32_t *eh_vas, uint32_t eh_count);
 int  ac_jit_add_image(uint32_t base, const uint8_t *ptr, uint32_t size);
-void ac_jit_call(void *cpu, uintptr_t mem_base, uint32_t target_va, uint32_t expected_ret);
+void ac_jit_call(void *cpu, uintptr_t mem_base, uint32_t target_va, uint32_t expected_ret, uint32_t callsite);
 void ac_jit_run_unwrapped(void *cpu, uintptr_t mem_base, uint32_t target_va, uint32_t expected_ret);
 void ac_jit_stats(uint64_t *compiled_out, uint64_t *cached_out);
 int  ac_jit_clear_cache(const char *cache_dir);
