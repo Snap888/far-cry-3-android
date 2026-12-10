@@ -2,6 +2,8 @@
 name: Build Lazy JIT APK (Clean-Room)
 
 on:
+  push:
+    branches: [mod_2]
   workflow_dispatch:
     inputs:
       publish_release:
