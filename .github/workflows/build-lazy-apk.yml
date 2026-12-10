@@ -6,6 +6,7 @@ on:
     branches:
       - mod
       - resolution-fix
+      - fix/savegame-localization-audio
     tags:
       - 'v*'
   workflow_dispatch:
