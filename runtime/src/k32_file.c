@@ -185,103 +185,53 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
         tm_set_last_error(5); return 0xFFFFFFFFu;
     }
     if (flags & O_CREAT) mkdirs_parent(host);
-    /* An explicit voice selection must override even when the game's default archive
-     * exists; otherwise AC_VOICE would only work as a missing-file fallback. */
-    const char *voice_choice = getenv("AC_VOICE");
-    const char *voice_base = strrchr(host, '/'); voice_base = voice_base ? voice_base + 1 : host;
-    if (voice_choice && strlen(voice_choice) == 3 &&
-        !strncasecmp(voice_base, "DataPC_StreamedSounds", 21) &&
-        strlen(voice_base) == 30 && !strcasecmp(voice_base + 24, ".forge") &&
-        strncasecmp(voice_base + 21, voice_choice, 3)) {
-        char selected[2100];
-        size_t root = (size_t)(voice_base - host - 1);
-        struct stat vst;
-        snprintf(selected, sizeof selected, "%.*s/DataPC_StreamedSounds%s.forge", (int)root, host, voice_choice);
-        resolve_ci(selected, root);
-        if (stat(selected, &vst) == 0 && S_ISREG(vst.st_mode)) {
-            TM_INFO("[audio] AC_VOICE override: %s -> %s", voice_base, selected);
-            snprintf(host, sizeof host, "%s", selected);
-        } else {
-            TM_WARN("[audio] AC_VOICE=%s requested but archive is absent; keeping %s", voice_choice, voice_base);
+    /* FC3 voice language selection uses data_win32/sound_<language>.fat.
+     * Some updated depots omit the matching zero-byte .dat language marker. */
+    const char *base_name = strrchr(host, '/');
+    base_name = base_name ? base_name + 1 : host;
+    size_t base_len = strlen(base_name);
+    if (strcasestr(host, "/data_win32/") &&
+        !strncasecmp(base_name, "sound_", 6) &&
+        base_len > 10 && !strcasecmp(base_name + base_len - 4, ".dat")) {
+        char fat[2100];
+        snprintf(fat, sizeof fat, "%.*s.fat", (int)(strlen(host) - 4), host);
+        struct stat fst;
+        if (stat(host, &st) != 0 && errno == ENOENT && stat(fat, &fst) == 0 && S_ISREG(fst.st_mode)) {
+            int marker = open(host, O_CREAT | O_WRONLY | O_CLOEXEC, 0644);
+            if (marker >= 0) {
+                close(marker);
+                TM_INFO("[audio] created missing language marker %s for %s", base_name, fat);
+            } else {
+                TM_WARN("[audio] failed to create language marker %s: %s", host, strerror(errno));
+            }
         }
+        TM_INFO("[audio] sound language file request: %s (archive %s %s)",
+                base_name, fat, stat(fat, &fst) == 0 ? "present" : "missing");
     }
     int fd = open(host, flags | O_CLOEXEC, 0644);
-    /* FC3 voice archives are independent from text localization. AC_VOICE may pin a
-     * three-letter archive suffix; otherwise choose a deterministic installed archive. */
-    if (fd < 0 && errno == ENOENT) {
-        const char *b = strrchr(host, '/'); b = b ? b + 1 : host;
-        if (!strncasecmp(b, "DataPC_StreamedSounds", 21) &&
-            strlen(b) == 21 + 3 + 6 && !strcasecmp(b + 24, ".forge")) {
-            char alt[2100] = {0}, dir[2048];
-            const char *v = getenv("AC_VOICE");
-            int found = 0;
-            size_t dir_len = (size_t)(b - host - 1);
-            snprintf(dir, sizeof dir, "%.*s", (int)dir_len, host);
-            TM_INFO("[audio] requested voice archive: %s (AC_VOICE=%s)", b, (v && *v) ? v : "auto");
-            if (v && strlen(v) == 3) {
-                snprintf(alt, sizeof alt, "%.*s/DataPC_StreamedSounds%s.forge", (int)dir_len, host, v);
-                resolve_ci(alt, dir_len);
-                if (stat(alt, &st) == 0 && S_ISREG(st.st_mode)) found = 1;
-                else TM_WARN("[audio] requested voice archive suffix %s is not installed", v);
-            }
-            if (!found) {
-                static const char *priority[] = {"Eng", "Ger", "Fre", "Ita", "Spa", "Rus"};
-                char best[2048] = {0};
-                int best_rank = 1000;
-                DIR *d = opendir(dir); struct dirent *de;
-                while (d && (de = readdir(d))) {
-                    if (strncasecmp(de->d_name, "DataPC_StreamedSounds", 21) ||
-                        strlen(de->d_name) != 30 || strcasecmp(de->d_name + 24, ".forge")) continue;
-                    int rank = 100;
-                    for (int i = 0; i < (int)(sizeof priority / sizeof priority[0]); i++)
-                        if (!strncasecmp(de->d_name + 21, priority[i], 3)) { rank = i; break; }
-                    TM_INFO("[audio] installed voice candidate: %s", de->d_name);
-                    if (rank < best_rank || (rank == best_rank && (!best[0] || strcasecmp(de->d_name, best) < 0))) {
-                        best_rank = rank;
-                        snprintf(best, sizeof best, "%s", de->d_name);
-                    }
-                }
-                if (d) closedir(d);
-                if (best[0]) {
-                    snprintf(alt, sizeof alt, "%s/%s", dir, best);
-                    found = 1;
-                }
-            }
-            if (found) {
-                fd = open(alt, flags | O_CLOEXEC, 0644);
-                if (fd >= 0) {
-                    TM_INFO("[audio] voice archive fallback: %s -> %s", b, alt);
-                    snprintf(host, sizeof host, "%s", alt);
-                } else {
-                    TM_WARN("[audio] voice archive candidate failed to open: %s (%s)", alt, strerror(errno));
-                }
-            } else {
-                TM_WARN("[audio] no installed DataPC_StreamedSounds*.forge archive found in %s", dir);
-            }
-        }
-    }
-    /* FC3 text archives are language-specific. Some installations contain only
-     * fc3_main_russian.dat; the game may still probe the English archive first.
-     * When Russian is selected, retry that exact archive request against the
-     * Russian sibling instead of treating the optional English file as fatal. */
+    /* Russian text fallback for FC3 world and shared localization archives. */
     if (fd < 0 && errno == ENOENT) {
         const char *lang = getenv("AC_LANGUAGE");
         const char *base = strrchr(host, '/');
         base = base ? base + 1 : host;
-        size_t blen = strlen(base);
-        if (lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru")) &&
-            blen == sizeof("fc3_main_english.dat") - 1 &&
-            !strcasecmp(base, "fc3_main_english.dat")) {
-            char alt[2048];
-            snprintf(alt, sizeof alt, "%s", host);
-            char *ab = strrchr(alt, '/');
-            ab = ab ? ab + 1 : alt;
-            memcpy(ab + strlen("fc3_main_"), "russian.dat", sizeof("russian.dat"));
-            int altfd = open(alt, flags | O_CLOEXEC, 0644);
-            if (altfd >= 0) {
-                TM_INFO("language archive fallback: %s is missing; using %s (AC_LANGUAGE=%s)", base, alt, lang);
-                fd = altfd;
-                snprintf(host, sizeof host, "%s", alt);
+        if (lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru"))) {
+            const char *prefix = NULL;
+            if (!strncasecmp(base, "fc3_main_english.", 17)) prefix = "fc3_main_";
+            else if (!strncasecmp(base, "multicommon_english.", 20)) prefix = "multicommon_";
+            if (prefix) {
+                char alt[2048];
+                snprintf(alt, sizeof alt, "%s", host);
+                char *ab = strrchr(alt, '/'); ab = ab ? ab + 1 : alt;
+                const char *ext = strrchr(base, '.'); ext = ext ? ext + 1 : "dat";
+                snprintf(ab, sizeof alt - (size_t)(ab - alt), "%srussian.%s", prefix, ext);
+                int altfd = open(alt, flags | O_CLOEXEC, 0644);
+                if (altfd >= 0) {
+                    TM_INFO("[localization] archive fallback: %s -> %s", base, ab);
+                    fd = altfd;
+                    snprintf(host, sizeof host, "%s", alt);
+                } else {
+                    TM_WARN("[localization] Russian archive fallback unavailable for %s: %s", base, strerror(errno));
+                }
             }
         }
     }
