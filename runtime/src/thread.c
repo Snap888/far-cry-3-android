@@ -4,6 +4,8 @@
  */
 #define _GNU_SOURCE
 #include "tmrt.h"
+extern uint32_t tm_loaded_module_for_addr(uint32_t addr);
+extern const char *tm_loaded_module_name(uint32_t base);
 #include <pthread.h>
 #include <setjmp.h>
 #include <stdio.h>
@@ -160,7 +162,15 @@ static void *thread_main(void *arg) {
 #ifdef AC_LAZY_JIT
         if (tm_parallel_jit_enabled()) tm_machine_unlock();
 #endif
+        uint32_t start_module = tm_loaded_module_for_addr(t->start);
+        const char *start_module_name = start_module ? tm_loaded_module_name(start_module) : NULL;
+        TM_INFO("guest thread %u ENTER start=%08X module=%s base=%08X rva=%08X param=%08X ecx=%08X esp=%08X ebp=%08X",
+                t->tid, t->start, start_module_name ? start_module_name : "<image-or-thunk>",
+                start_module, start_module ? t->start - start_module : 0,
+                t->param, g_ecx, g_esp, g_ebp);
         code = tm_call_guest(t->start, 1, t->param);
+        TM_INFO("guest thread %u RETURN start=%08X code=%u eax=%08X ecx=%08X edx=%08X ebx=%08X esi=%08X edi=%08X esp=%08X ebp=%08X cur=%08X",
+                t->tid, t->start, code, g_eax, g_ecx, g_edx, g_ebx, g_esi, g_edi, g_esp, g_ebp, g_cur_func);
     } else {
         code = t->exit_code == 259 ? 0 : t->exit_code;
     }
