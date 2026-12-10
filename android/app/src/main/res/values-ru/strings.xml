@@ -95,4 +95,10 @@
     <string name="touch_editor_save">Сохранить раскладку</string>
     <string name="touch_editor_done">Завершить редактирование</string>
     <string name="touch_editor_open_after_start">Запустите игру и нажмите значок шестерёнки в правом верхнем углу, чтобы настроить экранное управление.</string>
+    <string name="set_voice_lang">Язык озвучки</string>
+    <string name="overlay_exit_game">Выход из игры</string>
+    <string name="overlay_exit_confirm_title">Выйти из Far Cry 3?</string>
+    <string name="overlay_exit_confirm_message">Игра и приложение будут закрыты. Продолжить?</string>
+    <string name="overlay_exit_cancel">Отмена</string>
+    <string name="overlay_exit_confirm">Выйти</string>
 </resources>
