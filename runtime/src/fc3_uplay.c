@@ -830,6 +830,9 @@ static void shim_OrbitClient_GetLocText(void) {
     RET(key ? key : empty_w, 2);
 }
 static void shim_SavegameInfo_GetSavegameId(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); RET(inf ? inf->id : 0xFFFFFFFFu, 0); }
+/* Orbit's SavegameInfo exposes ProductId as well as SavegameId. The game uses
+ * this when filtering the returned list for the active product (46). */
+static void shim_SavegameInfo_GetProductId(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); RET(inf ? inf->prod : 0, 0); }
 static void shim_SavegameInfo_GetSize(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); RET(inf ? inf->size : 0, 0); }
 static void shim_SavegameInfo_GetName(void) {
     fc3_orbit_info *inf = orbit_info_of(g_ecx);
@@ -943,6 +946,7 @@ static const tm_shim_def fc3_orbit_shims[] = {
     L("?RemoveSavegame@OrbitClient@orbitclient@mg@@QAEXIPAVIRemoveSavegameListener@23@II@Z", shim_OrbitClient_RemoveSavegame),
     L("?GetLocText@OrbitClient@orbitclient@mg@@QAEPBGPBGPBD@Z", shim_OrbitClient_GetLocText),
     L("?GetSavegameId@SavegameInfo@orbitclient@mg@@QAEIXZ", shim_SavegameInfo_GetSavegameId),
+    L("?GetProductId@SavegameInfo@orbitclient@mg@@QAEIXZ", shim_SavegameInfo_GetProductId),
     L("?GetSize@SavegameInfo@orbitclient@mg@@QAEIXZ", shim_SavegameInfo_GetSize),
     L("?GetName@SavegameInfo@orbitclient@mg@@QAEPBGXZ", shim_SavegameInfo_GetName),
     L("?Read@SavegameReader@orbitclient@mg@@QAEXIPAVISavegameReadListener@23@IPAXI@Z", shim_SavegameReader_Read),
