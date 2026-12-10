@@ -641,7 +641,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             nativeSetEnv("AC_LANGUAGE", cap);
         }
         if (!envs.contains(";TM_CMDLINE=") && !detectedLang.isEmpty() && !detectedLang.equals("english")) {
-            nativeSetEnv("TM_CMDLINE", "-language=" + detectedLang);
+            nativeSetEnv("TM_CMDLINE", "-language " + detectedLang);
         }
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);

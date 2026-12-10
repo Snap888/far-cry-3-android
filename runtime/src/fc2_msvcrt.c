@@ -116,12 +116,30 @@ static void shim_exit(void) {
 static void shim__exit(void) { shim_exit(); }
 static void shim___getmainargs(void) {
     uint32_t pargc = ARG(0), pargv = ARG(1), penv = ARG(2);
-    uint32_t argv = tm_galloc(8);
+    const char *extra = getenv("TM_CMDLINE");
+    uint32_t args_va[32];
+    int argc = 0;
+    args_va[argc++] = tm_gstrdup("C:\\FarCry3\\bin\\farcry3.exe");
+    if (extra && *extra) {
+        const char *p = extra;
+        while (*p && argc < 31) {
+            while (*p == ' ' || *p == '\t') p++;
+            if (!*p) break;
+            const char *s = p;
+            while (*p && *p != ' ' && *p != '\t') p++;
+            size_t len = (size_t)(p - s);
+            char tok[256];
+            if (len >= sizeof tok) len = sizeof tok - 1;
+            memcpy(tok, s, len); tok[len] = 0;
+            args_va[argc++] = tm_gstrdup(tok);
+        }
+    }
+    uint32_t argv = tm_galloc((uint32_t)(argc + 1) * 4u);
     uint32_t env  = tm_galloc(4);
-    wr32(argv, tm_gstrdup("C:\\FarCry3\\bin\\farcry3.exe"));
-    wr32(argv + 4, 0);
+    for (int i = 0; i < argc; i++) wr32(argv + (uint32_t)i * 4u, args_va[i]);
+    wr32(argv + (uint32_t)argc * 4u, 0);
     wr32(env, 0);
-    if (pargc) wr32(pargc, 1);
+    if (pargc) wr32(pargc, (uint32_t)argc);
     if (pargv) wr32(pargv, argv);
     if (penv)  wr32(penv, env);
     RETC(0);
@@ -1411,7 +1429,11 @@ void fc2_msvcrt_register(void) {
     /* Data imports (allocated in guest RAM once memory is initialized) */
     g_fmode_va = tm_galloc(4); wr32(g_fmode_va, 0x8000u); /* _O_BINARY */
     g_commode_va = tm_galloc(4); wr32(g_commode_va, 0);
-    g_acmdln_va = tm_galloc(4); wr32(g_acmdln_va, tm_gstrdup("\"C:\\FarCry3\\bin\\farcry3.exe\""));
+    const char *extra_cmd = getenv("TM_CMDLINE");
+    char cmd_buf[1024];
+    snprintf(cmd_buf, sizeof cmd_buf, "\"C:\\FarCry3\\bin\\farcry3.exe\"%s%s",
+             (extra_cmd && *extra_cmd) ? " " : "", (extra_cmd && *extra_cmd) ? extra_cmd : "");
+    g_acmdln_va = tm_galloc(4); wr32(g_acmdln_va, tm_gstrdup(cmd_buf));
     g_adjust_fdiv_va = tm_galloc(4); wr32(g_adjust_fdiv_va, 0);
     g_sys_nerr_va = tm_galloc(4); wr32(g_sys_nerr_va, 43);
     uint32_t huge_va = tm_galloc(8); double huge_val = HUGE_VAL; memcpy(G2H(huge_va), &huge_val, 8);

@@ -156,7 +156,7 @@ static void init_default_matrix(xa_send_t *sd, int src_ch) {
 
 /* Compute effective stereo (L, R) weights per source channel across this voice's send graph. */
 static float submix_bus_gain_locked(uint32_t obj_va, int depth) {
-    if (depth > 4) return 1.0f;
+    if (depth > 8) return 1.0f;
     xa_voice_t *dv = find_voice_by_obj_locked(obj_va);
     if (!dv) return 1.0f;
     float vol = dv->volume;
@@ -169,7 +169,10 @@ static float submix_bus_gain_locked(uint32_t obj_va, int depth) {
         int nc = sd->src_ch > 0 ? sd->src_ch : 2;
         if (nc > XA_MAX_CH) nc = XA_MAX_CH;
         for (int s = 0; s < nc; s++) {
-            float g = 0.5f * (fabsf(sd->mat_l[s]) + fabsf(sd->mat_r[s]));
+            /* Use max(|L|, |R|) clamped to 1.0: an identity stereo/5.1 submix pass-through
+             * has FL=(1,0), FR=(0,1) -> gain 1.0 (averaging |L|+|R| halved every hop: 0.5^5 = -30 dB!). */
+            float g = fmaxf(fabsf(sd->mat_l[s]), fabsf(sd->mat_r[s]));
+            if (g > 1.0f) g = 1.0f;
             if (g > m) m = g;
         }
         if (!sd->has_matrix) m = 1.0f;
