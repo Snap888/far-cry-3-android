@@ -126,15 +126,23 @@ static void shim_UPLAY_ACH_EarnAchievement(void) {
 }
 
 static void shim_UPLAY_PRODUCT_GetProductList(void) {
-    /* UPLAY_PRODUCT_GetProductList(overlapped, outList, flags) -> empty list */
-    uint32_t ov = ARG(0), out_list = ARG(1);
+    /* Keep the current ABI/result unchanged until the game's product-list
+     * structure is confirmed. This trace tells us whether FC3 reaches this
+     * legacy UPLAY path before it requests Orbit save enumeration. */
+    uint32_t ov = ARG(0), out_list = ARG(1), flags = ARG(2);
+    TM_INFO("uplay: UPLAY_PRODUCT_GetProductList ENTER ov=%08X out=%08X flags=%08X",
+            ov, out_list, flags);
     if (out_list) {
         uint32_t list_va = tm_galloc(8);
-        wr32(list_va + 0, 0); /* count = 0 */
-        wr32(list_va + 4, 0); /* items = NULL */
+        wr32(list_va + 0, 0);
+        wr32(list_va + 4, 0);
         wr32(out_list, list_va);
+        TM_INFO("uplay: UPLAY_PRODUCT_GetProductList -> count=0 list=%08X", list_va);
+    } else {
+        TM_WARN("uplay: UPLAY_PRODUCT_GetProductList called with NULL outList");
     }
     mark_overlapped(ov, 0);
+    TM_INFO("uplay: UPLAY_PRODUCT_GetProductList COMPLETE ov=%08X", ov);
     RETC(1);
 }
 
@@ -154,6 +162,8 @@ static void shim_UPLAY_WIN_ReleaseRewardList(void) {
 static void shim_UPLAY_SAVE_GetSavegames(void) {
     uint32_t out_list_ptr = ARG(0), ov = ARG(1);
     char root[1024]; saves_root(root, sizeof root);
+    TM_INFO("uplay: UPLAY_SAVE_GetSavegames ENTER out=%08X ov=%08X root=%s",
+            out_list_ptr, ov, root);
 
     uint32_t ids[64];
     uint32_t sizes[64];
@@ -165,6 +175,7 @@ static void shim_UPLAY_SAVE_GetSavegames(void) {
         struct dirent *de;
         while ((de = readdir(d)) && count < 64) {
             unsigned sid = 0;
+            TM_TRACE("uplay: save directory entry '%s'", de->d_name);
             if (sscanf(de->d_name, "slot_%u.sav", &sid) == 1) {
                 char p[1200]; snprintf(p, sizeof p, "%s/%s", root, de->d_name);
                 struct stat st;
@@ -207,7 +218,7 @@ static void shim_UPLAY_SAVE_GetSavegames(void) {
         }
         wr32(out_list_ptr, list_va);
     }
-    TM_INFO("UPLAY_SAVE_GetSavegames() -> %u save(s)", count);
+    TM_INFO("uplay: UPLAY_SAVE_GetSavegames COMPLETE -> %u save(s), root=%s", count, root);
     mark_overlapped(ov, 0);
     RETC(1);
 }
@@ -725,9 +736,13 @@ static void shim_OrbitClient_GetSavegameList(void) {
     uint32_t count = 0;
     if (!g_orbit_list_arr) g_orbit_list_arr = tm_galloc(ORBIT_MAX_INFO * 4);
     DIR *d = opendir(dir);
-    if (d) {
+    if (!d) {
+        TM_WARN("orbit: GetSavegameList opendir failed dir=%s errno=%d (%s)",
+                dir, errno, strerror(errno));
+    } else {
         struct dirent *de;
         while ((de = readdir(d)) != NULL && count < ORBIT_MAX_INFO) {
+            TM_TRACE("orbit: GetSavegameList entry='%s'", de->d_name);
             unsigned id = 0; char tail[8] = {0};
             if (sscanf(de->d_name, "%u.%7s", &id, tail) == 2 && !strcmp(tail, "sav")) {
                 char p[1200]; snprintf(p, sizeof p, "%s/%s", dir, de->d_name);
@@ -754,6 +769,8 @@ static void shim_OrbitClient_GetSavegameList(void) {
         TM_INFO("orbit: save[%u] id=%u bytes=%u info=%08X name=%08X",
                 i, inf->id, inf->size, ORBIT_H_INFO + i, inf->name_guest);
     }
+    TM_INFO("orbit: GetSavegameList queue callback listener=%08X args={req=%u,list=%08X,count=%u}",
+            lst, req, g_orbit_list_arr, count);
     orbit_queue_cb(lst, 3, req, g_orbit_list_arr, count, 0, 0);
     RET(0, 3);
 }
