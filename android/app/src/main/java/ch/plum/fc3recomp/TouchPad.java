@@ -270,9 +270,9 @@ public class TouchPad extends View {
         } else {
             // faint anchor circle showing where the left stick lives
             float r = stickRadius() * 0.85f, cx = h * 0.25f, cy = h * 0.78f;
-            int opacity = controlOpacity();
-            ring.setColor(Color.argb(55 * opacity / 100, 255, 255, 255)); c.drawCircle(cx, cy, r, ring);
-            fill.setColor(Color.argb(45 * opacity / 100, 255, 255, 255)); c.drawCircle(cx, cy, r * 0.35f, fill);
+            int stickOpacity = opacity;
+            ring.setColor(Color.argb(55 * stickOpacity / 100, 255, 255, 255)); c.drawCircle(cx, cy, r, ring);
+            fill.setColor(Color.argb(45 * stickOpacity / 100, 255, 255, 255)); c.drawCircle(cx, cy, r * 0.35f, fill);
         }
     }
 }
