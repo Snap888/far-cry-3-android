@@ -75,4 +75,24 @@
     <string name="touch_opacity_value">"Прозрачность кнопок: %1$d%%"</string>
     <string name="touch_reset">"СБРОСИТЬ"</string>
     <string name="touch_done">"ГОТОВО"</string>
+    <string name="overlay_settings">Настройки оверлея</string>
+    <string name="overlay_editor">Редактор экранного управления</string>
+    <string name="overlay_fps_on">FPS HUD: включён</string>
+    <string name="overlay_fps_off">FPS HUD: выключен</string>
+    <string name="touch_editor_title">Редактор экранного управления</string>
+    <string name="touch_editor_hint">Перетаскивайте кнопки · Выберите кнопку для настройки</string>
+    <string name="touch_editor_add">Добавить кнопку</string>
+    <string name="touch_editor_limit">Достигнуто максимальное количество кнопок</string>
+    <string name="touch_editor_select_delete">Сначала выберите кнопку для удаления</string>
+    <string name="touch_editor_select_size">Сначала выберите кнопку</string>
+    <string name="touch_editor_behavior">Режим кнопки</string>
+    <string name="touch_editor_hold">Удержание</string>
+    <string name="touch_editor_toggle">Переключатель</string>
+    <string name="touch_editor_size">Размер кнопки</string>
+    <string name="touch_editor_opacity">Прозрачность кнопки</string>
+    <string name="touch_editor_settings">Настройки кнопки</string>
+    <string name="touch_editor_saved">Раскладка управления сохранена</string>
+    <string name="touch_editor_save">Сохранить раскладку</string>
+    <string name="touch_editor_done">Завершить редактирование</string>
+    <string name="touch_editor_open_after_start">Запустите игру и нажмите значок шестерёнки в правом верхнем углу, чтобы настроить экранное управление.</string>
 </resources>
