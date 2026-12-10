@@ -233,7 +233,8 @@ static void shim_DeleteFiber(void) {
 }
 
 /* ---------------------------------------------------------------- Kernel32 / Advapi32 / OLE32 */
-static void shim_GetUserDefaultLangID(void) { RET(0x0409u /* en-US */, 0); }
+extern uint32_t tm_current_lcid(void);
+static void shim_GetUserDefaultLangID(void) { RET(tm_current_lcid() & 0xFFFFu, 0); }
 static void shim_HeapValidate(void) { RET(1, 3); }
 static void shim_VariantChangeType(void) { RET(0x80020005u /* DISP_E_TYPEMISMATCH */, 4); }
 static void shim_GetErrorInfo(void) { if (ARG(1)) wr32(ARG(1), 0); RET(1 /* S_FALSE */, 2); }
@@ -242,10 +243,6 @@ static void shim_CreateErrorInfo(void) { if (ARG(0)) wr32(ARG(0), 0); RET(0x8000
 static void shim_SetProcessAffinityMask(void) { RET(1, 2); }
 static void shim_SetThreadContext(void) { RET(0, 2); }
 static void shim_SetThreadIdealProcessor(void) { RET(0, 2); }
-static void shim_RegOpenKeyA(void) {
-    if (ARG(2)) wr32(ARG(2), 0);
-    RET(2 /* ERROR_FILE_NOT_FOUND */, 3);
-}
 static void shim_CoTaskMemAlloc(void) {
     uint32_t cb = ARG(0);
     RET(tm_galloc(cb ? cb : 1), 1);
@@ -340,7 +337,6 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     TM_SHIM("kernel32.dll", SetProcessAffinityMask),
     TM_SHIM("kernel32.dll", SetThreadContext),
     TM_SHIM("kernel32.dll", SetThreadIdealProcessor),
-    TM_SHIM("advapi32.dll", RegOpenKeyA),
     TM_SHIM("ole32.dll",    CoTaskMemAlloc),
     TM_SHIM("shlwapi.dll",  PathCanonicalizeW),
     TM_SHIM("user32.dll",   LockWorkStation),

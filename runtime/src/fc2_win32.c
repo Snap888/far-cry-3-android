@@ -17,7 +17,8 @@
 /* ---------------------------------------------------------------- Kernel32 */
 static void shim_lstrlenA(void) { const char *s = ARGS(0); RET(s ? (uint32_t)strlen(s) : 0, 1); }
 static void shim_lstrlenW(void) { uint32_t p = ARG(0); RET(p ? (uint32_t)tm_wcslen(p) : 0, 1); }
-static void shim_GetThreadLocale(void) { RET(0x0407u /* de-DE / neutral */, 0); }
+extern uint32_t tm_current_lcid(void);
+static void shim_GetThreadLocale(void) { RET(tm_current_lcid(), 0); }
 static void shim_HeapSetInformation(void) { RET(1, 4); }
 static void shim_SetEnvironmentVariableW(void) { RET(1, 2); }
 static void shim_GetEnvironmentVariableW(void) { tm_set_last_error(203); RET(0, 3); }
@@ -437,7 +438,9 @@ static const tm_shim_def fc2_win32_shims[] = {
     { "wsock32.dll", "#112", shim_WSASetLastError_wsock },
 #define G(n) TM_SHIM("gdiplus.dll", n)
     G(GdiplusStartup), G(GdiplusShutdown), G(GdipAlloc), G(GdipFree),
-    G(GdipCreateBitmapFromStream), G(GdipCreateHBITMAPFromBitmap),
+    G(GdipCreateBitmapFromStream),
+    { "gdiplus.dll", "GdipCreateBitmapFromStreamICM", shim_GdipCreateBitmapFromStream },
+    G(GdipCreateHBITMAPFromBitmap),
     G(GdipCloneImage), G(GdipDisposeImage),
 #undef G
 #define D(n) TM_SHIM("dbghelp.dll", n)

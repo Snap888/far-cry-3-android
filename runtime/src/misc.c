@@ -32,19 +32,70 @@ static void random_bytes(void *p, size_t n) {
 #define HKEY_LAUNCHER 0x7F7A0003u
 static const char *ac_language(void) { const char *l = getenv("AC_LANGUAGE"); return l && *l ? l : "German"; }
 static const char *ac_language_code(void) {
-    static const char *map[][2] = { { "English", "us" }, { "French", "fr" }, { "German", "de" }, { "Italian", "it" }, { "Spanish", "es" } };
+    static const char *map[][2] = {
+        { "English", "us" }, { "French", "fr" }, { "German", "de" },
+        { "Italian", "it" }, { "Spanish", "es" }, { "Russian", "ru" },
+        { "Polish", "pl" }, { "Czech", "cz" }, { "Japanese", "jp" },
+        { "Korean", "kr" }, { "Portuguese", "br" }
+    };
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++) if (!strcasecmp(map[i][0], ac_language())) return map[i][1];
     return "us";
 }
+static uint32_t lookup_ubisoft_hkey(uint32_t root, const char *k) {
+    if (!k) return 0;
+    if (root == 0x80000002u || root == 0x80000001u) {
+        const char *p = k;
+        if (!strncasecmp(p, "SOFTWARE\\Wow6432Node\\", 22)) p += 22;
+        else if (!strncasecmp(p, "SOFTWARE\\", 9)) p += 9;
+        if (!strcasecmp(p, "Ubisoft\\Far Cry 3") ||
+            !strcasecmp(p, "Ubisoft\\Assassin's Creed") ||
+            !strcasecmp(p, "Ubisoft\\Assassin's Creed II")) return HKEY_AC;
+        if (!strcasecmp(p, "Ubisoft\\Far Cry 3\\GameUpdate") ||
+            !strcasecmp(p, "Ubisoft\\Assassin's Creed\\GameUpdate") ||
+            !strcasecmp(p, "Ubisoft\\Assassin's Creed II\\GameUpdate")) return HKEY_ACGU;
+        if (!strcasecmp(p, "Ubisoft\\Launcher")) return HKEY_LAUNCHER;
+    }
+    return 0;
+}
+static const char *lookup_ubisoft_val(uint32_t h, const char *n) {
+    if (!n) return NULL;
+    if (h == HKEY_AC && !strcasecmp(n, "InstallDir")) return g_win_game_dir;
+    if (h == HKEY_AC && !strcasecmp(n, "Language")) return ac_language();
+    if (h == HKEY_ACGU && !strcasecmp(n, "installdir")) return g_win_game_dir;
+    if (h == HKEY_ACGU && !strcasecmp(n, "language")) return ac_language_code();
+    if (h == HKEY_LAUNCHER && !strcasecmp(n, "InstallDir")) return "C:\\UbisoftLauncher";
+    return NULL;
+}
+static void shim_RegOpenKeyA(void) {
+    const char *k = ARGS(1) ? ARGS(1) : "";
+    uint32_t h = lookup_ubisoft_hkey(ARG(0), k);
+    TM_INFO("RegOpenKeyA(%08X, %s) -> %s", ARG(0), k, h ? "found" : "not found");
+    if (!h) { if (ARG(2)) wr32(ARG(2), 0); RET(2, 3); }
+    if (ARG(2)) wr32(ARG(2), h);
+    RET(0, 3);
+}
+static void shim_RegOpenKeyW(void) {
+    char k[512] = "";
+    if (ARG(1)) tm_w2u(ARG(1), k, sizeof k);
+    uint32_t h = lookup_ubisoft_hkey(ARG(0), k);
+    TM_INFO("RegOpenKeyW(%08X, %s) -> %s", ARG(0), k, h ? "found" : "not found");
+    if (!h) { if (ARG(2)) wr32(ARG(2), 0); RET(2, 3); }
+    if (ARG(2)) wr32(ARG(2), h);
+    RET(0, 3);
+}
 static void shim_RegOpenKeyExA(void) {
     const char *k = ARGS(1) ? ARGS(1) : "";
-    uint32_t h = 0;
-    if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed") ||
-                                  !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed II"))) h = HKEY_AC;
-    else if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed\\GameUpdate") ||
-                                       !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed II\\GameUpdate"))) h = HKEY_ACGU;
-    else if (ARG(0) == 0x80000002u && !strcasecmp(k, "SOFTWARE\\Ubisoft\\Launcher")) h = HKEY_LAUNCHER;
+    uint32_t h = lookup_ubisoft_hkey(ARG(0), k);
     TM_INFO("RegOpenKeyExA(%08X, %s) -> %s", ARG(0), k, h ? "found" : "not found");
+    if (!h) RET(2, 5);
+    if (ARG(4)) wr32(ARG(4), h);
+    RET(0, 5);
+}
+static void shim_RegOpenKeyExW(void) {
+    char k[512] = "";
+    if (ARG(1)) tm_w2u(ARG(1), k, sizeof k);
+    uint32_t h = lookup_ubisoft_hkey(ARG(0), k);
+    TM_INFO("RegOpenKeyExW(%08X, %s) -> %s", ARG(0), k, h ? "found" : "not found");
     if (!h) RET(2, 5);
     if (ARG(4)) wr32(ARG(4), h);
     RET(0, 5);
@@ -52,12 +103,8 @@ static void shim_RegOpenKeyExA(void) {
 /* RegQueryValueExA(hkey, name, reserved, type*, data*, cbData*) */
 static void shim_RegQueryValueExA(void) {
     uint32_t h = ARG(0), type = ARG(3), data = ARG(4), cb = ARG(5);
-    const char *n = ARGS(1) ? ARGS(1) : "", *v = NULL;
-    if (h == HKEY_AC && !strcasecmp(n, "InstallDir")) v = g_win_game_dir;
-    else if (h == HKEY_AC && !strcasecmp(n, "Language")) v = ac_language();
-    else if (h == HKEY_ACGU && !strcasecmp(n, "installdir")) v = g_win_game_dir;
-    else if (h == HKEY_ACGU && !strcasecmp(n, "language")) v = ac_language_code();
-    else if (h == HKEY_LAUNCHER && !strcasecmp(n, "InstallDir")) v = "C:\\UbisoftLauncher";
+    const char *n = ARGS(1) ? ARGS(1) : "";
+    const char *v = lookup_ubisoft_val(h, n);
     TM_INFO("RegQueryValueExA(%s) -> %s", n, v ? v : "(absent)");
     if (!v) RET(2, 6);
     uint32_t need = (uint32_t)strlen(v) + 1;
@@ -65,6 +112,21 @@ static void shim_RegQueryValueExA(void) {
     if (!data) { if (cb) wr32(cb, need); RET(0, 6); }
     if (!cb || rd32(cb) < need) { if (cb) wr32(cb, need); RET(234, 6); }   /* ERROR_MORE_DATA */
     memcpy(G2H(data), v, need); wr32(cb, need);
+    RET(0, 6);
+}
+static void shim_RegQueryValueExW(void) {
+    uint32_t h = ARG(0), type = ARG(3), data = ARG(4), cb = ARG(5);
+    char n[256] = "";
+    if (ARG(1)) tm_w2u(ARG(1), n, sizeof n);
+    const char *v = lookup_ubisoft_val(h, n);
+    TM_INFO("RegQueryValueExW(%s) -> %s", n, v ? v : "(absent)");
+    if (!v) RET(2, 6);
+    uint32_t wchars = (uint32_t)strlen(v) + 1;
+    uint32_t need = wchars * 2u;
+    if (type) wr32(type, 1);                                  /* REG_SZ */
+    if (!data) { if (cb) wr32(cb, need); RET(0, 6); }
+    if (!cb || rd32(cb) < need) { if (cb) wr32(cb, need); RET(234, 6); }   /* ERROR_MORE_DATA */
+    tm_u2w(v, data, (int)wchars); wr32(cb, need);
     RET(0, 6);
 }
 static void shim_RegEnumValueW(void) { RET(259, 8); }
@@ -392,7 +454,7 @@ static void shim_VR_GetVRInitErrorAsSymbol(void) { static uint32_t s; if (!s) s 
 
 static const tm_shim_def misc_shims[] = {
 #define A(n) TM_SHIM("advapi32.dll", n)
-    A(RegOpenKeyExA), A(RegQueryValueExA), A(RegEnumValueW), A(RegCloseKey), A(CryptAcquireContextW),
+    A(RegOpenKeyA), A(RegOpenKeyW), A(RegOpenKeyExA), A(RegOpenKeyExW), A(RegQueryValueExA), A(RegQueryValueExW), A(RegEnumValueW), A(RegCloseKey), A(CryptAcquireContextW),
     A(CryptReleaseContext), A(CryptGenRandom), A(GetUserNameW), A(RegisterEventSourceA), A(DeregisterEventSource),
     A(ReportEventA), A(OpenProcessToken), A(AllocateAndInitializeSid), A(FreeSid), A(SetEntriesInAclW),
     A(GetSecurityInfo), A(SetSecurityInfo),

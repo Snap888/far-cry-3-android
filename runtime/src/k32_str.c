@@ -169,18 +169,57 @@ static void shim_CompareStringW(void) {
     RET(na == nb ? 2 : na < nb ? 1 : 3, 6);
 }
 
-/* Locale info (en-US) */
+/* Locale info driven by AC_LANGUAGE (English, Russian, German, French, Italian, Spanish, Polish, Czech) */
+typedef struct {
+    const char *key;
+    uint32_t lcid;
+    const char *hex;
+    const char *full;
+    const char *abbrev;
+    const char *iso639;
+    const char *iso3166;
+    const char *ctry;
+    const char *ctry3;
+    const char *sname;
+    const char *eng;
+    uint32_t acp;
+} tm_locale_info;
+
+static const tm_locale_info *current_locale(void) {
+    static const tm_locale_info kLocales[] = {
+        { "English", 0x0409u, "0409", "English (United States)", "ENU", "en", "US", "United States",  "USA", "en-US", "English", 1252 },
+        { "Russian", 0x0419u, "0419", "Russian (Russia)",        "RUS", "ru", "RU", "Russia",         "RUS", "ru-RU", "Russian", 1251 },
+        { "German",  0x0407u, "0407", "German (Germany)",        "DEU", "de", "DE", "Germany",        "DEU", "de-DE", "German",  1252 },
+        { "French",  0x040Cu, "040C", "French (France)",         "FRA", "fr", "FR", "France",         "FRA", "fr-FR", "French",  1252 },
+        { "Italian", 0x0410u, "0410", "Italian (Italy)",         "ITA", "it", "IT", "Italy",          "ITA", "it-IT", "Italian", 1252 },
+        { "Spanish", 0x0C0Au, "0C0A", "Spanish (Spain)",         "ESN", "es", "ES", "Spain",          "ESP", "es-ES", "Spanish", 1252 },
+        { "Polish",  0x0415u, "0415", "Polish (Poland)",         "PLK", "pl", "PL", "Poland",         "POL", "pl-PL", "Polish",  1250 },
+        { "Czech",   0x0405u, "0405", "Czech (Czech Republic)",  "CSY", "cs", "CZ", "Czech Republic", "CZE", "cs-CZ", "Czech",   1250 },
+    };
+    const char *lang = getenv("AC_LANGUAGE");
+    if (lang && *lang) {
+        for (unsigned i = 0; i < sizeof(kLocales) / sizeof(kLocales[0]); i++) {
+            if (!strcasecmp(lang, kLocales[i].key) || !strcasecmp(lang, kLocales[i].iso639))
+                return &kLocales[i];
+        }
+    }
+    return &kLocales[0];
+}
+
+uint32_t tm_current_lcid(void) { return current_locale()->lcid; }
+
 static const char *locale_value(uint32_t type) {
+    const tm_locale_info *L = current_locale();
     switch (type & 0xFFFF) {
-    case 0x1: return "0409";               /* LOCALE_ILANGUAGE */
-    case 0x2: return "English (United States)";
-    case 0x3: return "ENU";                /* LOCALE_SABBREVLANGNAME */
-    case 0x59: return "en";                /* LOCALE_SISO639LANGNAME */
-    case 0x5A: return "US";                /* LOCALE_SISO3166CTRYNAME */
-    case 0x6: return "United States";
-    case 0x7: return "USA";
+    case 0x1: return L->hex;               /* LOCALE_ILANGUAGE */
+    case 0x2: return L->full;
+    case 0x3: return L->abbrev;            /* LOCALE_SABBREVLANGNAME */
+    case 0x59: return L->iso639;           /* LOCALE_SISO639LANGNAME */
+    case 0x5A: return L->iso3166;          /* LOCALE_SISO3166CTRYNAME */
+    case 0x6: return L->ctry;
+    case 0x7: return L->ctry3;
     case 0xB: return "437";                /* IDEFAULTCODEPAGE */
-    case 0x1004: return "1252";            /* IDEFAULTANSICODEPAGE */
+    case 0x1004: return L->acp == 1251 ? "1251" : L->acp == 1250 ? "1250" : "1252";
     case 0xE: return ".";                  /* SDECIMAL */
     case 0xF: return ",";                  /* STHOUSAND */
     case 0x14: return "$";
@@ -189,8 +228,8 @@ static const char *locale_value(uint32_t type) {
     case 0x1F: return "M/d/yyyy";
     case 0x20: return "dddd, MMMM d, yyyy";
     case 0x1003: return "h:mm:ss tt";
-    case 0x5C: return "en-US";             /* LOCALE_SNAME */
-    case 0x6F: return "English";
+    case 0x5C: return L->sname;            /* LOCALE_SNAME */
+    case 0x6F: return L->eng;
     default: return NULL;
     }
 }
@@ -198,7 +237,7 @@ static void shim_GetLocaleInfoA(void) {
     uint32_t type = ARG(1), buf = ARG(2), n = ARG(3);
     if (type & 0x20000000u) { /* LOCALE_RETURN_NUMBER */
         if (n < 2) RET(0, 4);
-        uint32_t v = (type & 0xFFFF) == 0x1004 ? 1252 : (type & 0xFFFF) == 0xB ? 437 : 0;
+        uint32_t v = (type & 0xFFFF) == 0x1004 ? current_locale()->acp : (type & 0xFFFF) == 0xB ? 437 : 0;
         wr32(buf, v); RET(2, 4);
     }
     const char *v = locale_value(type);
@@ -212,7 +251,7 @@ static void shim_GetLocaleInfoW(void) {
     uint32_t type = ARG(1), buf = ARG(2), n = ARG(3);
     if (type & 0x20000000u) {
         if (n < 2) RET(0, 4);
-        uint32_t v = (type & 0xFFFF) == 0x1004 ? 1252 : (type & 0xFFFF) == 0xB ? 437 : 0;
+        uint32_t v = (type & 0xFFFF) == 0x1004 ? current_locale()->acp : (type & 0xFFFF) == 0xB ? 437 : 0;
         wr32(buf, v); RET(2, 4);
     }
     const char *v = locale_value(type);
@@ -222,13 +261,21 @@ static void shim_GetLocaleInfoW(void) {
     if (n < len) { tm_set_last_error(122); RET(0, 4); }
     tm_u2w(v, buf, (int)n); RET(len, 4);
 }
-static void shim_GetUserDefaultLCID(void) { RET(0x0409, 0); }
-static void shim_IsValidLocale(void) { RET(ARG(0) == 0x0409 || ARG(0) == 0x0400 || ARG(0) == 0x0800, 2); }
+static void shim_GetUserDefaultLCID(void) { RET(current_locale()->lcid, 0); }
+static void shim_GetSystemDefaultLCID(void) { RET(current_locale()->lcid, 0); }
+static void shim_GetSystemDefaultLangID(void) { RET(current_locale()->lcid & 0xFFFFu, 0); }
+static void shim_GetUserDefaultUILanguage(void) { RET(current_locale()->lcid & 0xFFFFu, 0); }
+static void shim_IsValidLocale(void) {
+    uint32_t l = ARG(0);
+    RET(l == 0x0409 || l == 0x0400 || l == 0x0800 || l == current_locale()->lcid, 2);
+}
 static void shim_EnumSystemLocalesW(void) { RET(1, 2); }
 static void shim_GetUserDefaultLocaleName(void) {
     uint32_t buf = ARG(0); int n = (int)ARG(1);
-    if (n < 6) RET(0, 2);
-    tm_u2w("en-US", buf, n); RET(6, 2);
+    const char *s = current_locale()->sname;
+    int len = (int)strlen(s) + 1;
+    if (n < len) RET(0, 2);
+    tm_u2w(s, buf, n); RET((uint32_t)len, 2);
 }
 
 static void shim_CharUpperW(void) {
@@ -248,7 +295,8 @@ static const tm_shim_def k32_str_shims[] = {
 #define K(n) TM_SHIM("kernel32.dll", n)
     K(GetACP), K(GetOEMCP), K(AreFileApisANSI), K(IsValidCodePage), K(GetCPInfo), K(MultiByteToWideChar),
     K(WideCharToMultiByte), K(GetStringTypeW), K(LCMapStringW), K(CompareStringW), K(GetLocaleInfoA),
-    K(GetLocaleInfoW), K(GetUserDefaultLCID), K(IsValidLocale), K(EnumSystemLocalesW), K(GetUserDefaultLocaleName),
+    K(GetLocaleInfoW), K(GetUserDefaultLCID), K(GetSystemDefaultLCID), K(GetSystemDefaultLangID),
+    K(GetUserDefaultUILanguage), K(IsValidLocale), K(EnumSystemLocalesW), K(GetUserDefaultLocaleName),
 #undef K
     TM_SHIM("user32.dll", CharUpperW), TM_SHIM("user32.dll", CharLowerW),
 };

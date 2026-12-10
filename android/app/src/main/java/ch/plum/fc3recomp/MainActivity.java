@@ -634,7 +634,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // (avoids FIFO half-rate quantization to 20/30 fps), FIFO (1) on stock Qualcomm driver.
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
-        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
+        String detectedLang = detectGameLanguage();
+        if (!envs.contains(";AC_LANGUAGE=")) {
+            String cap = detectedLang.isEmpty() ? Launcher.get(prefs, "lang")
+                    : Character.toUpperCase(detectedLang.charAt(0)) + detectedLang.substring(1);
+            nativeSetEnv("AC_LANGUAGE", cap);
+        }
+        if (!envs.contains(";TM_CMDLINE=") && !detectedLang.isEmpty() && !detectedLang.equals("english")) {
+            nativeSetEnv("TM_CMDLINE", "-language " + detectedLang);
+        }
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
         if ("custom".equals(drvMode) && customDrivers.hasInstalled()) {
@@ -657,14 +665,68 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
 
+    private String detectGameLanguage() {
+        String pref = Launcher.get(prefs, "lang");
+        String prefLower = (pref != null && !pref.isEmpty()) ? pref.toLowerCase(java.util.Locale.ROOT) : "english";
+        File mcDir = new File(gameDir(), "data_win32/worlds/multicommon");
+        String[] files = mcDir.isDirectory() ? mcDir.list() : null;
+        if (files != null) {
+            for (String f : files) {
+                if (f.equalsIgnoreCase("multicommon_" + prefLower + ".dat")) return prefLower;
+            }
+            for (String f : files) {
+                String fl = f.toLowerCase(java.util.Locale.ROOT);
+                if (fl.startsWith("multicommon_") && fl.endsWith(".dat")) {
+                    String lang = fl.substring("multicommon_".length(), fl.length() - 4);
+                    if (!lang.equals("vistas") && !lang.isEmpty()) return lang;
+                }
+            }
+        }
+        return prefLower;
+    }
+
+    private boolean hasLanguageArchive(String langLower) {
+        File mcDir = new File(gameDir(), "data_win32/worlds/multicommon");
+        String[] files = mcDir.isDirectory() ? mcDir.list() : null;
+        if (files == null) return false;
+        String target = "multicommon_" + langLower + ".dat";
+        for (String f : files) {
+            if (f.equalsIgnoreCase(target)) return true;
+        }
+        return false;
+    }
+
     private void ensureDefaultGamerProfile(File user) {
         try {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
-            if (cfg.isFile() && cfg.length() > 100) return;
+            String gameLang = detectGameLanguage();
+            if (cfg.isFile() && cfg.length() > 100) {
+                /* Repair stale Language="english" (or uninstalled language) in upgraded profiles */
+                byte[] raw = new byte[(int) Math.min(cfg.length(), 65536)];
+                try (java.io.FileInputStream in = new java.io.FileInputStream(cfg)) {
+                    int nr = in.read(raw);
+                    if (nr > 0) {
+                        String cur = new String(raw, 0, nr, "UTF-8");
+                        java.util.regex.Matcher m = java.util.regex.Pattern
+                                .compile("Language=\"([^\"]+)\"").matcher(cur);
+                        if (m.find()) {
+                            String curLang = m.group(1).toLowerCase(java.util.Locale.ROOT);
+                            if (!curLang.equals(gameLang) && (hasLanguageArchive(gameLang) || !hasLanguageArchive(curLang))) {
+                                String fixed = cur.replaceFirst("Language=\"[^\"]+\"", "Language=\"" + gameLang + "\"");
+                                try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
+                                    out.write(fixed.getBytes("UTF-8"));
+                                }
+                                Log.i(TAG, "Updated GamerProfile.xml Language: " + curLang + " -> " + gameLang);
+                            }
+                        }
+                    }
+                }
+                return;
+            }
             dir.mkdirs();
             String xml = "<GamerProfile>\r\n"
-                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"english\" />\r\n"
+                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + gameLang + "\" />\r\n"
                 + "\t<RenderProfile MSAALevel=\"0\" AlphaToCoverage=\"0\" SSAOLevel=\"0\" SDSM=\"0\" ResolutionX=\"1280\" ResolutionY=\"720\" Quality=\"custom\" QualityEditor=\"editor_ps3\" Fullscreen=\"1\" Borderless=\"0\" UseD3D11=\"0\" D3D11MultithreadedRendering=\"0\" WidescreenLetterbox=\"0\" UseWidescreenFOV=\"1\" FOVScaleFactor=\"1\" EnableSubResolution=\"0\" SubResolutionX=\"960\" SubResolutionY=\"540\" VSync=\"0\" RefreshRate=\"60\" DisableMip0Loading=\"0\" GPUMaxBufferedFrames=\"1\" ShowFPS=\"0\" Brightness=\"1\" Contrast=\"1\" GammaRamp=\"1\" AllowAsynchShaderLoading=\"1\">\r\n"
                 + "\t\t<CustomQuality>\r\n"
                 + "\t\t\t<quality ResolutionX=\"1280\" ResolutionY=\"720\" EnvironmentQuality=\"medium\" AntiPortalQuality=\"default\" PortalQuality=\"medium\" PostFxQuality=\"low\" TextureQuality=\"medium\" TextureResolutionQuality=\"medium\" WaterQuality=\"medium\" DepthPassQuality=\"medium\" VegetationQuality=\"medium\" TerrainQuality=\"medium\" GeometryQuality=\"medium\" AmbientQuality=\"medium\" DeferredAmbientQuality=\"low\" ShadowQuality=\"low\" EditorQuality=\"\" Hdr=\"1\" HdrFP32=\"0\" ReflectionHdr=\"0\" EnableVertexBinding=\"1\" id=\"custom\" />\r\n"

@@ -209,6 +209,12 @@ static void shim_xlen(void) { tm_fatal("MSVCP80!_String_base::_Xlen from %08X", 
 static void shim_xran(void) { tm_fatal("MSVCP80!_String_base::_Xran from %08X", g_cur_func); }
 static void shim_uncaught_exception(void) { RETC(0); }
 static void shim_flt_epsilon(void) { RETC_ST0((double)FLT_EPSILON); }
+static void shim_flt_max(void)     { RETC_ST0((double)FLT_MAX); }
+
+/* MSVC10 _Container_base12 / _Container_base0 (debug/checked-iterator base) */
+static void shim_cbase12_ctor(void)   { if (g_ecx) wr32(g_ecx, 0); RET(g_ecx, 0); }
+static void shim_cbase12_dtor(void)   { RET(0, 0); }
+static void shim_cbase12_orphan(void) { RET(0, 0); }
 
 /* ---------------------------------------------------------------- stringstream / ios_base / streambuf */
 #define MAX_STREAMS 256
@@ -501,11 +507,134 @@ static void shim_sb_w_sputn(void) {
     RET(n, 2);
 }
 
+/* MSVC10 basic_streambuf<char> (56-byte layout: vptr +0, _Gfirst +4, _Pfirst +8,
+ * _IGfirst +12, _IPfirst +16, _Gnext +20, _Pnext +24, _IGnext +28, _IPnext +32,
+ * _Gcount +36, _Pcount +40, _IGcount +44, _IPcount +48, _Plocale +52) */
+static void shim_sb_a_ctor(void) {
+    uint32_t self = g_ecx;
+    if (self) {
+        memset(G2H(self), 0, 56);
+        wr32(self + 12, self + 4);  /* _IGfirst = &_Gfirst */
+        wr32(self + 16, self + 8);  /* _IPfirst = &_Pfirst */
+        wr32(self + 28, self + 20); /* _IGnext  = &_Gnext  */
+        wr32(self + 32, self + 24); /* _IPnext  = &_Pnext  */
+        wr32(self + 44, self + 36); /* _IGcount = &_Gcount */
+        wr32(self + 48, self + 40); /* _IPcount = &_Pcount */
+    }
+    RET(self, 0);
+}
+static void shim_sb_a_dtor(void)   { RET(0, 0); }
+static void shim_sb_a_setbuf(void) { RET(g_ecx, 3); } /* (char*, int64) */
+static void shim_sb_a_sync(void)   { RET(0, 0); }
+static void shim_sb_a_imbue(void)  { RET(0, 1); }     /* (const locale&) */
+static void shim_sb_a_gptr(void) {
+    uint32_t self = g_ecx, p = 0;
+    if (self) {
+        uint32_t ig = rd32(self + 28);
+        p = ig ? rd32(ig) : rd32(self + 20);
+    }
+    RET(p, 0);
+}
+static void shim_sb_a_pptr(void) {
+    uint32_t self = g_ecx, p = 0;
+    if (self) {
+        uint32_t ip = rd32(self + 32);
+        p = ip ? rd32(ip) : rd32(self + 24);
+    }
+    RET(p, 0);
+}
+static void shim_sb_a_gbump(void) {
+    uint32_t self = g_ecx;
+    int32_t n = (int32_t)ARG(0);
+    if (self) {
+        uint32_t ig = rd32(self + 28), ic = rd32(self + 44);
+        if (ig) wr32(ig, (uint32_t)((int32_t)rd32(ig) + n));
+        if (ic) wr32(ic, (uint32_t)((int32_t)rd32(ic) - n));
+    }
+    RET(0, 1);
+}
+static void shim_sb_a_pbump(void) {
+    uint32_t self = g_ecx;
+    int32_t n = (int32_t)ARG(0);
+    if (self) {
+        uint32_t ip = rd32(self + 32), ic = rd32(self + 48);
+        if (ip) wr32(ip, (uint32_t)((int32_t)rd32(ip) + n));
+        if (ic) wr32(ic, (uint32_t)((int32_t)rd32(ic) - n));
+    }
+    RET(0, 1);
+}
+static void shim_sb_a_pninc(void) {
+    uint32_t self = g_ecx, old = 0;
+    if (self) {
+        uint32_t ip = rd32(self + 32), ic = rd32(self + 48);
+        if (ic) wr32(ic, rd32(ic) - 1u);
+        if (ip) { old = rd32(ip); wr32(ip, old + 1u); }
+    }
+    RET(old, 0);
+}
+static void shim_sb_a_showmanyc(void) { g_eax = 0; g_edx = 0; g_esp += 4u; }
+static void shim_sb_a_uflow(void)     { RET(0xFFFFFFFFu, 0); } /* EOF */
+static void shim_sb_a_xsgetn(void)    { g_eax = 0; g_edx = 0; g_esp += 16u; } /* (char*, int64) */
+static void shim_sb_a_xsputn(void) {
+    fc2_stream *st = stream_from_obj(g_ecx);
+    uint32_t p = ARG(0), n_lo = ARG(1), n_hi = ARG(2);
+    if (st && p && n_lo && !n_hi) stream_append_a(st, (const char *)G2H(p), n_lo);
+    g_eax = n_lo; g_edx = n_hi; g_esp += 16u; /* ret + ptr + int64 */
+}
+
+/* MSVC10 basic_ios<char> & basic_ostream<char> base ctors/dtors */
+static void shim_ios_a_ctor(void) {
+    uint32_t self = g_ecx;
+    if (self) {
+        wr32(self + 0, 0x5354524Du);
+        wr32(self + 4, stream_alloc(0));
+        wr32(self + 8, 0);
+    }
+    RET(self, 0);
+}
+static void shim_ios_a_dtor(void) { RET(0, 0); }
+static void shim_os_a_ctor_sb(void) {
+    /* basic_ostream(basic_streambuf* sb, bool _Isstd, int is_most_derived) */
+    uint32_t self = g_ecx, sb = ARG(0), most_derived = ARG(2);
+    if (self && most_derived) {
+        uint32_t id = stream_alloc(0);
+        stream_stamp(self, id);
+        if (sb) wr32(self + 24, sb);
+    }
+    RET(self, 3);
+}
+static void shim_os_a_dtor(void) { RET(0, 0); }
+
 #define P(sym, fn) { "msvcp80.dll", sym, fn }, { "msvcp100.dll", sym, fn }
 static const tm_shim_def msvcp80_shims[] = {
     /* MSVC10 additions */
     P("??0_Lockit@std@@QAE@H@Z", shim_lockit_ctor),
     P("??1_Lockit@std@@QAE@XZ", shim_lockit_dtor),
+    P("??0_Container_base12@std@@QAE@XZ", shim_cbase12_ctor),
+    P("??1_Container_base12@std@@QAE@XZ", shim_cbase12_dtor),
+    P("?_Orphan_all@_Container_base12@std@@QAEXXZ", shim_cbase12_orphan),
+    P("?_Orphan_all@_Container_base0@std@@QAEXXZ", shim_cbase12_orphan),
+    P("?max@?$numeric_limits@M@std@@SAMXZ", shim_flt_max),
+    P("??0?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAE@XZ", shim_sb_a_ctor),
+    P("??1?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAE@XZ", shim_sb_a_dtor),
+    P("?setbuf@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEPAV12@PAD_J@Z", shim_sb_a_setbuf),
+    P("?sync@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEHXZ", shim_sb_a_sync),
+    P("?imbue@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEXABVlocale@2@@Z", shim_sb_a_imbue),
+    P("?gptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IBEPADXZ", shim_sb_a_gptr),
+    P("?pptr@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IBEPADXZ", shim_sb_a_pptr),
+    P("?gbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEXH@Z", shim_sb_a_gbump),
+    P("?pbump@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEXH@Z", shim_sb_a_pbump),
+    P("?_Pninc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@IAEPADXZ", shim_sb_a_pninc),
+    P("?_Lock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAEXXZ", shim_sb_lock),
+    P("?_Unlock@?$basic_streambuf@DU?$char_traits@D@std@@@std@@UAEXXZ", shim_sb_unlock),
+    P("?showmanyc@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE_JXZ", shim_sb_a_showmanyc),
+    P("?uflow@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAEHXZ", shim_sb_a_uflow),
+    P("?xsgetn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE_JPAD_J@Z", shim_sb_a_xsgetn),
+    P("?xsputn@?$basic_streambuf@DU?$char_traits@D@std@@@std@@MAE_JPBD_J@Z", shim_sb_a_xsputn),
+    P("??0?$basic_ios@DU?$char_traits@D@std@@@std@@IAE@XZ", shim_ios_a_ctor),
+    P("??1?$basic_ios@DU?$char_traits@D@std@@@std@@UAE@XZ", shim_ios_a_dtor),
+    P("??0?$basic_ostream@DU?$char_traits@D@std@@@std@@QAE@PAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N@Z", shim_os_a_ctor_sb),
+    P("??1?$basic_ostream@DU?$char_traits@D@std@@@std@@UAE@XZ", shim_os_a_dtor),
     P("?_Xlength_error@std@@YAXPBD@Z", shim_xlength_error),
     P("?_Xout_of_range@std@@YAXPBD@Z", shim_xout_of_range),
     P("?fill@?$basic_ios@DU?$char_traits@D@std@@@std@@QBEDXZ", shim_ios_fill_a),
@@ -606,7 +735,12 @@ void fc2_msvcp80_register(void) {
         "?npos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@2IB", npos_va);
     tm_register_data_import("msvcp100.dll",
         "?npos@?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@2IB", npos_va);
-    /* std::cout object for MSVCP100.dll */
+    /* std::_BADOFF (-1LL) and std::cout object for MSVCP100.dll */
+    uint32_t badoff_va = tm_galloc(8);
+    wr32(badoff_va + 0, 0xFFFFFFFFu);
+    wr32(badoff_va + 4, 0xFFFFFFFFu);
+    tm_register_data_import("msvcp100.dll", "?_BADOFF@std@@3_JB", badoff_va);
+    tm_register_data_import("msvcp80.dll",  "?_BADOFF@std@@3_JB", badoff_va);
     uint32_t cout_va = tm_galloc(128);
     memset(G2H(cout_va), 0, 128);
     stream_stamp(cout_va, stream_alloc(0));
