@@ -759,8 +759,8 @@ int ac_jit_try_host(uint32_t va, uint32_t expected_ret, uint32_t *next_va) {
     return 0;
 }
 
-void ac_jit_fatal_unresolved(uint32_t va, uint32_t from) {
-    tm_fatal("JIT: unresolved guest VA %08X from function %08X", va, from);
+void ac_jit_fatal_unresolved(uint32_t va, uint32_t from, uint32_t callsite) {
+    tm_fatal("JIT: unresolved guest VA %08X from function %08X callsite=%08X", va, from, callsite);
 }
 
 void ac_jit_fatal_unimpl(uint32_t va, const char *desc) {
@@ -772,7 +772,7 @@ uint32_t tm_call_guest_v(uint32_t va, int nargs, const uint32_t *args) {
     uint32_t saved_func = g_cur_func;
     for (int i = nargs - 1; i >= 0; i--) { g_esp -= 4; wr32(g_esp, args[i]); }
     g_esp -= 4; wr32(g_esp, RECOMP_RETADDR);
-    ac_jit_call(RECOMP_CPU_GLOBAL, (uintptr_t)g_mem_base, va, RECOMP_RETADDR);
+    ac_jit_call(RECOMP_CPU_GLOBAL, (uintptr_t)g_mem_base, va, RECOMP_RETADDR, 0);
     uint32_t r = g_eax;
     g_esp = saved_esp; g_ebp = saved_ebp; g_ebx = saved_ebx; g_esi = saved_esi; g_edi = saved_edi;
     g_cur_func = saved_func;
