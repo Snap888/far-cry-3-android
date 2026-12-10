@@ -2,6 +2,15 @@
 name: Build Lazy JIT APK (Clean-Room)
 
 on:
+  push:
+    branches:
+      - mod
+      - resolution-fix
+      - fix/savegame-localization-audio
+      - feature/touch-controls-save-transfer
+      - fix/controls-localization-audio
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       publish_release:
@@ -51,16 +60,19 @@ jobs:
           retention-days: 30
 
       - name: Publish Clean-Room Lazy JIT Release
-        if: github.event.inputs.publish_release == 'true'
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.publish_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ github.event.inputs.release_tag || 'v0.1.0-lazy' }}"
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            TAG="${{ github.event.inputs.release_tag || 'v0.1.0-lazy' }}"
+          fi
           APK=$(ls out/FarCry3-Android-*-lazy.apk | head -n 1)
           NOTES="Clean-room **Lazy JIT Edition** (zero copyrighted game files, no PC build required). Install on ARM64 Android, import your legally owned **PC Far Cry 3 (DirectX 9)** folder or ZIP/ZIP64 archive (internal storage or removable SD card), and play — x86 code from \`farcry3.exe\`, \`FC3.dll\`, \`binkw32.dll\`, and \`systemdetection.dll\` compiles on-device via Cranelift ARM64 JIT into a persistent cache."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists — refusing to clobber canonically signed release APK with ephemeral CI key."
-            exit 0
+            gh release upload "$TAG" "$APK" out/SHA256SUMS.txt --clobber
           else
             gh release create "$TAG" "$APK" out/SHA256SUMS.txt \
               --title "Far Cry 3 Android — Lazy JIT ($TAG)" \

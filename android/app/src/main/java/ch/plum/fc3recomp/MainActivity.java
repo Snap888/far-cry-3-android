@@ -60,6 +60,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native void nativePad(int index, boolean connected, int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
     static native void nativeKey(int vk, boolean down);
     static native void nativeMouse(float nx, float ny, int buttons, int wheel);
+    static native void nativeMouseRelative(int dx, int dy);
     static native void nativeSetMaxFps(int fps);
     static native void nativeSetEnv(String key, String value);
     static native void nativePause(boolean paused);
@@ -68,7 +69,23 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     static native int nativeClearJitCache(String dir);
     static native String nativeVulkanDriverSummary();
 
-    private TextView status, log;
+    private TextView status, log, fpsHud;
+    private int fpsSampleCount;
+    private long fpsSampleTime;
+    private final Runnable fpsHudTicker = new Runnable() {
+        @Override public void run() {
+            if (fpsHud == null || prefs == null) return;
+            if (!started || !"1".equals(Launcher.get(prefs, "hud"))) {
+                fpsHud.setVisibility(View.GONE); fpsSampleTime = 0; ui.postDelayed(this, 500); return;
+            }
+            int frames = nativePresentCount(); long now = SystemClock.uptimeMillis();
+            if (fpsSampleTime > 0 && now > fpsSampleTime) {
+                float fps = Math.max(0f, (frames - fpsSampleCount) * 1000f / (now - fpsSampleTime));
+                fpsHud.setText(String.format(java.util.Locale.US, "FPS %.1f", fps));
+            }
+            fpsSampleCount = frames; fpsSampleTime = now; fpsHud.setVisibility(View.VISIBLE); ui.postDelayed(this, 500);
+        }
+    };
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
@@ -77,20 +94,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private CustomDriverManager customDrivers;
     private volatile GameImporter importer;
     static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 15, REQ_EXPORT_LOG = 16;
+    static final int REQ_SAVE_IMPORT = 17, REQ_SAVE_EXPORT = 18;
+    private File pendingSaveExport;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
 
-    // Touch = mouse cursor (see onCreate): delayed press, minimum hold
-    private float touchX, touchY;
-    private boolean touchDown, touchUpPending;
-    private long touchDownAt;
-    private final Runnable touchRelease = () -> { touchDown = false; touchUpPending = false; nativeMouse(touchX, touchY, 0, 0); };
-    private final Runnable touchPress = () -> {
-        touchDown = true; touchDownAt = SystemClock.uptimeMillis();
-        nativeMouse(touchX, touchY, 1, 0);
-        if (touchUpPending) ui.postDelayed(touchRelease, 70);
-    };
+    // When the virtual pad is hidden, touchscreen gestures are camera-look only.
+    private int surfaceLookPointer = -1;
+    private float surfaceLookX, surfaceLookY;
 
     // Unified single-player XInput state: Far Cry 2 only ever reads XInput slot 0.
     // All physical/BT gamepads AND the virtual TouchPad are merged into slot 0 so no
@@ -103,7 +115,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private boolean touchOverlayUserState;
     private TouchPad touchPad;
     private TextSink textSink;
-    private TextView kbdButton, padToggleButton;
+    private TextView kbdButton, padToggleButton, editControlsButton, editorSettingsButton, editorDeleteButton, editorAddButton, editorDoneButton;
+    private boolean editorPadWasVisible;
     private static MainActivity current;
 
     @Override protected void onCreate(Bundle b) {
@@ -115,37 +128,40 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         SurfaceView sv = new SurfaceView(this);
         gameView = sv;
         sv.getHolder().addCallback(this);
-        // Touch screen and mouse = the Windows cursor. A touch moves the cursor there and
-        // holds the left button; with a mouse the cursor follows it.
+        // Physical mouse retains cursor/button behavior. Touchscreen gestures only
+        // generate relative camera-look deltas; taps never synthesize left mouse clicks.
         sv.setOnTouchListener((v, e) -> {
             if (!started || v.getWidth() <= 0 || v.getHeight() <= 0) return false;
-            float nx = e.getX() / v.getWidth(), ny = e.getY() / v.getHeight();
             boolean mouse = (e.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE;
             int act = e.getActionMasked();
-            int buttons;
             if (mouse) {
+                float nx = e.getX() / v.getWidth(), ny = e.getY() / v.getHeight();
                 int bs = e.getButtonState();
-                buttons = ((bs & MotionEvent.BUTTON_PRIMARY) != 0 ? 1 : 0) | ((bs & MotionEvent.BUTTON_SECONDARY) != 0 ? 2 : 0)
+                int buttons = ((bs & MotionEvent.BUTTON_PRIMARY) != 0 ? 1 : 0)
+                        | ((bs & MotionEvent.BUTTON_SECONDARY) != 0 ? 2 : 0)
                         | ((bs & MotionEvent.BUTTON_TERTIARY) != 0 ? 4 : 0);
-            } else {
-                // A touch: the cursor moves there at once, the button goes down a few frames
-                // later (the menus decide what is under the cursor once per frame and test a
-                // press against that) and stays down at least as long.
-                touchX = nx; touchY = ny;
-                if (act == MotionEvent.ACTION_DOWN) {
-                    ui.removeCallbacks(touchPress); ui.removeCallbacks(touchRelease);
-                    touchDown = false; touchUpPending = false;
-                    nativeMouse(nx, ny, 0, 0);
-                    ui.postDelayed(touchPress, 70);
-                } else if (act == MotionEvent.ACTION_MOVE) {
-                    nativeMouse(nx, ny, touchDown ? 1 : 0, 0);
-                } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
-                    if (touchDown && SystemClock.uptimeMillis() - touchDownAt >= 70) nativeMouse(nx, ny, 0, 0);
-                    else { touchUpPending = true; if (touchDown) ui.postDelayed(touchRelease, 70); }
-                }
+                nativeMouse(nx, ny, buttons, 0);
                 return true;
             }
-            nativeMouse(nx, ny, buttons, 0);
+            if (act == MotionEvent.ACTION_DOWN) {
+                surfaceLookPointer = e.getPointerId(0);
+                surfaceLookX = e.getX(0);
+                surfaceLookY = e.getY(0);
+            } else if (act == MotionEvent.ACTION_MOVE && surfaceLookPointer >= 0) {
+                int pointerIndex = e.findPointerIndex(surfaceLookPointer);
+                if (pointerIndex >= 0) {
+                    float x = e.getX(pointerIndex), y = e.getY(pointerIndex);
+                    float sensitivity = touchPad != null ? touchPad.cameraSensitivity() : 1.0f;
+                    float invert = touchPad != null && touchPad.cameraInvertY() ? -1.0f : 1.0f;
+                    nativeMouseRelative(Math.round((x - surfaceLookX) * sensitivity),
+                            Math.round((y - surfaceLookY) * sensitivity * invert));
+                    surfaceLookX = x;
+                    surfaceLookY = y;
+                }
+            } else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL
+                    || (act == MotionEvent.ACTION_POINTER_UP && e.getPointerId(e.getActionIndex()) == surfaceLookPointer)) {
+                surfaceLookPointer = -1;
+            }
             return true;
         });
         sv.setOnGenericMotionListener((v, e) -> {
@@ -168,18 +184,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 touchState[4] = lx; touchState[5] = ly; touchState[6] = rx; touchState[7] = ry;
                 sendMergedPad();
             }
-            @Override public void onTap(float nx, float ny) {
-                if (!started) return;
-                // Smart menu tap-through: move cursor -> short delay -> LMB down -> LMB up
-                ui.removeCallbacks(touchPress); ui.removeCallbacks(touchRelease);
-                touchX = nx; touchY = ny;
-                touchDown = false; touchUpPending = true;
-                nativeMouse(nx, ny, 0, 0);
-                ui.postDelayed(touchPress, 55);
+            @Override public void onKey(int vk, boolean down) { nativeKey(vk, down); }
+            @Override public void onCameraMouse(float dx, float dy) {
+                if (started) nativeMouseRelative(Math.round(dx), Math.round(dy));
             }
         });
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        fpsHud = new TextView(this);
+        fpsHud.setText("FPS --"); fpsHud.setTextSize(13); fpsHud.setTextColor(Color.WHITE);
+        fpsHud.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); fpsHud.setPadding(10, 5, 10, 5);
+        fpsHud.setBackgroundColor(Color.argb(150, 0, 0, 0)); fpsHud.setVisibility(View.GONE);
+        FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
+        int fpsMargin = Math.round(12 * getResources().getDisplayMetrics().density);
+        fpsParams.setMargins(fpsMargin, fpsMargin, 0, 0); frame.addView(fpsHud, fpsParams);
         // Soft keyboard + quick TouchPad toggle top-right.
         textSink = new TextSink(this, (vk, down) -> nativeKey(vk, down));
         frame.addView(textSink, new FrameLayout.LayoutParams(1, 1));
@@ -197,6 +215,20 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         });
         padToggleButton.setVisibility(View.GONE);
         topTools.addView(padToggleButton);
+        editControlsButton = new TextView(this);
+        editControlsButton.setText("⚙️");
+        editControlsButton.setTextSize(22);
+        editControlsButton.setTextColor(Color.argb(190, 255, 255, 255));
+        editControlsButton.setPadding(14, 12, 16, 12);
+        editControlsButton.setVisibility(View.GONE);
+        editControlsButton.setOnClickListener(v -> showOverlaySettings());
+        topTools.addView(editControlsButton);
+        editorSettingsButton = editorTool("⚙️", topTools, v -> showSelectedElementSettings());
+        editorDeleteButton = editorTool("🗑️", topTools, v -> {
+            if (!touchPad.removeSelected()) android.widget.Toast.makeText(this, R.string.touch_editor_select_delete, android.widget.Toast.LENGTH_SHORT).show();
+        });
+        editorAddButton = editorTool("＋", topTools, v -> showAddElementMenu());
+        editorDoneButton = editorTool("✓", topTools, v -> finishTouchEditor());
         kbdButton = new TextView(this);
         kbdButton.setText("\u2328");
         kbdButton.setTextSize(22);
@@ -293,11 +325,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 launcher.setStatusNotice(S.t(R.string.log_copied));
             }
             @Override public void exportLog() { pickExportLog(); }
-            @Override public void quit() { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }
+            @Override public void importSaves() { pickSaveFiles(); }
+            @Override public void exportSaves() { chooseSaveToExport(); }
+            @Override public void quit() { quitApplication(); }
         });
         frame.addView(launcher.root, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         launcher.root.setVisibility(started ? View.GONE : View.VISIBLE);
         setContentView(frame);
+        ui.post(fpsHudTicker);
         immersive();
         refreshLauncher();
 
@@ -431,12 +466,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     @Override protected void onPause() {
         resumed = false;
+        ui.removeCallbacks(fpsHudTicker);
         if (started) nativePause(true);      // returns when no frame is being presented any more
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        ui.removeCallbacks(fpsHudTicker);
+        ui.post(fpsHudTicker);
         immersive();
         if (started && surfaceReady) nativePause(false);
     }
@@ -533,8 +571,162 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Intent i = LogExporter.createExportIntent("farcry3");
         try { startActivityForResult(i, REQ_EXPORT_LOG); } catch (Exception e) { launcher.setStatusNotice(S.f(R.string.no_picker, e.getMessage())); }
     }
+    // ---- Far Cry 2 save files (.sav) --------------------------------------------
+    /** Save data is rooted in the same user directory passed to the native game runtime. */
+    private File saveDirectory() { return savesDir(); }
+
+    private void pickSaveFiles() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/octet-stream", "application/x-saved-game" });
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, REQ_SAVE_IMPORT); }
+        catch (Exception e) { android.widget.Toast.makeText(this, S.f(R.string.no_picker, e.getMessage()), android.widget.Toast.LENGTH_LONG).show(); }
+    }
+
+    private String documentName(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) { }
+        String last = uri.getLastPathSegment();
+        return last == null ? "save.sav" : last;
+    }
+
+    private boolean isSavName(String name) {
+        return name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".sav")
+                && !name.contains("/") && !name.contains("\\") && !name.equals(".sav");
+    }
+
+    private void importSaveUris(java.util.ArrayList<Uri> uris) {
+        java.util.ArrayList<Uri> valid = new java.util.ArrayList<>();
+        java.util.ArrayList<String> names = new java.util.ArrayList<>();
+        for (Uri uri : uris) {
+            String name = documentName(uri);
+            if (isSavName(name)) { valid.add(uri); names.add(name); }
+        }
+        if (valid.isEmpty()) {
+            android.widget.Toast.makeText(this, R.string.saves_no_valid_files, android.widget.Toast.LENGTH_LONG).show();
+            launcher.showSaves();
+            return;
+        }
+        File dir = saveDirectory();
+        boolean overwrite = false;
+        for (String name : names) if (new File(dir, name).exists()) { overwrite = true; break; }
+        if (overwrite) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.saves_overwrite_title)
+                    .setMessage(R.string.saves_overwrite_message)
+                    .setNegativeButton(R.string.btn_cancel, (d, w) -> launcher.showSaves())
+                    .setPositiveButton(R.string.saves_overwrite, (d, w) -> copySaveImports(valid, names))
+                    .show();
+        } else copySaveImports(valid, names);
+    }
+
+    private void copySaveImports(java.util.ArrayList<Uri> uris, java.util.ArrayList<String> names) {
+        new Thread(() -> {
+            File dir = saveDirectory();
+            boolean ok = true;
+            int copied = 0;
+            String error = "";
+            try {
+                if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create save directory");
+                byte[] buffer = new byte[64 * 1024];
+                for (int n = 0; n < uris.size(); n++) {
+                    File target = new File(dir, names.get(n));
+                    File temp = new File(dir, names.get(n) + ".importing");
+                    try (InputStream in = getContentResolver().openInputStream(uris.get(n));
+                         FileOutputStream out = new FileOutputStream(temp)) {
+                        if (in == null) throw new java.io.IOException("Cannot open " + names.get(n));
+                        int count;
+                        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                        out.getFD().sync();
+                    }
+                    if (target.exists() && !target.delete()) throw new java.io.IOException("Cannot replace " + names.get(n));
+                    if (!temp.renameTo(target)) throw new java.io.IOException("Cannot install " + names.get(n));
+                    copied++;
+                }
+            } catch (Exception e) { ok = false; error = e.getMessage() == null ? e.toString() : e.getMessage(); }
+            final boolean success = ok;
+            final int count = copied;
+            final String detail = error;
+            ui.post(() -> {
+                android.widget.Toast.makeText(this,
+                        success ? S.f(R.string.saves_import_done, count) : S.f(R.string.saves_operation_failed, detail),
+                        android.widget.Toast.LENGTH_LONG).show();
+                launcher.showSaves();
+            });
+        }, "save-import").start();
+    }
+
+    private void chooseSaveToExport() {
+        File dir = saveDirectory();
+        File[] files = dir.listFiles((d, name) -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".sav"));
+        if (files == null || files.length == 0) {
+            android.widget.Toast.makeText(this, R.string.saves_none_to_export, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        java.util.Arrays.sort(files, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        String[] labels = new String[files.length];
+        for (int n = 0; n < files.length; n++) labels[n] = files[n].getName();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.saves_choose_export)
+                .setItems(labels, (dialog, which) -> createSaveExport(files[which]))
+                .setNegativeButton(R.string.btn_back, null)
+                .show();
+    }
+
+    private void createSaveExport(File save) {
+        pendingSaveExport = save;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, save.getName());
+        try { startActivityForResult(i, REQ_SAVE_EXPORT); }
+        catch (Exception e) { pendingSaveExport = null; android.widget.Toast.makeText(this, S.f(R.string.no_picker, e.getMessage()), android.widget.Toast.LENGTH_LONG).show(); }
+    }
+
+    private void exportSaveTo(Uri destination) {
+        File source = pendingSaveExport;
+        pendingSaveExport = null;
+        if (source == null || !source.isFile()) return;
+        new Thread(() -> {
+            boolean ok = true;
+            String error = "";
+            try (InputStream in = new java.io.FileInputStream(source);
+                 java.io.OutputStream out = getContentResolver().openOutputStream(destination, "wt")) {
+                if (out == null) throw new java.io.IOException("Cannot create destination");
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            } catch (Exception e) { ok = false; error = e.getMessage() == null ? e.toString() : e.getMessage(); }
+            final boolean success = ok;
+            final String detail = error;
+            ui.post(() -> android.widget.Toast.makeText(this,
+                    success ? S.f(R.string.saves_export_done, source.getName()) : S.f(R.string.saves_operation_failed, detail),
+                    android.widget.Toast.LENGTH_LONG).show());
+        }, "save-export").start();
+    }
+
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_SAVE_IMPORT) {
+            if (res == RESULT_OK && data != null) {
+                java.util.ArrayList<Uri> selected = new java.util.ArrayList<>();
+                if (data.getClipData() != null) {
+                    for (int n = 0; n < data.getClipData().getItemCount(); n++) selected.add(data.getClipData().getItemAt(n).getUri());
+                } else if (data.getData() != null) selected.add(data.getData());
+                importSaveUris(selected);
+            } else launcher.showSaves();
+            return;
+        }
+        if (req == REQ_SAVE_EXPORT) {
+            if (res == RESULT_OK && data != null && data.getData() != null) exportSaveTo(data.getData());
+            else pendingSaveExport = null;
+            return;
+        }
         if (req == REQ_EXPORT_LOG) {
             if (res != RESULT_OK || data == null || data.getData() == null) return;
             final Uri dst = data.getData();
@@ -624,6 +816,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         launcher.root.setVisibility(View.GONE);
         kbdButton.setVisibility(View.VISIBLE);
         padToggleButton.setVisibility(View.VISIBLE);
+        editControlsButton.setVisibility(View.VISIBLE);
         overlay.setVisibility(View.VISIBLE);
         overlayPinned = overlayPinned || "1".equals(Launcher.get(prefs, "log"));
         // settings of the start screen; an "env" extra given at launch takes precedence
@@ -634,15 +827,17 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // (avoids FIFO half-rate quantization to 20/30 fps), FIFO (1) on stock Qualcomm driver.
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
-        String detectedLang = detectGameLanguage();
-        if (!envs.contains(";AC_LANGUAGE=")) {
-            String cap = detectedLang.isEmpty() ? Launcher.get(prefs, "lang")
-                    : Character.toUpperCase(detectedLang.charAt(0)) + detectedLang.substring(1);
-            nativeSetEnv("AC_LANGUAGE", cap);
-        }
-        if (!envs.contains(";TM_CMDLINE=") && !detectedLang.isEmpty() && !detectedLang.equals("english")) {
-            nativeSetEnv("TM_CMDLINE", "-language " + detectedLang);
-        }
+        String uiLanguage = Launcher.get(prefs, "lang");
+        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", uiLanguage);
+        if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language " + gameLanguageArgument(uiLanguage));
+        String voiceLang = Launcher.get(prefs, "voice");
+        String selectedVoice = soundProfileLanguage(voiceLang, uiLanguage);
+        if (!envs.contains(";AC_VOICE_LANGUAGE=")) nativeSetEnv("AC_VOICE_LANGUAGE", selectedVoice);
+        Log.i(TAG, "[localization] runtime language env AC_LANGUAGE=" + uiLanguage
+                + " AC_VOICE_LANGUAGE=" + selectedVoice
+                + " TM_CMDLINE=-language " + gameLanguageArgument(uiLanguage));
+        verifyVoiceLanguageArchive(gameDir(), selectedVoice);
+        logLocalizationAssets(gameDir(), uiLanguage, selectedVoice);
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
         if ("custom".equals(drvMode) && customDrivers.hasInstalled()) {
@@ -654,7 +849,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File temp = new File(getCacheDir(), "temp");
         File saves = savesDir();
         user.mkdirs(); temp.mkdirs(); saves.mkdirs();
-        ensureDefaultGamerProfile(user);
+        Log.i(TAG, "[save] FC3_SAVES_DIR=" + saves.getAbsolutePath()
+                + " exists=" + saves.isDirectory() + " writable=" + saves.canWrite());
+        ensureDefaultGamerProfile(user, Launcher.get(prefs, "lang"), voiceLang);
         if (!envs.contains(";FC3_SAVES_DIR=")) nativeSetEnv("FC3_SAVES_DIR", saves.getAbsolutePath());
         status.setText("Starting farcry3.exe ...");
         // Report the controllers as connected from the start (handhelds have one built in):
@@ -665,68 +862,119 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
 
-    private String detectGameLanguage() {
-        String pref = Launcher.get(prefs, "lang");
-        String prefLower = (pref != null && !pref.isEmpty()) ? pref.toLowerCase(java.util.Locale.ROOT) : "english";
-        File mcDir = new File(gameDir(), "data_win32/worlds/multicommon");
-        String[] files = mcDir.isDirectory() ? mcDir.list() : null;
-        if (files != null) {
-            for (String f : files) {
-                if (f.equalsIgnoreCase("multicommon_" + prefLower + ".dat")) return prefLower;
-            }
-            for (String f : files) {
-                String fl = f.toLowerCase(java.util.Locale.ROOT);
-                if (fl.startsWith("multicommon_") && fl.endsWith(".dat")) {
-                    String lang = fl.substring("multicommon_".length(), fl.length() - 4);
-                    if (!lang.equals("vistas") && !lang.isEmpty()) return lang;
-                }
-            }
+    private static String gameLanguageArgument(String language) {
+        if (language == null) return "english";
+        switch (language.toLowerCase(java.util.Locale.ROOT)) {
+            case "russian": return "Russian";
+            case "german": return "German";
+            case "french": return "French";
+            case "italian": return "Italian";
+            case "spanish": return "Spanish";
+            default: return "english";
         }
-        return prefLower;
     }
 
-    private boolean hasLanguageArchive(String langLower) {
-        File mcDir = new File(gameDir(), "data_win32/worlds/multicommon");
-        String[] files = mcDir.isDirectory() ? mcDir.list() : null;
-        if (files == null) return false;
-        String target = "multicommon_" + langLower + ".dat";
-        for (String f : files) {
-            if (f.equalsIgnoreCase(target)) return true;
+    private void verifyVoiceLanguageArchive(File root, String language) {
+        if (root == null || language == null || language.isEmpty()) return;
+        File data = new File(root, "data_win32");
+        File fat = new File(data, "sound_" + language + ".fat");
+        File dat = new File(data, "sound_" + language + ".dat");
+        if (dat.isFile() && dat.length() == 0) {
+            // Ubisoft .fat/.dat archives are a data pair; an empty .dat is not a valid marker.
+            if (dat.delete()) Log.w(TAG, "removed invalid zero-byte voice archive: " + dat.getName());
         }
-        return false;
+        if (!fat.isFile() || !dat.isFile() || dat.length() == 0) {
+            Log.w(TAG, "[audio] voice archive pair incomplete for " + language
+                    + ": fatExists=" + fat.isFile() + " datExists=" + dat.isFile()
+                    + " datBytes=" + (dat.isFile() ? dat.length() : 0)
+                    + ". Import the original sound_" + language + ".fat and sound_" + language + ".dat files.");
+            return;
+        }
+        Log.i(TAG, "[audio] voice archive pair ready: " + fat.getName() + " (" + fat.length()
+                + " bytes), " + dat.getName() + " (" + dat.length() + " bytes)");
     }
 
-    private void ensureDefaultGamerProfile(File user) {
+    private void logLocalizationAssets(File root, String uiLanguage, String voiceLanguage) {
+        if (root == null) return;
+        File data = new File(root, "data_win32");
+        String[] paths = {
+            "worlds/fc3_main/fc3_main_russian.fat", "worlds/fc3_main/fc3_main_russian.dat",
+            "worlds/multicommon/multicommon_russian.fat", "worlds/multicommon/multicommon_russian.dat",
+            "sound_russian.fat", "sound_russian.dat",
+            "worlds/fc3_main/fc3_main_english.fat", "worlds/fc3_main/fc3_main_english.dat",
+            "worlds/multicommon/multicommon_english.fat", "worlds/multicommon/multicommon_english.dat",
+            "sound_english.fat", "sound_english.dat"
+        };
+        Log.i(TAG, "[localization] selected UI language=" + uiLanguage
+                + " commandLine=-language " + gameLanguageArgument(uiLanguage)
+                + " | -language " + gameLanguageArgument(uiLanguage) + " voice=" + voiceLanguage);
+        for (String relative : paths) {
+            File f = new File(data, relative);
+            Log.i(TAG, "[localization] asset " + relative + " exists=" + f.isFile()
+                    + " bytes=" + (f.isFile() ? f.length() : 0));
+        }
+    }
+
+    private static String soundProfileLanguage(String voice, String ui) {
+        String code = voice == null ? "auto" : voice;
+        if ("Eng".equalsIgnoreCase(code)) return "english";
+        if ("Ger".equalsIgnoreCase(code)) return "german";
+        if ("Fre".equalsIgnoreCase(code)) return "french";
+        if ("Ita".equalsIgnoreCase(code)) return "italian";
+        if ("Spa".equalsIgnoreCase(code)) return "spanish";
+        if ("Rus".equalsIgnoreCase(code)) return "russian";
+        String lang = ui == null ? "English" : ui;
+        switch (lang.toLowerCase(java.util.Locale.ROOT)) {
+            case "german": return "german";
+            case "french": return "french";
+            case "italian": return "italian";
+            case "spanish": return "spanish";
+            case "russian": return "russian";
+            default: return "english";
+        }
+    }
+
+    private void ensureDefaultGamerProfile(File user, String uiLanguage, String voiceLanguage) {
         try {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
-            String gameLang = detectGameLanguage();
+            String soundLanguage = soundProfileLanguage(voiceLanguage, uiLanguage);
+            // GamerProfile.xml stores the display-name enum (e.g. "Russian"),
+            // while archive filenames and AC_VOICE_LANGUAGE use lowercase.
+            soundLanguage = Character.toUpperCase(soundLanguage.charAt(0))
+                    + soundLanguage.substring(1);
             if (cfg.isFile() && cfg.length() > 100) {
-                /* Repair stale Language="english" (or uninstalled language) in upgraded profiles */
-                byte[] raw = new byte[(int) Math.min(cfg.length(), 65536)];
-                try (java.io.FileInputStream in = new java.io.FileInputStream(cfg)) {
-                    int nr = in.read(raw);
-                    if (nr > 0) {
-                        String cur = new String(raw, 0, nr, "UTF-8");
-                        java.util.regex.Matcher m = java.util.regex.Pattern
-                                .compile("Language=\"([^\"]+)\"").matcher(cur);
-                        if (m.find()) {
-                            String curLang = m.group(1).toLowerCase(java.util.Locale.ROOT);
-                            if (!curLang.equals(gameLang) && (hasLanguageArchive(gameLang) || !hasLanguageArchive(curLang))) {
-                                String fixed = cur.replaceFirst("Language=\"[^\"]+\"", "Language=\"" + gameLang + "\"");
-                                try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
-                                    out.write(fixed.getBytes("UTF-8"));
-                                }
-                                Log.i(TAG, "Updated GamerProfile.xml Language: " + curLang + " -> " + gameLang);
-                            }
+                try (java.io.FileInputStream in = new java.io.FileInputStream(cfg);
+                     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
+                    byte[] chunk = new byte[4096];
+                    int count;
+                    while ((count = in.read(chunk)) >= 0) bytes.write(chunk, 0, count);
+                    String oldXml = bytes.toString("UTF-8");
+                    java.util.regex.Pattern soundTag = java.util.regex.Pattern.compile("(<SoundProfile\\b)([^>]*?)(\\s*/?>)", java.util.regex.Pattern.CASE_INSENSITIVE);
+                    java.util.regex.Matcher soundMatch = soundTag.matcher(oldXml);
+                    String newXml;
+                    if (soundMatch.find()) {
+                        String attrs = soundMatch.group(2).replaceAll("\\s+Language\\s*=\\s*\"[^\"]*\"", "");
+                        String replacement = soundMatch.group(1) + attrs + " Language=\"" + soundLanguage + "\"" + soundMatch.group(3);
+                        newXml = soundMatch.replaceFirst(java.util.regex.Matcher.quoteReplacement(replacement));
+                    } else {
+                        String soundNode = "\r\n\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" Language=\"" + soundLanguage + "\" />";
+                        newXml = oldXml.replaceFirst("(?i)(<GamerProfile\\b[^>]*>)", "$1" + java.util.regex.Matcher.quoteReplacement(soundNode));
+                    }
+                    if (!newXml.equals(oldXml)) {
+                        try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
+                            out.write(newXml.getBytes("UTF-8"));
+                            out.flush();
+                            out.getFD().sync();
                         }
+                        Log.i(TAG, "[audio] GamerProfile SoundProfile Language=" + soundLanguage);
                     }
                 }
                 return;
             }
             dir.mkdirs();
             String xml = "<GamerProfile>\r\n"
-                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + gameLang + "\" />\r\n"
+                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + soundLanguage + "\" />\r\n"
                 + "\t<RenderProfile MSAALevel=\"0\" AlphaToCoverage=\"0\" SSAOLevel=\"0\" SDSM=\"0\" ResolutionX=\"1280\" ResolutionY=\"720\" Quality=\"custom\" QualityEditor=\"editor_ps3\" Fullscreen=\"1\" Borderless=\"0\" UseD3D11=\"0\" D3D11MultithreadedRendering=\"0\" WidescreenLetterbox=\"0\" UseWidescreenFOV=\"1\" FOVScaleFactor=\"1\" EnableSubResolution=\"0\" SubResolutionX=\"960\" SubResolutionY=\"540\" VSync=\"0\" RefreshRate=\"60\" DisableMip0Loading=\"0\" GPUMaxBufferedFrames=\"1\" ShowFPS=\"0\" Brightness=\"1\" Contrast=\"1\" GammaRamp=\"1\" AllowAsynchShaderLoading=\"1\">\r\n"
                 + "\t\t<CustomQuality>\r\n"
                 + "\t\t\t<quality ResolutionX=\"1280\" ResolutionY=\"720\" EnvironmentQuality=\"medium\" AntiPortalQuality=\"default\" PortalQuality=\"medium\" PostFxQuality=\"low\" TextureQuality=\"medium\" TextureResolutionQuality=\"medium\" WaterQuality=\"medium\" DepthPassQuality=\"medium\" VegetationQuality=\"medium\" TerrainQuality=\"medium\" GeometryQuality=\"medium\" AmbientQuality=\"medium\" DeferredAmbientQuality=\"low\" ShadowQuality=\"low\" EditorQuality=\"\" Hdr=\"1\" HdrFP32=\"0\" ReflectionHdr=\"0\" EnableVertexBinding=\"1\" id=\"custom\" />\r\n"
@@ -919,6 +1167,197 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         updateTouchPad();
         sendMergedPad();
     }
+    private void showOverlaySettings() {
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.overlay_settings)
+                .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_analog), S.t(R.string.btn_quit) },
+                        (d, which) -> {
+                            if (which == 0) showTouchEditor();
+                            else if (which == 1) showAnalogSettings();
+                            else if (which == 2) quitApplication();
+                        }).show();
+    }
+
+    private void quitApplication() {
+        if (started) {
+            if (touchPad != null) touchPad.reset();
+            java.util.Arrays.fill(touchState, 0);
+            for (int i = 0; i < physPads.size(); i++) java.util.Arrays.fill(physPads.valueAt(i), 0);
+            for (int i = 0; i < physDigTrig.size(); i++) java.util.Arrays.fill(physDigTrig.valueAt(i), 0);
+            sendMergedPad();
+            nativePause(true);
+        }
+        finishAndRemoveTask();
+        android.os.Process.killProcess(android.os.Process.myPid());
+    }
+
+    private void showAnalogSettings() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, 0);
+        android.widget.SeekBar stickSens = addSettingSlider(box, R.string.analog_stick_sensitivity, 25, 300, Math.round(touchPad.stickSensitivity() * 100));
+        android.widget.SeekBar stickDz = addSettingSlider(box, R.string.analog_stick_deadzone, 0, 35, Math.round(touchPad.stickDeadzone() * 100));
+        android.widget.SeekBar cameraSens = addSettingSlider(box, R.string.analog_camera_sensitivity, 25, 300, Math.round(touchPad.cameraSensitivity() * 100));
+        android.widget.SeekBar cameraDz = addSettingSlider(box, R.string.analog_camera_deadzone, 0, 20, Math.round(touchPad.cameraDeadzone() * 100));
+        TextView movementLabel = new TextView(this); movementLabel.setText(R.string.analog_movement_mode); box.addView(movementLabel);
+        android.widget.Spinner movement = new android.widget.Spinner(this);
+        movement.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[] { S.t(R.string.analog_mode_stick), S.t(R.string.analog_mode_wasd) }));
+        movement.setSelection(touchPad.movementMode().equals("wasd") ? 1 : 0); box.addView(movement);
+        android.widget.CheckBox aimAssistInput = new android.widget.CheckBox(this);
+        aimAssistInput.setText(R.string.analog_aim_assist_input); aimAssistInput.setChecked(touchPad.aimAssistInputEnabled()); box.addView(aimAssistInput);
+        TextView aimAssistNote = new TextView(this); aimAssistNote.setText(R.string.analog_aim_assist_note); box.addView(aimAssistNote);
+        TextView cameraLabel = new TextView(this); cameraLabel.setText(R.string.analog_camera_mode); box.addView(cameraLabel);
+        android.widget.Spinner camera = new android.widget.Spinner(this);
+        camera.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[] { S.t(R.string.analog_mode_right_stick), S.t(R.string.analog_mode_mouse) }));
+        camera.setSelection(touchPad.cameraMode().equals("mouse") ? 1 : 0);
+        camera.setEnabled(!aimAssistInput.isChecked());
+        aimAssistInput.setOnCheckedChangeListener((button, checked) -> { camera.setEnabled(!checked); if (checked) camera.setSelection(0); });
+        box.addView(camera);
+        android.widget.CheckBox invertY = new android.widget.CheckBox(this); invertY.setText(R.string.analog_invert_camera_y); invertY.setChecked(touchPad.cameraInvertY()); box.addView(invertY);
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.analog_settings).setView(box)
+                .setPositiveButton(R.string.btn_back, (d, w) -> {
+                    touchPad.setAnalogSettings((stickSens.getProgress() + (Integer) stickSens.getTag()) / 100f,
+                            (stickDz.getProgress() + (Integer) stickDz.getTag()) / 100f,
+                            (cameraSens.getProgress() + (Integer) cameraSens.getTag()) / 100f,
+                            (cameraDz.getProgress() + (Integer) cameraDz.getTag()) / 100f);
+                    touchPad.setAimAssistInput(aimAssistInput.isChecked());
+                    touchPad.setControlModes(movement.getSelectedItemPosition() == 1 ? "wasd" : "stick", camera.getSelectedItemPosition() == 1 ? "mouse" : "stick");
+                    touchPad.setCameraInvertY(invertY.isChecked());
+                }).setNegativeButton(R.string.btn_cancel, null).show();
+    }
+
+    private android.widget.SeekBar addSettingSlider(LinearLayout parent, int labelRes, int min, int max, int value) {
+        TextView label = new TextView(this); label.setText(S.t(labelRes)); parent.addView(label);
+        android.widget.SeekBar bar = new android.widget.SeekBar(this);
+        bar.setMax(max - min); bar.setProgress(Math.max(0, Math.min(max - min, value - min)));
+        bar.setTag(min); parent.addView(bar); return bar;
+    }
+
+    private TextView editorTool(String glyph, LinearLayout parent, View.OnClickListener click) {
+        TextView b = new TextView(this);
+        b.setText(glyph); b.setTextSize(22); b.setTextColor(Color.WHITE);
+        b.setPadding(12, 12, 12, 12); b.setVisibility(View.GONE); b.setOnClickListener(click);
+        parent.addView(b); return b;
+    }
+
+    private void setEditorToolsVisible(boolean visible) {
+        int v = visible ? View.VISIBLE : View.GONE;
+        if (editorSettingsButton != null) editorSettingsButton.setVisibility(v);
+        if (editorDeleteButton != null) editorDeleteButton.setVisibility(v);
+        if (editorAddButton != null) editorAddButton.setVisibility(v);
+        if (editorDoneButton != null) editorDoneButton.setVisibility(v);
+    }
+
+    private void showTouchEditor() {
+        if (touchPad == null) return;
+        if (!touchPad.isEditMode()) {
+            editorPadWasVisible = touchPad.getVisibility() == View.VISIBLE;
+            touchPad.setVisibility(View.VISIBLE);
+            touchPad.setEditMode(true);
+            setEditorToolsVisible(true);
+            if (editControlsButton != null) editControlsButton.setVisibility(View.GONE);
+            return;
+        }
+        showTouchEditorMenu();
+    }
+
+    private void finishTouchEditor() {
+        if (touchPad == null) return;
+        touchPad.saveLayout();
+        touchPad.setEditMode(false);
+        setEditorToolsVisible(false);
+        if (editControlsButton != null) editControlsButton.setVisibility(View.VISIBLE);
+        if (!editorPadWasVisible) touchPad.setVisibility(View.GONE);
+    }
+
+    private void showTouchEditorMenu() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_editor_title)
+                .setItems(new String[] { S.t(R.string.touch_editor_save), S.t(R.string.touch_editor_done) }, (d, which) -> {
+                    if (which == 0) {
+                        touchPad.saveLayout();
+                        android.widget.Toast.makeText(this, R.string.touch_editor_saved, android.widget.Toast.LENGTH_SHORT).show();
+                        showTouchEditorMenu();
+                    } else {
+                        finishTouchEditor();
+                    }
+                }).setOnCancelListener(d -> { /* Keep editor active; controls remain freely movable. */ }).show();
+    }
+
+    private static final String[] EDITOR_ACTION_NAMES = {
+            "A", "B", "X", "Y", "LB", "RB", "LT", "RT", "L3", "R3",
+            "D-pad Up", "D-pad Down", "D-pad Left", "D-pad Right", "START", "BACK", "Left Stick", "Right Stick"
+    };
+    private static final int[] EDITOR_ACTION_BITS = {
+            TouchPad.A, TouchPad.B, TouchPad.X, TouchPad.Y, TouchPad.LB, TouchPad.RB,
+            TouchPad.LT, TouchPad.RT, TouchPad.L3, TouchPad.R3, TouchPad.DUP, TouchPad.DDOWN,
+            TouchPad.DLEFT, TouchPad.DRIGHT, TouchPad.START, TouchPad.BACK, TouchPad.STICK_L, TouchPad.STICK_R
+    };
+
+    private void showAddElementMenu() {
+        if (!touchPad.isEditMode()) showTouchEditor();
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.touch_editor_add)
+                .setItems(EDITOR_ACTION_NAMES, (d, index) -> {
+                    String label = EDITOR_ACTION_NAMES[index];
+                    if (EDITOR_ACTION_BITS[index] == TouchPad.LT) label = S.t(R.string.touch_lock);
+                    if (EDITOR_ACTION_BITS[index] == TouchPad.RT) label = S.t(R.string.touch_high);
+                    if (!touchPad.addButton(label, EDITOR_ACTION_BITS[index]))
+                        android.widget.Toast.makeText(this, R.string.touch_editor_limit, android.widget.Toast.LENGTH_SHORT).show();
+                }).show();
+    }
+
+    private void showSelectedElementSettings() {
+        String current = touchPad.selectedLabel();
+        if (current == null) {
+            android.widget.Toast.makeText(this, R.string.touch_editor_select_size, android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.widget.LinearLayout panel = new android.widget.LinearLayout(this);
+        panel.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = Math.round(18 * getResources().getDisplayMetrics().density);
+        panel.setPadding(pad, pad, pad, 0);
+        android.widget.Spinner action = new android.widget.Spinner(this);
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_item, EDITOR_ACTION_NAMES);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        action.setAdapter(adapter);
+        int selected = 0;
+        for (int i = 0; i < EDITOR_ACTION_BITS.length; i++) if (EDITOR_ACTION_BITS[i] == touchPad.selectedBit()) { selected = i; break; }
+        action.setSelection(selected);
+        panel.addView(action);
+        android.widget.TextView behaviorLabel = new android.widget.TextView(this);
+        behaviorLabel.setText(R.string.touch_editor_behavior); panel.addView(behaviorLabel);
+        android.widget.Spinner behavior = new android.widget.Spinner(this);
+        behavior.setAdapter(new android.widget.ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item,
+                new String[] { S.t(R.string.touch_editor_hold), S.t(R.string.touch_editor_toggle) }));
+        behavior.setSelection(touchPad.selectedToggleMode() ? 1 : 0);
+        behavior.setEnabled(touchPad.selectedBit() != TouchPad.STICK_L && touchPad.selectedBit() != TouchPad.STICK_R);
+        panel.addView(behavior);
+        android.widget.TextView sizeLabel = new android.widget.TextView(this);
+        sizeLabel.setText(R.string.touch_editor_size);
+        panel.addView(sizeLabel);
+        android.widget.SeekBar size = new android.widget.SeekBar(this);
+        size.setMax(100);
+        size.setProgress(Math.max(0, Math.min(100, Math.round((touchPad.selectedSize() - 0.025f) / 0.135f * 100f))));
+        panel.addView(size);
+        android.widget.TextView opacityLabel = new android.widget.TextView(this);
+        opacityLabel.setText(R.string.touch_editor_opacity);
+        panel.addView(opacityLabel);
+        android.widget.SeekBar opacity = new android.widget.SeekBar(this);
+        opacity.setMax(100); opacity.setProgress(Math.round(touchPad.selectedOpacity() * 100f));
+        panel.addView(opacity);
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.touch_editor_settings).setView(panel)
+                .setPositiveButton(R.string.btn_back, (d, w) -> {
+                    int i = action.getSelectedItemPosition();
+                    touchPad.setSelectedAction(EDITOR_ACTION_NAMES[i], EDITOR_ACTION_BITS[i]);
+                    touchPad.setSelectedToggleMode(behavior.isEnabled() && behavior.getSelectedItemPosition() == 1);
+                    touchPad.setSelectedSize(0.025f + size.getProgress() / 100f * 0.135f);
+                    touchPad.setSelectedOpacity(Math.max(8, opacity.getProgress()) / 100f);
+                    touchPad.saveLayout();
+                }).setNegativeButton(R.string.btn_cancel, null).create();
+        dlg.show();
+    }
+
     /** Shows the touch pad per user toggle or setting ("auto": only without a physical controller). */
     void updateTouchPad() {
         String mode = Launcher.get(prefs, "touch");

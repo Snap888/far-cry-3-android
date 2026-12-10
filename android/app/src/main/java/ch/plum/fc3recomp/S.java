@@ -8,8 +8,8 @@ import android.os.LocaleList;
 import java.util.Locale;
 
 /**
- * UI texts in the chosen language (res/values*: English, German, French, Italian, Spanish).
- * Matches the game's AC_LANGUAGE names ("English", "German", "French", "Italian", "Spanish").
+ * UI texts in the chosen language (res/values*: English, German, French, Italian, Spanish, Russian).
+ * Matches the game's AC_LANGUAGE names ("English", "German", "French", "Italian", "Spanish", "Russian").
  */
 final class S {
     private static Resources res;

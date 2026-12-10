@@ -69,4 +69,56 @@
     <string name="log_exporting">"Exportando registro …"</string>
     <string name="log_exported">"Registro exportado para GitHub (%1$d KB)."</string>
     <string name="log_export_failed">"No se pudo exportar el registro: %1$s"</string>
+    <string name="set_hud">"Contador de FPS"</string>
+    <string name="set_hud_vals">"activado|desactivado"</string>
+    <string name="set_voice">"Idioma de las voces"</string>
+    <string name="set_voice_vals">"Auto (instalado)|Inglés|Alemán|Francés|Italiano|Español|Ruso"</string>
+
+    <string name="touch_editor_select_delete">Primero selecciona un control en la pantalla.</string>
+    <string name="touch_editor_title">Editor de controles táctiles</string>
+    <string name="touch_editor_save">Guardar diseño</string>
+    <string name="touch_editor_done">Terminar edición</string>
+    <string name="touch_editor_saved">Diseño de controles guardado.</string>
+    <string name="touch_editor_add">Añadir botón</string>
+    <string name="touch_editor_limit">Se alcanzó el máximo de 32 controles.</string>
+    <string name="touch_editor_select_size">Primero selecciona un control en la pantalla.</string>
+    <string name="touch_editor_behavior">Comportamiento del botón</string>
+    <string name="touch_editor_hold">Mantener al pulsar</string>
+    <string name="touch_editor_toggle">Alternar al tocar</string>
+    <string name="touch_editor_size">Tamaño del elemento</string>
+    <string name="touch_editor_opacity">Opacidad</string>
+    <string name="touch_editor_settings">Ajustes del elemento</string>
+    <string name="analog_stick_sensitivity">Sensibilidad del stick izquierdo</string>
+    <string name="analog_stick_deadzone">Zona muerta del stick izquierdo (%)</string>
+    <string name="analog_camera_sensitivity">Sensibilidad de cámara</string>
+    <string name="analog_camera_deadzone">Zona muerta de cámara (%)</string>
+    <string name="analog_movement_mode">Modo de movimiento</string>
+    <string name="analog_mode_stick">Stick izquierdo virtual</string>
+    <string name="analog_mode_wasd">Teclas WASD</string>
+    <string name="analog_aim_assist_input">Cámara táctil (XInput / Aim Assist)</string>
+    <string name="analog_aim_assist_note">El movimiento del dedo se convierte en una señal acelerada del stick derecho virtual (RX/RY). Al detener el dedo, el stick vuelve al centro; el juego controla la asistencia de apuntado.</string>
+    <string name="analog_camera_mode">Modo de cámara</string>
+    <string name="analog_mode_right_stick">Stick derecho virtual</string>
+    <string name="analog_mode_mouse">Vista con ratón</string>
+    <string name="analog_invert_camera_y">Invertir eje Y de la cámara</string>
+    <string name="analog_settings">Controles analógicos</string>
+    <string name="overlay_settings">Ajustes de superposición</string>
+    <string name="overlay_editor">Editor de controles</string>
+    <string name="overlay_analog">Sticks y cámara</string>
+
+    <string name="btn_saves">IMPORTAR / EXPORTAR PARTIDAS</string>
+    <string name="saves_info">Las partidas (.sav) se guardan en el perfil de usuario de Far Cry 3 de la aplicación. Importa una o varias partidas o exporta una a un almacenamiento compartido.</string>
+    <string name="saves_import">IMPORTAR ARCHIVOS .SAV</string>
+    <string name="saves_export">EXPORTAR ARCHIVO .SAV</string>
+    <string name="saves_no_valid_files">Selecciona uno o varios archivos .sav.</string>
+    <string name="saves_overwrite_title">¿Reemplazar partidas existentes?</string>
+    <string name="saves_overwrite_message">Ya existe una partida con el mismo nombre. ¿Reemplazar los archivos coincidentes?</string>
+    <string name="saves_overwrite">REEMPLAZAR</string>
+    <string name="saves_import_done">Se importaron %1$d archivo(s) de partida.</string>
+    <string name="saves_operation_failed">Error al gestionar la partida: %1$s</string>
+    <string name="saves_none_to_export">No se encontraron archivos .sav en la carpeta de partidas.</string>
+    <string name="saves_choose_export">Elige una partida para exportar</string>
+    <string name="saves_export_done">Se exportó %1$s.</string>
+
+    <string name="touch_editor_hint">Arrastra los botones para moverlos. Selecciona uno y cambia su tamaño.</string>
 </resources>

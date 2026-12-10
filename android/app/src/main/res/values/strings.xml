@@ -33,6 +33,8 @@
     <string name="btn_pick_zip">"CHOOSE ZIP FILE"</string>
     <string name="setting_line">"%1$s:  %2$s"</string>
     <string name="set_lang">"Language"</string>
+    <string name="set_voice">"Voice language"</string>
+    <string name="set_voice_vals">"Auto (installed)|English|German|French|Italian|Spanish|Russian"</string>
     <string name="set_fps">"Frame rate"</string>
     <string name="set_fps_vals">"60 fps (recommended)|30 fps (battery saver)"</string>
     <string name="set_touch">"Touch controls"</string>
@@ -71,4 +73,54 @@
     <string name="imp_done">"Game data imported: %1$d files, %2$.1f GB."</string>
     <string name="touch_high">"FIRE"</string>
     <string name="touch_lock">"AIM"</string>
+    <string name="set_hud">"FPS counter"</string>
+    <string name="set_hud_vals">"on|off"</string>
+
+    <string name="touch_editor_select_delete">Tap a control on the screen first.</string>
+    <string name="touch_editor_title">Touch controls editor</string>
+    <string name="touch_editor_save">Save layout</string>
+    <string name="touch_editor_done">Finish editing</string>
+    <string name="touch_editor_saved">Control layout saved.</string>
+    <string name="touch_editor_add">Add button</string>
+    <string name="touch_editor_limit">Maximum of 32 controls reached.</string>
+    <string name="touch_editor_select_size">Select a control on the screen first.</string>
+    <string name="touch_editor_behavior">Button behavior</string>
+    <string name="touch_editor_hold">Hold while pressed</string>
+    <string name="touch_editor_toggle">Toggle on tap</string>
+    <string name="touch_editor_size">Element size</string>
+    <string name="touch_editor_opacity">Opacity</string>
+    <string name="touch_editor_settings">Control settings</string>
+    <string name="analog_stick_sensitivity">Left stick sensitivity</string>
+    <string name="analog_stick_deadzone">Left stick dead zone (%)</string>
+    <string name="analog_camera_sensitivity">Camera sensitivity</string>
+    <string name="analog_camera_deadzone">Camera dead zone (%)</string>
+    <string name="analog_movement_mode">Movement input mode</string>
+    <string name="analog_mode_stick">Virtual left stick</string>
+    <string name="analog_mode_wasd">WASD keyboard</string>
+    <string name="analog_aim_assist_input">Trackpad camera (XInput / Aim Assist)</string>
+    <string name="analog_aim_assist_note">Finger movement is converted to an accelerated virtual right-stick signal (RX/RY). The stick recentres when your finger stops; the game decides whether native aim assist activates.</string>
+    <string name="analog_camera_mode">Camera input mode</string>
+    <string name="analog_mode_right_stick">Virtual right stick</string>
+    <string name="analog_mode_mouse">Mouse look</string>
+    <string name="analog_invert_camera_y">Invert camera Y</string>
+    <string name="analog_settings">Analog controls</string>
+    <string name="overlay_settings">Overlay settings</string>
+    <string name="overlay_editor">Control editor</string>
+    <string name="overlay_analog">Sticks and camera</string>
+
+    <string name="btn_saves">SAVE IMPORT / EXPORT</string>
+    <string name="saves_info">Save files (.sav) are stored in the app\'s Far Cry 3 user profile. Import one or more saves, or export a selected save to shared storage.</string>
+    <string name="saves_import">IMPORT .SAV FILES</string>
+    <string name="saves_export">EXPORT .SAV FILE</string>
+    <string name="saves_no_valid_files">Select one or more .sav files.</string>
+    <string name="saves_overwrite_title">Replace existing saves?</string>
+    <string name="saves_overwrite_message">A save with the same name already exists. Replace matching files?</string>
+    <string name="saves_overwrite">REPLACE</string>
+    <string name="saves_import_done">Imported %1$d save file(s).</string>
+    <string name="saves_operation_failed">Save operation failed: %1$s</string>
+    <string name="saves_none_to_export">No .sav files found in the game save folder.</string>
+    <string name="saves_choose_export">Choose a save to export</string>
+    <string name="saves_export_done">Exported %1$s.</string>
+
+    <string name="touch_editor_hint">Drag buttons to move them. Select one, then use size controls.</string>
 </resources>
