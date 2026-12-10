@@ -663,7 +663,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         String uiLanguage = Launcher.get(prefs, "lang");
         if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", uiLanguage);
-        if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language=" + gameLanguageArgument(uiLanguage));
+        if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language " + gameLanguageArgument(uiLanguage));
         String voiceLang = Launcher.get(prefs, "voice");
         String selectedVoice = soundProfileLanguage(voiceLang, uiLanguage);
         ensureVoiceLanguageMarker(gameDir(), selectedVoice);
