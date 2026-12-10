@@ -121,4 +121,6 @@
     <string name="saves_none_to_export">No .sav files found in the game save folder.</string>
     <string name="saves_choose_export">Choose a save to export</string>
     <string name="saves_export_done">Exported %1$s.</string>
+
+    <string name="touch_editor_hint">Drag buttons to move them. Select one, then use size controls.</string>
 </resources>
