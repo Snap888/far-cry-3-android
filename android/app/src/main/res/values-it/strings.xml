@@ -71,4 +71,6 @@
     <string name="log_export_failed">"Impossibile esportare il log: %1$s"</string>
     <string name="set_hud">"Contatore FPS"</string>
     <string name="set_hud_vals">"attivo|disattivato"</string>
+    <string name="set_voice">"Lingua del doppiaggio"</string>
+    <string name="set_voice_vals">"Auto (installata)|Inglese|Tedesco|Francese|Italiano|Spagnolo|Russo"</string>
 </resources>
