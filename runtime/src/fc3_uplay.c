@@ -645,6 +645,86 @@ static void orbit_save_path(uint32_t prod, uint32_t id, const char *ext, char *o
     snprintf(out, cap, "%s/%u.%s", dir, id, ext);
 }
 
+/*
+ * Compatibility mirror for the legacy Orbit R1/R2 PC save layout.
+ * Keep the numeric <id>.sav/.name files used by the native Orbit shim,
+ * while also publishing SaveNNN.sav + saves.ini for game-side preview
+ * scanners which expect the classic Orbit directory structure.
+ */
+static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int remove_save) {
+    char dir[1060], src[1200], dst[1200], index_path[1200], tmp_path[1200];
+    orbit_saves_dir(prod, dir, sizeof dir);
+    snprintf(src, sizeof src, "%s/%u.sav", dir, changed_id);
+    snprintf(dst, sizeof dst, "%s/Save%03u.sav", dir, changed_id);
+
+    if (remove_save) {
+        unlink(dst);
+        char name_path[1200];
+        snprintf(name_path, sizeof name_path, "%s/Save%03u.name", dir, changed_id);
+        unlink(name_path);
+    } else {
+        FILE *in = fopen(src, "rb");
+        if (in) {
+            FILE *out = fopen(dst, "wb");
+            if (out) {
+                char buf[16384];
+                size_t nr;
+                int ok = 1;
+                while ((nr = fread(buf, 1, sizeof buf, in)) > 0) {
+                    if (fwrite(buf, 1, nr, out) != nr) { ok = 0; break; }
+                }
+                if (ferror(in) || fflush(out) != 0 || fsync(fileno(out)) != 0) ok = 0;
+                if (fclose(out) != 0) ok = 0;
+                if (!ok) {
+                    TM_WARN("orbit: legacy save mirror failed id=%u path=%s", changed_id, dst);
+                    unlink(dst);
+                }
+            } else {
+                TM_WARN("orbit: legacy save mirror open failed path=%s errno=%d", dst, errno);
+            }
+            fclose(in);
+        }
+    }
+
+    snprintf(index_path, sizeof index_path, "%s/saves.ini", dir);
+    snprintf(tmp_path, sizeof tmp_path, "%s/saves.ini.tmp", dir);
+    FILE *idx = fopen(tmp_path, "wb");
+    if (!idx) {
+        TM_WARN("orbit: legacy saves index open failed path=%s errno=%d", tmp_path, errno);
+        return;
+    }
+    fprintf(idx, "[Saves]\\n");
+    DIR *d = opendir(dir);
+    if (d) {
+        struct dirent *de;
+        while ((de = readdir(d)) != NULL) {
+            unsigned id = 0;
+            char extra = 0;
+            if (sscanf(de->d_name, "Save%3u.sav%c", &id, &extra) != 1) continue;
+            char p[1200];
+            snprintf(p, sizeof p, "%s/%s", dir, de->d_name);
+            struct stat st;
+            if (stat(p, &st) != 0 || !S_ISREG(st.st_mode)) continue;
+            uint64_t filetime = ((uint64_t)st.st_mtime + 11644473600ULL) * 10000000ULL;
+#if defined(__ANDROID__) || defined(__linux__)
+            filetime += (uint64_t)st.st_mtim.tv_nsec / 100ULL;
+#endif
+            fprintf(idx, "Save%03u=%llu\\n", id, (unsigned long long)filetime);
+        }
+        closedir(d);
+    }
+    int ok = fflush(idx) == 0 && fsync(fileno(idx)) == 0;
+    if (fclose(idx) != 0) ok = 0;
+    if (ok && rename(tmp_path, index_path) != 0) ok = 0;
+    if (!ok) {
+        TM_WARN("orbit: legacy saves index update failed path=%s errno=%d", index_path, errno);
+        unlink(tmp_path);
+    } else {
+        TM_INFO("orbit: legacy saves index synchronized prod=%u changed=%u remove=%d",
+                prod, changed_id, remove_save);
+    }
+}
+
 typedef struct {
     int used;
     uint32_t prod, id, guest_obj;
@@ -837,6 +917,7 @@ static void shim_OrbitClient_RemoveSavegame(void) {
     char p[1200];
     orbit_save_path(prod, id, "sav", p, sizeof p); unlink(p);
     orbit_save_path(prod, id, "name", p, sizeof p); unlink(p);
+    orbit_sync_legacy_layout(prod, id, 1);
     orbit_queue_cb(lst, 2, req, 1, 0, 0, 0);
     RET(0, 4);
 }
@@ -927,6 +1008,7 @@ static void shim_SavegameWriter_Close(void) {
             } else {
                 TM_INFO("orbit: SavegameWriter::Close OK prod=%u id=%u path=%s bytes=%zu",
                         w->prod, w->id, p, nw);
+                orbit_sync_legacy_layout(w->prod, w->id, 0);
             }
             if (ok && w->name_w[0]) {
                 orbit_save_path(w->prod, w->id, "name", p, sizeof p);
