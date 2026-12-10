@@ -244,6 +244,12 @@ static uint32_t fc3_langid(void) {
     return 0x0409u;
 }
 static void shim_GetUserDefaultLangID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetUserDefaultLangID -> 0x%04X", id); RET(id, 0); }
+static void shim_GetSystemDefaultLangID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetSystemDefaultLangID -> 0x%04X", id); RET(id, 0); }
+static void shim_GetUserDefaultUILanguage(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetUserDefaultUILanguage -> 0x%04X", id); RET(id, 0); }
+static void shim_GetSystemDefaultUILanguage(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetSystemDefaultUILanguage -> 0x%04X", id); RET(id, 0); }
+static void shim_GetUserDefaultLCID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetUserDefaultLCID -> 0x%04X", id); RET(id, 0); }
+static void shim_GetSystemDefaultLCID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetSystemDefaultLCID -> 0x%04X", id); RET(id, 0); }
+static void shim_GetThreadLocale(void) { uint32_t id = fc3_langid(); RET(id, 0); }
 static void shim_HeapValidate(void) { RET(1, 3); }
 static void shim_VariantChangeType(void) { RET(0x80020005u /* DISP_E_TYPEMISMATCH */, 4); }
 static void shim_GetErrorInfo(void) { if (ARG(1)) wr32(ARG(1), 0); RET(1 /* S_FALSE */, 2); }
@@ -261,9 +267,13 @@ static int fc3_is_language_key(const char *path) {
     return path && strcasestr(path, "ubisoft") && strcasestr(path, "far cry 3");
 }
 static int fc3_is_language_value(const char *name) {
-    return name && !strcasecmp(name, "Language");
+    return name && (!strcasecmp(name, "Language") || !strcasecmp(name, "SKU"));
 }
-static const char *fc3_registry_language(void) {
+static const char *fc3_registry_value(const char *name) {
+    if (name && !strcasecmp(name, "SKU")) {
+        const char *lang = getenv("AC_LANGUAGE");
+        return lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru")) ? "RUS" : "US";
+    }
     const char *lang = getenv("AC_LANGUAGE");
     return (lang && *lang) ? lang : "English";
 }
@@ -299,7 +309,7 @@ static void shim_RegOpenKeyExW(void) {
 }
 static uint32_t fc3_reg_query_a(uint32_t key, const char *name, uint32_t type, uint32_t data, uint32_t size) {
     if (key != FC3_REGISTRY_KEY || !fc3_is_language_value(name)) return 2;
-    const char *value = fc3_registry_language();
+    const char *value = fc3_registry_value(name);
     uint32_t required = (uint32_t)strlen(value) + 1u;
     if (type) wr32(type, 1u /* REG_SZ */);
     if (!size) return 87u /* ERROR_INVALID_PARAMETER */;
@@ -427,6 +437,12 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     TM_SHIM("kernel32.dll", SwitchToFiber),
     TM_SHIM("kernel32.dll", DeleteFiber),
     TM_SHIM("kernel32.dll", GetUserDefaultLangID),
+    TM_SHIM("kernel32.dll", GetSystemDefaultLangID),
+    TM_SHIM("kernel32.dll", GetUserDefaultUILanguage),
+    TM_SHIM("kernel32.dll", GetSystemDefaultUILanguage),
+    TM_SHIM("kernel32.dll", GetUserDefaultLCID),
+    TM_SHIM("kernel32.dll", GetSystemDefaultLCID),
+    TM_SHIM("kernel32.dll", GetThreadLocale),
     TM_SHIM("kernel32.dll", HeapValidate),
     { "oleaut32.dll", "#12",  shim_VariantChangeType },
     { "oleaut32.dll", "#200", shim_GetErrorInfo },
