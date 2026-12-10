@@ -75,4 +75,24 @@
     <string name="touch_opacity_value">"Deckkraft der Steuerung: %1$d%%"</string>
     <string name="touch_reset">"ZURÜCKSETZEN"</string>
     <string name="touch_done">"FERTIG"</string>
+    <string name="overlay_settings">Overlay-Einstellungen</string>
+    <string name="overlay_editor">Touch-Steuerung bearbeiten</string>
+    <string name="overlay_fps_on">FPS-HUD: aktiviert</string>
+    <string name="overlay_fps_off">FPS-HUD: deaktiviert</string>
+    <string name="touch_editor_title">Editor für Touch-Steuerung</string>
+    <string name="touch_editor_hint">Steuerelemente ziehen · Zum Konfigurieren auswählen</string>
+    <string name="touch_editor_add">Steuerelement hinzufügen</string>
+    <string name="touch_editor_limit">Maximale Anzahl an Steuerelementen erreicht</string>
+    <string name="touch_editor_select_delete">Zum Löschen ein Steuerelement auswählen</string>
+    <string name="touch_editor_select_size">Zuerst ein Steuerelement auswählen</string>
+    <string name="touch_editor_behavior">Tastenverhalten</string>
+    <string name="touch_editor_hold">Halten</string>
+    <string name="touch_editor_toggle">Umschalten</string>
+    <string name="touch_editor_size">Tastengröße</string>
+    <string name="touch_editor_opacity">Tastentransparenz</string>
+    <string name="touch_editor_settings">Steuerelement-Einstellungen</string>
+    <string name="touch_editor_saved">Steuerungslayout gespeichert</string>
+    <string name="touch_editor_save">Layout speichern</string>
+    <string name="touch_editor_done">Bearbeitung beenden</string>
+    <string name="touch_editor_open_after_start">Starte das Spiel und tippe auf das Zahnradsymbol oben rechts, um die Touch-Steuerung zu bearbeiten.</string>
 </resources>
