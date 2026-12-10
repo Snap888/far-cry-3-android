@@ -95,4 +95,10 @@
     <string name="touch_editor_save">Salva layout</string>
     <string name="touch_editor_done">Termina modifica</string>
     <string name="touch_editor_open_after_start">Avvia il gioco, quindi tocca l’ingranaggio in alto a destra per modificare i comandi touch.</string>
+    <string name="set_voice_lang">Lingua dei dialoghi</string>
+    <string name="overlay_exit_game">Esci dal gioco</string>
+    <string name="overlay_exit_confirm_title">Uscire da Far Cry 3?</string>
+    <string name="overlay_exit_confirm_message">Il gioco e l’app verranno chiusi. Continuare?</string>
+    <string name="overlay_exit_cancel">Annulla</string>
+    <string name="overlay_exit_confirm">Esci</string>
 </resources>
