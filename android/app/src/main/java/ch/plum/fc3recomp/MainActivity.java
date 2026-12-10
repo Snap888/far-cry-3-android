@@ -661,9 +661,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // (avoids FIFO half-rate quantization to 20/30 fps), FIFO (1) on stock Qualcomm driver.
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
-        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", Launcher.get(prefs, "lang"));
+        String uiLanguage = Launcher.get(prefs, "lang");
+        if (!envs.contains(";AC_LANGUAGE=")) nativeSetEnv("AC_LANGUAGE", uiLanguage);
+        if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language=" + gameLanguageArgument(uiLanguage));
         String voiceLang = Launcher.get(prefs, "voice");
-        if (!envs.contains(";AC_VOICE=") && !"auto".equalsIgnoreCase(voiceLang)) nativeSetEnv("AC_VOICE", voiceLang);
+        String selectedVoice = soundProfileLanguage(voiceLang, uiLanguage);
+        ensureVoiceLanguageMarker(gameDir(), selectedVoice);
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
         if ("custom".equals(drvMode) && customDrivers.hasInstalled()) {
@@ -684,6 +687,37 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         assignPads();
         nativeStart(new File(gameDir(), "bin/farcry3.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
                 user.getAbsolutePath(), temp.getAbsolutePath());
+    }
+
+    private static String gameLanguageArgument(String language) {
+        if (language == null) return "english";
+        switch (language.toLowerCase(java.util.Locale.ROOT)) {
+            case "russian": return "russian";
+            case "german": return "german";
+            case "french": return "french";
+            case "italian": return "italian";
+            case "spanish": return "spanish";
+            default: return "english";
+        }
+    }
+
+    private void ensureVoiceLanguageMarker(File root, String language) {
+        if (root == null || language == null || language.isEmpty()) return;
+        File data = new File(root, "data_win32");
+        File archive = new File(data, "sound_" + language + ".fat");
+        File marker = new File(data, "sound_" + language + ".dat");
+        if (!archive.isFile()) {
+            Log.w(TAG, "voice archive not installed: " + archive.getName());
+            return;
+        }
+        if (!marker.exists()) {
+            try {
+                data.mkdirs();
+                if (marker.createNewFile()) Log.i(TAG, "created empty voice-language marker: " + marker.getName());
+            } catch (Exception e) {
+                Log.w(TAG, "cannot create voice-language marker " + marker.getName(), e);
+            }
+        }
     }
 
     private static String soundProfileLanguage(String voice, String ui) {
