@@ -1123,6 +1123,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         boolean show = started && (touchOverlayOverride
                 ? touchOverlayUserState
                 : (mode.equals("on") || (mode.equals("auto") && !anyGamepad())));
+        if (touchPad.isEditMode()) show = true;
         if (show && touchPad.getVisibility() != View.VISIBLE) {
             touchPad.setVisibility(View.VISIBLE);
         } else if (!show && touchPad.getVisibility() == View.VISIBLE) {
@@ -1131,7 +1132,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             java.util.Arrays.fill(touchState, 0);
             if (started) sendMergedPad();
         }
-        if (touchPad.isEditMode()) show = true;
         if (padToggleButton != null) padToggleButton.setAlpha(show ? 1.0f : 0.45f);
     }
 
