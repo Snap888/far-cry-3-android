@@ -71,4 +71,6 @@
     <string name="log_export_failed">"Impossible d'exporter le journal : %1$s"</string>
     <string name="set_hud">"Compteur FPS"</string>
     <string name="set_hud_vals">"activé|désactivé"</string>
+    <string name="set_voice">"Langue des voix"</string>
+    <string name="set_voice_vals">"Auto (installée)|Anglais|Allemand|Français|Italien|Espagnol|Russe"</string>
 </resources>
