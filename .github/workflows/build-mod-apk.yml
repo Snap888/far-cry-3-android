@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - mod
+      - mod_2
   workflow_dispatch:
     inputs:
       build_variant:
