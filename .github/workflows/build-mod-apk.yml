@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - mod
+      - resolution-fix
   workflow_dispatch:
     inputs:
       build_variant:
