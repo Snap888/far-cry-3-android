@@ -190,6 +190,17 @@ static void *thread_main(void *arg) {
                     second_call, (uint32_t)rel_call,
                     call_module ? tm_loaded_module_name(call_module) : "<image-or-thunk>",
                     call_module, call_module ? second_call - call_module : 0);
+            const uint8_t *vm_code = (const uint8_t *)G2H(virtual_method);
+            const uint8_t *call_code = (const uint8_t *)G2H(second_call);
+            char vm_hex[3 * 48 + 1], call_hex[3 * 48 + 1];
+            for (unsigned i = 0; i < 48; i++) {
+                snprintf(vm_hex + i * 3, sizeof(vm_hex) - i * 3, "%02X%s",
+                         vm_code[i], i == 47 ? "" : " ");
+                snprintf(call_hex + i * 3, sizeof(call_hex) - i * 3, "%02X%s",
+                         call_code[i], i == 47 ? "" : " ");
+            }
+            TM_INFO("guest thread %u FC3_VMETHOD_BYTES addr=%08X: %s", t->tid, virtual_method, vm_hex);
+            TM_INFO("guest thread %u FC3_COMMON_CALL_BYTES addr=%08X: %s", t->tid, second_call, call_hex);
             TM_INFO("guest thread %u FC3_ENTRY_CTX +00=%08X +04=%08X +08=%08X +0C=%08X +10=%08X +14=%08X +18=%08X +1C=%08X +20=%08X +24=%08X +28=%08X +2C=%08X +30=%08X +34=%08X +38=%08X +3C=%08X",
                     t->tid, rd32(t->param), rd32(t->param + 4), rd32(t->param + 8), rd32(t->param + 12),
                     rd32(t->param + 16), rd32(t->param + 20), rd32(t->param + 24), rd32(t->param + 28),
