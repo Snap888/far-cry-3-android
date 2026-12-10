@@ -172,11 +172,24 @@ static void *thread_main(void *arg) {
         if (start_module && t->start >= start_module &&
             t->start - start_module == 0x4C3E0u) {
             const uint8_t *entry = (const uint8_t *)G2H(t->start);
-            char hex[3 * 24 + 1];
-            for (unsigned i = 0; i < 24; i++)
+            char hex[3 * 64 + 1];
+            for (unsigned i = 0; i < 64; i++)
                 snprintf(hex + i * 3, sizeof(hex) - i * 3, "%02X%s",
-                         entry[i], i == 23 ? "" : " ");
+                         entry[i], i == 63 ? "" : " ");
             TM_INFO("guest thread %u FC3_ENTRY_BYTES rva=0004C3E0: %s", t->tid, hex);
+            uint32_t obj_vtable = rd32(t->param);
+            uint32_t virtual_method = rd32(obj_vtable + 0x34);
+            int32_t rel_call = (int32_t)rd32(t->start + 24);
+            uint32_t second_call = t->start + 28 + (uint32_t)rel_call;
+            uint32_t vm_module = tm_loaded_module_for_addr(virtual_method);
+            uint32_t call_module = tm_loaded_module_for_addr(second_call);
+            TM_INFO("guest thread %u FC3_ENTRY_DISPATCH object=%08X vtable=%08X vslot34=%08X module=%s base=%08X rva=%08X second_call=%08X rel=%08X call_module=%s call_base=%08X call_rva=%08X",
+                    t->tid, t->param, obj_vtable, virtual_method,
+                    vm_module ? tm_loaded_module_name(vm_module) : "<image-or-thunk>",
+                    vm_module, vm_module ? virtual_method - vm_module : 0,
+                    second_call, (uint32_t)rel_call,
+                    call_module ? tm_loaded_module_name(call_module) : "<image-or-thunk>",
+                    call_module, call_module ? second_call - call_module : 0);
             TM_INFO("guest thread %u FC3_ENTRY_CTX +00=%08X +04=%08X +08=%08X +0C=%08X +10=%08X +14=%08X +18=%08X +1C=%08X +20=%08X +24=%08X +28=%08X +2C=%08X +30=%08X +34=%08X +38=%08X +3C=%08X",
                     t->tid, rd32(t->param), rd32(t->param + 4), rd32(t->param + 8), rd32(t->param + 12),
                     rd32(t->param + 16), rd32(t->param + 20), rd32(t->param + 24), rd32(t->param + 28),
