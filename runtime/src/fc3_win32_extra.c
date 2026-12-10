@@ -332,102 +332,6 @@ static void shim_SetProcessAffinityMask(void) { RET(1, 2); }
 static void shim_SetThreadContext(void) { RET(0, 2); }
 static void shim_SetThreadIdealProcessor(void) { RET(0, 2); }
 
-/* FC3 reads its installation Language value from the Ubisoft registry key on
- * some PC builds before it evaluates -language=. Provide a tiny isolated
- * virtual key; never expose or read the Android host registry. */
-#define FC3_REGISTRY_KEY 0xF3C30001u
-static int fc3_is_language_key(const char *path) {
-    return path && strcasestr(path, "ubisoft") && strcasestr(path, "far cry 3");
-}
-static int fc3_is_language_value(const char *name) {
-    return name && (!strcasecmp(name, "Language") || !strcasecmp(name, "SKU"));
-}
-static const char *fc3_registry_value(const char *name) {
-    if (name && !strcasecmp(name, "SKU")) {
-        const char *lang = getenv("AC_LANGUAGE");
-        return lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru")) ? "RUS" : "US";
-    }
-    const char *lang = getenv("AC_LANGUAGE");
-    return (lang && *lang) ? lang : "English";
-}
-static void shim_RegOpenKeyA(void) {
-    char subkey[512]; snprintf(subkey, sizeof subkey, "%s", ARGS(1) ? ARGS(1) : "");
-    uint32_t out = ARG(2);
-    if (out) wr32(out, fc3_is_language_key(subkey) ? FC3_REGISTRY_KEY : 0);
-    if (fc3_is_language_key(subkey)) {
-        TM_INFO("[localization] RegOpenKeyA(%s) -> virtual FC3 key", subkey);
-        RET(0 /* ERROR_SUCCESS */, 3);
-    }
-    RET(2 /* ERROR_FILE_NOT_FOUND */, 3);
-}
-static void shim_RegOpenKeyW(void) {
-    char subkey[512]; tm_w2u(ARG(1), subkey, sizeof subkey);
-    uint32_t out = ARG(2);
-    if (out) wr32(out, fc3_is_language_key(subkey) ? FC3_REGISTRY_KEY : 0);
-    if (fc3_is_language_key(subkey)) {
-        TM_INFO("[localization] RegOpenKeyW(%s) -> virtual FC3 key", subkey);
-        RET(0, 3);
-    }
-    RET(2, 3);
-}
-static void shim_RegOpenKeyExA(void) {
-    char subkey[512]; snprintf(subkey, sizeof subkey, "%s", ARGS(1) ? ARGS(1) : "");
-    uint32_t out = ARG(4);
-    if (out) wr32(out, fc3_is_language_key(subkey) ? FC3_REGISTRY_KEY : 0);
-    if (fc3_is_language_key(subkey)) {
-        TM_INFO("[localization] RegOpenKeyExA(%s) -> virtual FC3 key", subkey);
-        RET(0, 5);
-    }
-    RET(2, 5);
-}
-static void shim_RegOpenKeyExW(void) {
-    char subkey[512]; tm_w2u(ARG(1), subkey, sizeof subkey);
-    uint32_t out = ARG(4);
-    if (out) wr32(out, fc3_is_language_key(subkey) ? FC3_REGISTRY_KEY : 0);
-    if (fc3_is_language_key(subkey)) {
-        TM_INFO("[localization] RegOpenKeyExW(%s) -> virtual FC3 key", subkey);
-        RET(0, 5);
-    }
-    RET(2, 5);
-}
-static uint32_t fc3_reg_query_a(uint32_t key, const char *name, uint32_t type, uint32_t data, uint32_t size) {
-    if (key != FC3_REGISTRY_KEY || !fc3_is_language_value(name)) return 2;
-    const char *value = fc3_registry_value(name);
-    uint32_t required = (uint32_t)strlen(value) + 1u;
-    if (type) wr32(type, 1u /* REG_SZ */);
-    if (!size) return 87u /* ERROR_INVALID_PARAMETER */;
-    uint32_t cap = rd32(size);
-    if (!data) { wr32(size, required); return 0; }
-    if (cap < required) { wr32(size, required); return 234u /* ERROR_MORE_DATA */; }
-    memcpy(G2H(data), value, required);
-    wr32(size, required);
-    TM_INFO("[localization] registry %s=%s", name, value);
-    return 0;
-}
-static uint32_t fc3_reg_query_w(uint32_t key, uint32_t name_va, uint32_t type, uint32_t data, uint32_t size) {
-    char name[128]; tm_w2u(name_va, name, sizeof name);
-    if (key != FC3_REGISTRY_KEY || !fc3_is_language_value(name)) return 2;
-    const char *value = fc3_registry_value(name);
-    uint32_t required = ((uint32_t)strlen(value) + 1u) * 2u;
-    if (type) wr32(type, 1u /* REG_SZ */);
-    if (!size) return 87u;
-    uint32_t cap = rd32(size);
-    if (!data) { wr32(size, required); return 0; }
-    if (cap < required) { wr32(size, required); return 234u; }
-    tm_u2w(value, data, (int)(cap / 2u));
-    wr32(size, required);
-    TM_INFO("[localization] registry Language=%s", value);
-    return 0;
-}
-static void shim_RegQueryValueExA(void) {
-    uint32_t result = fc3_reg_query_a(ARG(0), ARGS(1), ARG(3), ARG(4), ARG(5));
-    RET(result, 6);
-}
-static void shim_RegQueryValueExW(void) {
-    uint32_t result = fc3_reg_query_w(ARG(0), ARG(1), ARG(3), ARG(4), ARG(5));
-    RET(result, 6);
-}
-static void shim_RegCloseKey(void) { RET(0, 1); }
 /* GDI+ ICM stream decoding is not available in the headless runtime. */
 static void shim_GdipCreateBitmapFromStreamICM(void) {
     if (ARG(1)) wr32(ARG(1), 0);
@@ -540,13 +444,6 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     TM_SHIM("kernel32.dll", SetProcessAffinityMask),
     TM_SHIM("kernel32.dll", SetThreadContext),
     TM_SHIM("kernel32.dll", SetThreadIdealProcessor),
-    TM_SHIM("advapi32.dll", RegOpenKeyA),
-    TM_SHIM("advapi32.dll", RegOpenKeyW),
-    TM_SHIM("advapi32.dll", RegOpenKeyExA),
-    TM_SHIM("advapi32.dll", RegOpenKeyExW),
-    TM_SHIM("advapi32.dll", RegQueryValueExA),
-    TM_SHIM("advapi32.dll", RegQueryValueExW),
-    TM_SHIM("advapi32.dll", RegCloseKey),
     TM_SHIM("ole32.dll",    CoTaskMemAlloc),
     TM_SHIM("shlwapi.dll",  PathCanonicalizeW),
     TM_SHIM("user32.dll",   LockWorkStation),
