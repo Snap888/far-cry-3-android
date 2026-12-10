@@ -4,7 +4,8 @@
  * The game imports the R2 C++ thiscall ABI, not the older Uplay R1 C API.
  * This module deliberately disables online/launcher services while providing
  * deterministic, non-crashing results for the imported methods. Savegame
- * callbacks are left uncompleted until their exact listener ABI is verified;
+ * callbacks are left uncompleted until their exact listener ABI is verified.
+ * FC3 startup/exit diagnostics are emitted by the CRT and export registry.
  * no guessed vtable calls are made.
  */
 #include "tmrt.h"
