@@ -747,15 +747,39 @@ static void shim_OrbitClient_GetSavegameReader(void) {
     uint32_t req = ARG(0), lst = ARG(1), prod = ARG(2), id = ARG(3);
     char p[1200]; orbit_save_path(prod, id, "sav", p, sizeof p);
     FILE *f = fopen(p, "rb");
-    if (!f) { orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4); }
-    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
+    if (!f) {
+        TM_WARN("orbit: GetSavegameReader missing prod=%u id=%u path=%s errno=%d", prod, id, p, errno);
+        orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4);
+    }
+    if (fseek(f, 0, SEEK_END) != 0) {
+        TM_WARN("orbit: GetSavegameReader seek-end failed path=%s errno=%d", p, errno);
+        fclose(f); orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4);
+    }
+    long sz = ftell(f);
+    if (sz < 0 || fseek(f, 0, SEEK_SET) != 0) {
+        TM_WARN("orbit: GetSavegameReader invalid size/seek path=%s size=%ld errno=%d", p, sz, errno);
+        fclose(f); orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4);
+    }
     int slot = -1;
     for (int i = 0; i < ORBIT_MAX_RW; i++) if (!g_orbit_readers[i].used) { slot = i; break; }
     if (slot < 0 || sz < 0) { fclose(f); orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4); }
     g_orbit_readers[slot].used = 1; g_orbit_readers[slot].prod = prod; g_orbit_readers[slot].id = id;
-    g_orbit_readers[slot].size = (size_t)sz; g_orbit_readers[slot].data = malloc((size_t)sz + 1);
-    if (sz > 0) { size_t r = fread(g_orbit_readers[slot].data, 1, (size_t)sz, f); (void)r; }
+    g_orbit_readers[slot].size = (size_t)sz;
+    g_orbit_readers[slot].data = malloc((size_t)sz + 1);
+    if (!g_orbit_readers[slot].data) {
+        g_orbit_readers[slot].used = 0;
+        fclose(f); orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4);
+    }
+    size_t read_bytes = sz > 0 ? fread(g_orbit_readers[slot].data, 1, (size_t)sz, f) : 0;
+    int read_error = ferror(f);
     fclose(f);
+    if (read_error || read_bytes != (size_t)sz) {
+        TM_WARN("orbit: GetSavegameReader short read path=%s read=%zu expected=%ld", p, read_bytes, sz);
+        free(g_orbit_readers[slot].data);
+        g_orbit_readers[slot].data = NULL;
+        g_orbit_readers[slot].used = 0;
+        orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4);
+    }
     if (!g_orbit_readers[slot].guest_obj) g_orbit_readers[slot].guest_obj = tm_galloc(8);
     wr32(g_orbit_readers[slot].guest_obj, ORBIT_H_READER + (uint32_t)slot);
     TM_INFO("orbit: GetSavegameReader(req=%u, prod=%u, id=%u) -> %ld bytes", req, prod, id, sz);
