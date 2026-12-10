@@ -97,4 +97,10 @@
     <string name="touch_editor_save">Save layout</string>
     <string name="touch_editor_done">Finish editing</string>
     <string name="touch_editor_open_after_start">Start the game, then tap the gear icon in the top-right corner to edit on-screen controls.</string>
+    <string name="set_voice_lang">Voice language</string>
+    <string name="overlay_exit_game">Exit game</string>
+    <string name="overlay_exit_confirm_title">Exit Far Cry 3?</string>
+    <string name="overlay_exit_confirm_message">The game and app will close. Continue?</string>
+    <string name="overlay_exit_cancel">Cancel</string>
+    <string name="overlay_exit_confirm">Exit</string>
 </resources>
