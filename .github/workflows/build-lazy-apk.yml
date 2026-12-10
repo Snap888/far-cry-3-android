@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - mod
+      - resolution-fix
     tags:
       - 'v*'
   workflow_dispatch:
