@@ -717,7 +717,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     int count;
                     while ((count = in.read(chunk)) >= 0) bytes.write(chunk, 0, count);
                     String oldXml = bytes.toString("UTF-8");
-                    String newXml = oldXml.replaceAll("(<SoundProfile\\b[^>]*\\bLanguage=\\\")[^\\\"]*(\\\")", "$1" + soundLanguage + "$2");
+                    String newXml = oldXml.replaceAll("(<SoundProfile\\b[^>]*\\bLanguage=\")[^\"]*(\")", "$1" + soundLanguage + "$2");
                     if (!newXml.equals(oldXml)) {
                         try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
                             out.write(newXml.getBytes("UTF-8"));
