@@ -361,9 +361,12 @@ static void shim_UPLAY_ACH_GetAchievements(void) {
     RETC(1);
 }
 static void shim_UPLAY_USER_GetCredentials(void) {
-    static uint32_t empty_va = 0;
-    if (!empty_va) empty_va = tm_gstrdup("");
-    RETC(empty_va);
+    static uint32_t cred_va = 0;
+    if (!cred_va) {
+        cred_va = tm_gstrdup("offline_player");
+        TM_INFO("UPLAY_USER_GetCredentials() -> 'offline_player'");
+    }
+    RETC(cred_va);
 }
 static void shim_UPLAY_USER_GetCdKeys(void) {
     /* UPLAY_USER_GetCdKeys(outList*, overlapped*) */
@@ -389,7 +392,11 @@ static void shim_UPLAY_Release(void) {
     if (ptr) tm_gfree(ptr);
     RETC(1);
 }
-static void shim_UPLAY_USER_IsConnected(void) { RETC(0); } /* offline */
+static void shim_UPLAY_USER_IsConnected(void) {
+    static int logged = 0;
+    if (!logged) { logged = 1; TM_INFO("UPLAY_USER_IsConnected() -> 1 (local session)"); }
+    RETC(1);
+}
 static void shim_UPLAY_USER_IsInOfflineMode(void) { RETC(1); }
 static void shim_UPLAY_PARTY_Init(void) { RETC(1); }
 static void shim_UPLAY_PARTY_IsPartyLeader(void) { RETC(1); }
@@ -491,9 +498,11 @@ typedef struct {
 static fc3_orbit_cb g_orbit_cbs[ORBIT_MAX_CBS];
 static uint32_t g_orbit_next_req_id = 1;
 static uint32_t g_orbit_impl;
+static pthread_mutex_t g_orbit_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static void orbit_queue_cb(uint32_t listener, int nargs, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4) {
     if (!listener) return;
+    pthread_mutex_lock(&g_orbit_mu);
     for (int i = 0; i < ORBIT_MAX_CBS; i++) {
         if (!g_orbit_cbs[i].used) {
             g_orbit_cbs[i].used = 1;
@@ -501,9 +510,11 @@ static void orbit_queue_cb(uint32_t listener, int nargs, uint32_t a0, uint32_t a
             g_orbit_cbs[i].nargs = nargs;
             g_orbit_cbs[i].args[0] = a0; g_orbit_cbs[i].args[1] = a1; g_orbit_cbs[i].args[2] = a2;
             g_orbit_cbs[i].args[3] = a3; g_orbit_cbs[i].args[4] = a4;
+            pthread_mutex_unlock(&g_orbit_mu);
             return;
         }
     }
+    pthread_mutex_unlock(&g_orbit_mu);
     TM_WARN("orbit: callback queue full");
 }
 
@@ -524,18 +535,25 @@ static void orbit_invoke_listener(uint32_t listener, int nargs, const uint32_t *
     g_ecx = saved_ecx;
 }
 
+static void orbit_mkdir_p(const char *path) {
+    char tmp[1060];
+    snprintf(tmp, sizeof tmp, "%s", path);
+    for (char *p = tmp + 1; *p; p++) {
+        if (*p == '/') { *p = 0; mkdir(tmp, 0755); *p = '/'; }
+    }
+    mkdir(tmp, 0755);
+}
+
 static void orbit_saves_dir(uint32_t prod, char *out, size_t cap) {
     char base[1024];
     const char *env_dir = getenv("FC3_SAVES_DIR");
     if (env_dir && *env_dir) {
-        mkdir(env_dir, 0755);
         snprintf(base, sizeof base, "%s/orbit", env_dir);
     } else {
-        snprintf(base, sizeof base, "%s/Saves", g_user_dir);
+        snprintf(base, sizeof base, "%s/Saves", g_user_dir[0] ? g_user_dir : "/tmp/fc3-user");
     }
-    mkdir(base, 0755);
     snprintf(out, cap, "%s/%u", base, prod);
-    mkdir(out, 0755);
+    orbit_mkdir_p(out);
 }
 
 static void orbit_save_path(uint32_t prod, uint32_t id, const char *ext, char *out, size_t cap) {
@@ -604,9 +622,11 @@ static void shim_OrbitClient_GetInstallationErrorString(void) {
 static void shim_OrbitClient_Update(void) {
     fc3_orbit_cb snap[ORBIT_MAX_CBS];
     int n = 0;
+    pthread_mutex_lock(&g_orbit_mu);
     for (int i = 0; i < ORBIT_MAX_CBS; i++) {
         if (g_orbit_cbs[i].used) { snap[n++] = g_orbit_cbs[i]; g_orbit_cbs[i].used = 0; }
     }
+    pthread_mutex_unlock(&g_orbit_mu);
     for (int i = 0; i < n; i++) orbit_invoke_listener(snap[i].listener, snap[i].nargs, snap[i].args);
     RET(0, 0);
 }
@@ -672,6 +692,7 @@ static void shim_OrbitClient_GetSavegameReader(void) {
     fclose(f);
     if (!g_orbit_readers[slot].guest_obj) g_orbit_readers[slot].guest_obj = tm_galloc(8);
     wr32(g_orbit_readers[slot].guest_obj, ORBIT_H_READER + (uint32_t)slot);
+    TM_INFO("orbit: GetSavegameReader(req=%u, prod=%u, id=%u) -> %ld bytes", req, prod, id, sz);
     orbit_queue_cb(lst, 3, req, 0, g_orbit_readers[slot].guest_obj, 0, 0);
     RET(0, 4);
 }
@@ -686,6 +707,7 @@ static void shim_OrbitClient_GetSavegameWriter(void) {
     if (!obj) obj = tm_galloc(8);
     g_orbit_writers[slot].guest_obj = obj;
     wr32(obj, ORBIT_H_WRITER + (uint32_t)slot);
+    TM_INFO("orbit: GetSavegameWriter(req=%u, prod=%u, id=%u) -> slot=%d", req, prod, id, slot);
     orbit_queue_cb(lst, 3, req, 0, obj, 0, 0);
     RET(0, 5);
 }
@@ -772,6 +794,7 @@ static void shim_SavegameWriter_Close(void) {
                 FILE *nf = fopen(p, "wb");
                 if (nf) { fwrite(w->name_w, 2, 127, nf); fclose(nf); }
             }
+            TM_INFO("orbit: SavegameWriter::Close(prod=%u, id=%u, commit=1, bytes=%zu)", w->prod, w->id, w->size);
         }
         free(w->data); w->data = NULL; w->used = 0;
     }
