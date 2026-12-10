@@ -277,6 +277,16 @@ static void shim_RegOpenKeyA(void) {
     }
     RET(2 /* ERROR_FILE_NOT_FOUND */, 3);
 }
+static void shim_RegOpenKeyW(void) {
+    char subkey[512]; tm_w2u(ARG(1), subkey, sizeof subkey);
+    uint32_t out = ARG(2);
+    if (out) wr32(out, fc3_is_language_key(subkey) ? FC3_REGISTRY_KEY : 0);
+    if (fc3_is_language_key(subkey)) {
+        TM_INFO("[localization] RegOpenKeyW(%s) -> virtual FC3 key", subkey);
+        RET(0, 3);
+    }
+    RET(2, 3);
+}
 static void shim_RegOpenKeyExA(void) {
     char subkey[512]; snprintf(subkey, sizeof subkey, "%s", ARGS(1) ? ARGS(1) : "");
     uint32_t out = ARG(4);
@@ -437,6 +447,7 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     TM_SHIM("kernel32.dll", SetThreadContext),
     TM_SHIM("kernel32.dll", SetThreadIdealProcessor),
     TM_SHIM("advapi32.dll", RegOpenKeyA),
+    TM_SHIM("advapi32.dll", RegOpenKeyW),
     TM_SHIM("advapi32.dll", RegOpenKeyExA),
     TM_SHIM("advapi32.dll", RegOpenKeyExW),
     TM_SHIM("advapi32.dll", RegQueryValueExA),
