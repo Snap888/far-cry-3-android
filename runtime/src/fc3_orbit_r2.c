@@ -47,34 +47,60 @@ static void shim_OrbitClient_GetInstallationErrorString(void) {
     (void)ARG(0);
     RET(empty_wide(), 1);
 }
+static void log_listener(const char *kind, uint32_t listener) {
+    if (!listener) {
+        TM_WARN("Orbit R2: %s listener is NULL", kind);
+        return;
+    }
+    uint32_t vt = rd32(listener);
+    TM_INFO("Orbit R2: %s listener=%08X vtable=%08X", kind, listener, vt);
+    for (int i = 0; i < 8; i++) {
+        uint32_t fn = rd32(vt + (uint32_t)i * 4);
+        TM_INFO("Orbit R2: %s listener vtable[%d]=%08X", kind, i, fn);
+    }
+}
 static void shim_OrbitClient_GetSavegameList(void) {
-    TM_INFO("Orbit R2: savegame-list request ignored pending listener ABI");
+    uint32_t listener = ARG(1);
+    TM_INFO("Orbit R2: GetSavegameList args id=%u listener=%08X flags=%u", ARG(0), listener, ARG(2));
+    log_listener("savegame-list", listener);
     RET(0, 3);
 }
 static void shim_OrbitClient_GetSavegameWriter(void) {
-    TM_INFO("Orbit R2: savegame-writer request ignored pending listener ABI");
-    /* thiscall signature has five stack arguments: I, listener*, I, I, bool. */
+    uint32_t listener = ARG(1);
+    TM_INFO("Orbit R2: GetSavegameWriter args slot=%u listener=%08X flags=%u mode=%u overwrite=%u",
+            ARG(0), listener, ARG(2), ARG(3), ARG(4));
+    log_listener("savegame-writer", listener);
     RET(0, 5);
 }
 static void shim_OrbitClient_GetSavegameReader(void) {
-    TM_INFO("Orbit R2: savegame-reader request ignored pending listener ABI");
-    /* thiscall signature has four stack arguments: I, listener*, I, I. */
+    uint32_t listener = ARG(1);
+    TM_INFO("Orbit R2: GetSavegameReader args slot=%u listener=%08X flags=%u mode=%u",
+            ARG(0), listener, ARG(2), ARG(3));
+    log_listener("savegame-reader", listener);
     RET(0, 4);
 }
 static void shim_SavegameInfo_GetSize(void) { RET(0, 0); }
 static void shim_SavegameInfo_GetSavegameId(void) { RET(0, 0); }
 static void shim_SavegameInfo_GetName(void) { RET(empty_wide(), 0); }
 static void shim_SavegameWriter_SetName(void) {
-    (void)ARG(0);
+    char name[256];
+    tm_w2u(ARG(0), name, sizeof name);
+    TM_INFO("Orbit R2: SavegameWriter::SetName(%s)", name);
     RET(1, 1);
 }
 static void shim_SavegameWriter_Write(void) {
-    TM_WARN("Orbit R2: SavegameWriter::Write ignored (writer not acquired)");
+    uint32_t listener = ARG(1), data = ARG(2), size = ARG(3);
+    TM_WARN("Orbit R2: SavegameWriter::Write writer=%08X listener=%08X data=%08X size=%u",
+            g_ecx, listener, data, size);
+    log_listener("savegame-write", listener);
     RET(0, 4);
 }
 static void shim_SavegameWriter_Close(void) { RET(1, 1); }
 static void shim_SavegameReader_Read(void) {
-    TM_WARN("Orbit R2: SavegameReader::Read ignored (reader not acquired)");
+    uint32_t listener = ARG(0), offset = ARG(1), data = ARG(2), size = ARG(3);
+    TM_WARN("Orbit R2: SavegameReader::Read reader=%08X listener=%08X offset=%u data=%08X size=%u",
+            g_ecx, listener, offset, data, size);
+    log_listener("savegame-read", listener);
     RET(0, 5);
 }
 static void shim_SavegameReader_Close(void) { RET(0, 0); }
