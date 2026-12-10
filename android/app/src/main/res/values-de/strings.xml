@@ -95,4 +95,10 @@
     <string name="touch_editor_save">Layout speichern</string>
     <string name="touch_editor_done">Bearbeitung beenden</string>
     <string name="touch_editor_open_after_start">Starte das Spiel und tippe auf das Zahnradsymbol oben rechts, um die Touch-Steuerung zu bearbeiten.</string>
+    <string name="set_voice_lang">Sprache der Sprachausgabe</string>
+    <string name="overlay_exit_game">Spiel beenden</string>
+    <string name="overlay_exit_confirm_title">Far Cry 3 beenden?</string>
+    <string name="overlay_exit_confirm_message">Spiel und App werden geschlossen. Fortfahren?</string>
+    <string name="overlay_exit_cancel">Abbrechen</string>
+    <string name="overlay_exit_confirm">Beenden</string>
 </resources>
