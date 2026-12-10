@@ -520,20 +520,27 @@ static void orbit_queue_cb(uint32_t listener, int nargs, uint32_t a0, uint32_t a
 }
 
 static void orbit_invoke_listener(uint32_t listener, int nargs, const uint32_t *a) {
-    uint32_t vt = rd32(listener);
+    /*
+     * Orbit listeners are C++ interfaces: their vtable methods use __thiscall.
+     * tm_call_guest() is a plain cdecl/stdcall-style guest call and does not
+     * establish ECX as the listener object. Setting g_ecx around that call is
+     * not sufficient because the guest-call trampoline owns/restores its CPU
+     * register context. Use the dedicated thiscall entry point instead.
+     */
+    uint32_t vt = listener ? rd32(listener) : 0;
     uint32_t fn = vt ? rd32(vt) : 0;
-    if (!fn) return;
-    uint32_t saved_ecx = g_ecx;
-    g_ecx = listener;
-    switch (nargs) {
-    case 1: tm_call_guest(fn, 1, a[0]); break;
-    case 2: tm_call_guest(fn, 2, a[0], a[1]); break;
-    case 3: tm_call_guest(fn, 3, a[0], a[1], a[2]); break;
-    case 4: tm_call_guest(fn, 4, a[0], a[1], a[2], a[3]); break;
-    case 5: tm_call_guest(fn, 5, a[0], a[1], a[2], a[3], a[4]); break;
-    default: tm_call_guest(fn, 0); break;
+    if (!fn) {
+        TM_WARN("orbit: cannot dispatch listener callback (listener=%08X vtable=%08X)", listener, vt);
+        return;
     }
-    g_ecx = saved_ecx;
+    switch (nargs) {
+    case 1: tm_call_guest_this(fn, listener, 1, a[0]); break;
+    case 2: tm_call_guest_this(fn, listener, 2, a[0], a[1]); break;
+    case 3: tm_call_guest_this(fn, listener, 3, a[0], a[1], a[2]); break;
+    case 4: tm_call_guest_this(fn, listener, 4, a[0], a[1], a[2], a[3]); break;
+    case 5: tm_call_guest_this(fn, listener, 5, a[0], a[1], a[2], a[3], a[4]); break;
+    default: tm_call_guest_this(fn, listener, 0); break;
+    }
 }
 
 static void orbit_mkdir_p(const char *path) {
