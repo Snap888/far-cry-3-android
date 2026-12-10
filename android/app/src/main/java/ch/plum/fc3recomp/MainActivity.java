@@ -849,6 +849,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File temp = new File(getCacheDir(), "temp");
         File saves = savesDir();
         user.mkdirs(); temp.mkdirs(); saves.mkdirs();
+        Log.i(TAG, "[save] FC3_SAVES_DIR=" + saves.getAbsolutePath()
+                + " exists=" + saves.isDirectory() + " writable=" + saves.canWrite());
         ensureDefaultGamerProfile(user, Launcher.get(prefs, "lang"), voiceLang);
         if (!envs.contains(";FC3_SAVES_DIR=")) nativeSetEnv("FC3_SAVES_DIR", saves.getAbsolutePath());
         status.setText("Starting farcry3.exe ...");
