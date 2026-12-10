@@ -121,4 +121,12 @@
     <string name="saves_export_done">%1$s exportiert.</string>
 
     <string name="touch_editor_hint">Ziehe Tasten zum Verschieben. Wähle eine Taste und ändere dann ihre Größe.</string>
+    <string name="hud_settings_title">HUD-Einstellungen</string>
+    <string name="hud_fps">FPS-Anzeige</string>
+    <string name="hud_gpu">GPU-Auslastung</string>
+    <string name="hud_cpu">CPU-Auslastung</string>
+    <string name="hud_ram">App-Arbeitsspeicher</string>
+    <string name="hud_battery">Akkustand</string>
+    <string name="hud_temp">Akkutemperatur</string>
+    <string name="hud_driver">Vulkan-Treiber</string>
 </resources>
