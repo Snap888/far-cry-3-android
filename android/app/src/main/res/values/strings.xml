@@ -109,7 +109,7 @@
     <string name="overlay_analog">Sticks and camera</string>
 
     <string name="btn_saves">SAVE IMPORT / EXPORT</string>
-    <string name="saves_info">Save files (.sav) are stored in the app\'s Far Cry 2 user profile. Import one or more saves, or export a selected save to shared storage.</string>
+    <string name="saves_info">Save files (.sav) are stored in the app\'s Far Cry 3 user profile. Import one or more saves, or export a selected save to shared storage.</string>
     <string name="saves_import">IMPORT .SAV FILES</string>
     <string name="saves_export">EXPORT .SAV FILE</string>
     <string name="saves_no_valid_files">Select one or more .sav files.</string>
