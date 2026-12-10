@@ -77,4 +77,24 @@
     <string name="touch_opacity_value">"Control opacity: %1$d%%"</string>
     <string name="touch_reset">"RESET"</string>
     <string name="touch_done">"DONE"</string>
+    <string name="overlay_settings">Overlay settings</string>
+    <string name="overlay_editor">Edit touch controls</string>
+    <string name="overlay_fps_on">FPS HUD: enabled</string>
+    <string name="overlay_fps_off">FPS HUD: disabled</string>
+    <string name="touch_editor_title">Touch control editor</string>
+    <string name="touch_editor_hint">Drag controls to move · Select a control to configure</string>
+    <string name="touch_editor_add">Add control</string>
+    <string name="touch_editor_limit">Maximum number of controls reached</string>
+    <string name="touch_editor_select_delete">Select a control to delete</string>
+    <string name="touch_editor_select_size">Select a control first</string>
+    <string name="touch_editor_behavior">Button behavior</string>
+    <string name="touch_editor_hold">Hold</string>
+    <string name="touch_editor_toggle">Toggle</string>
+    <string name="touch_editor_size">Button size</string>
+    <string name="touch_editor_opacity">Button opacity</string>
+    <string name="touch_editor_settings">Control settings</string>
+    <string name="touch_editor_saved">Control layout saved</string>
+    <string name="touch_editor_save">Save layout</string>
+    <string name="touch_editor_done">Finish editing</string>
+    <string name="touch_editor_open_after_start">Start the game, then tap the gear icon in the top-right corner to edit on-screen controls.</string>
 </resources>
