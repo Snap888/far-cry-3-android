@@ -396,9 +396,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 .setTitle(R.string.touch_config_title)
                 .setView(box)
                 .setNeutralButton(R.string.touch_reset, (d, w) -> {
-                    prefs.edit().putInt("touch_size", 100).putInt("touch_opacity", 55).apply();
-                    if (touchPad != null) touchPad.invalidate();
-                    showTouchControlsDialog();
+                    size.setProgress(50);
+                    opacity.setProgress(45);
+                    update.run();
                 })
                 .setPositiveButton(R.string.touch_done, null)
                 .show();
