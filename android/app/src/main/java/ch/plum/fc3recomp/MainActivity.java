@@ -94,6 +94,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private CustomDriverManager customDrivers;
     private volatile GameImporter importer;
     static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 15, REQ_EXPORT_LOG = 16;
+    static final int REQ_SAVE_IMPORT = 17, REQ_SAVE_EXPORT = 18;
+    private File pendingSaveExport;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private static boolean started;      // the game runs once per process, whatever happens to the activity
     private boolean surfaceReady, startPending, overlayPinned, resumed;
@@ -335,7 +337,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 launcher.setStatusNotice(S.t(R.string.log_copied));
             }
             @Override public void exportLog() { pickExportLog(); }
-            @Override public void quit() { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }
+            @Override public void importSaves() { pickSaveFiles(); }
+            @Override public void exportSaves() { chooseSaveToExport(); }
+            @Override public void quit() { quitApplication(); }
         });
         frame.addView(launcher.root, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         launcher.root.setVisibility(started ? View.GONE : View.VISIBLE);
@@ -579,8 +583,162 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         Intent i = LogExporter.createExportIntent("farcry3");
         try { startActivityForResult(i, REQ_EXPORT_LOG); } catch (Exception e) { launcher.setStatusNotice(S.f(R.string.no_picker, e.getMessage())); }
     }
+    // ---- Far Cry 2 save files (.sav) --------------------------------------------
+    /** Save data is rooted in the same user directory passed to the native game runtime. */
+    private File saveDirectory() { return savesDir(); }
+
+    private void pickSaveFiles() {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/octet-stream", "application/x-saved-game" });
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, REQ_SAVE_IMPORT); }
+        catch (Exception e) { android.widget.Toast.makeText(this, S.f(R.string.no_picker, e.getMessage()), android.widget.Toast.LENGTH_LONG).show(); }
+    }
+
+    private String documentName(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst()) return c.getString(0);
+        } catch (Exception ignored) { }
+        String last = uri.getLastPathSegment();
+        return last == null ? "save.sav" : last;
+    }
+
+    private boolean isSavName(String name) {
+        return name != null && name.toLowerCase(java.util.Locale.ROOT).endsWith(".sav")
+                && !name.contains("/") && !name.contains("\\") && !name.equals(".sav");
+    }
+
+    private void importSaveUris(java.util.ArrayList<Uri> uris) {
+        java.util.ArrayList<Uri> valid = new java.util.ArrayList<>();
+        java.util.ArrayList<String> names = new java.util.ArrayList<>();
+        for (Uri uri : uris) {
+            String name = documentName(uri);
+            if (isSavName(name)) { valid.add(uri); names.add(name); }
+        }
+        if (valid.isEmpty()) {
+            android.widget.Toast.makeText(this, R.string.saves_no_valid_files, android.widget.Toast.LENGTH_LONG).show();
+            launcher.showSaves();
+            return;
+        }
+        File dir = saveDirectory();
+        boolean overwrite = false;
+        for (String name : names) if (new File(dir, name).exists()) { overwrite = true; break; }
+        if (overwrite) {
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.saves_overwrite_title)
+                    .setMessage(R.string.saves_overwrite_message)
+                    .setNegativeButton(R.string.btn_cancel, (d, w) -> launcher.showSaves())
+                    .setPositiveButton(R.string.saves_overwrite, (d, w) -> copySaveImports(valid, names))
+                    .show();
+        } else copySaveImports(valid, names);
+    }
+
+    private void copySaveImports(java.util.ArrayList<Uri> uris, java.util.ArrayList<String> names) {
+        new Thread(() -> {
+            File dir = saveDirectory();
+            boolean ok = true;
+            int copied = 0;
+            String error = "";
+            try {
+                if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("Cannot create save directory");
+                byte[] buffer = new byte[64 * 1024];
+                for (int n = 0; n < uris.size(); n++) {
+                    File target = new File(dir, names.get(n));
+                    File temp = new File(dir, names.get(n) + ".importing");
+                    try (InputStream in = getContentResolver().openInputStream(uris.get(n));
+                         FileOutputStream out = new FileOutputStream(temp)) {
+                        if (in == null) throw new java.io.IOException("Cannot open " + names.get(n));
+                        int count;
+                        while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                        out.getFD().sync();
+                    }
+                    if (target.exists() && !target.delete()) throw new java.io.IOException("Cannot replace " + names.get(n));
+                    if (!temp.renameTo(target)) throw new java.io.IOException("Cannot install " + names.get(n));
+                    copied++;
+                }
+            } catch (Exception e) { ok = false; error = e.getMessage() == null ? e.toString() : e.getMessage(); }
+            final boolean success = ok;
+            final int count = copied;
+            final String detail = error;
+            ui.post(() -> {
+                android.widget.Toast.makeText(this,
+                        success ? S.f(R.string.saves_import_done, count) : S.f(R.string.saves_operation_failed, detail),
+                        android.widget.Toast.LENGTH_LONG).show();
+                launcher.showSaves();
+            });
+        }, "save-import").start();
+    }
+
+    private void chooseSaveToExport() {
+        File dir = saveDirectory();
+        File[] files = dir.listFiles((d, name) -> name.toLowerCase(java.util.Locale.ROOT).endsWith(".sav"));
+        if (files == null || files.length == 0) {
+            android.widget.Toast.makeText(this, R.string.saves_none_to_export, android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        java.util.Arrays.sort(files, (a, b) -> a.getName().compareToIgnoreCase(b.getName()));
+        String[] labels = new String[files.length];
+        for (int n = 0; n < files.length; n++) labels[n] = files[n].getName();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.saves_choose_export)
+                .setItems(labels, (dialog, which) -> createSaveExport(files[which]))
+                .setNegativeButton(R.string.btn_back, null)
+                .show();
+    }
+
+    private void createSaveExport(File save) {
+        pendingSaveExport = save;
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, save.getName());
+        try { startActivityForResult(i, REQ_SAVE_EXPORT); }
+        catch (Exception e) { pendingSaveExport = null; android.widget.Toast.makeText(this, S.f(R.string.no_picker, e.getMessage()), android.widget.Toast.LENGTH_LONG).show(); }
+    }
+
+    private void exportSaveTo(Uri destination) {
+        File source = pendingSaveExport;
+        pendingSaveExport = null;
+        if (source == null || !source.isFile()) return;
+        new Thread(() -> {
+            boolean ok = true;
+            String error = "";
+            try (InputStream in = new java.io.FileInputStream(source);
+                 java.io.OutputStream out = getContentResolver().openOutputStream(destination, "wt")) {
+                if (out == null) throw new java.io.IOException("Cannot create destination");
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            } catch (Exception e) { ok = false; error = e.getMessage() == null ? e.toString() : e.getMessage(); }
+            final boolean success = ok;
+            final String detail = error;
+            ui.post(() -> android.widget.Toast.makeText(this,
+                    success ? S.f(R.string.saves_export_done, source.getName()) : S.f(R.string.saves_operation_failed, detail),
+                    android.widget.Toast.LENGTH_LONG).show());
+        }, "save-export").start();
+    }
+
+
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_SAVE_IMPORT) {
+            if (res == RESULT_OK && data != null) {
+                java.util.ArrayList<Uri> selected = new java.util.ArrayList<>();
+                if (data.getClipData() != null) {
+                    for (int n = 0; n < data.getClipData().getItemCount(); n++) selected.add(data.getClipData().getItemAt(n).getUri());
+                } else if (data.getData() != null) selected.add(data.getData());
+                importSaveUris(selected);
+            } else launcher.showSaves();
+            return;
+        }
+        if (req == REQ_SAVE_EXPORT) {
+            if (res == RESULT_OK && data != null && data.getData() != null) exportSaveTo(data.getData());
+            else pendingSaveExport = null;
+            return;
+        }
         if (req == REQ_EXPORT_LOG) {
             if (res != RESULT_OK || data == null || data.getData() == null) return;
             final Uri dst = data.getData();
