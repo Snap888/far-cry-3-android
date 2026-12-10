@@ -243,6 +243,79 @@ static uint32_t fc3_langid(void) {
     if (!strcasecmp(lang, "Spanish") || !strcasecmp(lang, "es")) return 0x0C0Au;
     return 0x0409u;
 }
+static const char *fc3_locale_text(uint32_t type) {
+    const char *lang = getenv("AC_LANGUAGE");
+    int ru = lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru"));
+    int de = lang && (!strcasecmp(lang, "German") || !strcasecmp(lang, "de"));
+    int fr = lang && (!strcasecmp(lang, "French") || !strcasecmp(lang, "fr"));
+    int it = lang && (!strcasecmp(lang, "Italian") || !strcasecmp(lang, "it"));
+    int es = lang && (!strcasecmp(lang, "Spanish") || !strcasecmp(lang, "es"));
+    switch (type & 0xFFFFu) {
+        case 0x0002u: /* LOCALE_SLANGUAGE */
+            if (ru) return "Russian (Russia)";
+            if (de) return "German (Germany)";
+            if (fr) return "French (France)";
+            if (it) return "Italian (Italy)";
+            if (es) return "Spanish (Spain)";
+            return "English (United States)";
+        case 0x1001u: /* LOCALE_SENGLANGUAGE */
+            if (ru) return "Russian";
+            if (de) return "German";
+            if (fr) return "French";
+            if (it) return "Italian";
+            if (es) return "Spanish";
+            return "English";
+        case 0x0003u: /* LOCALE_SABBREVLANGNAME */
+            if (ru) return "RUS";
+            if (de) return "DEU";
+            if (fr) return "FRA";
+            if (it) return "ITA";
+            if (es) return "ESN";
+            return "ENU";
+        case 0x0059u: return ru ? "ru" : de ? "de" : fr ? "fr" : it ? "it" : es ? "es" : "en";
+        case 0x005Au: return ru ? "RU" : de ? "DE" : fr ? "FR" : it ? "IT" : es ? "ES" : "US";
+        case 0x005Cu: return ru ? "ru-RU" : de ? "de-DE" : fr ? "fr-FR" : it ? "it-IT" : es ? "es-ES" : "en-US";
+        default: return NULL;
+    }
+}
+static void shim_GetLocaleInfoA(void) {
+    const char *value = fc3_locale_text(ARG(1));
+    uint32_t out = ARG(2), cap = ARG(3);
+    if (!value) { tm_set_last_error(1004); RET(0, 4); }
+    uint32_t need = (uint32_t)strlen(value) + 1u;
+    if (!out || cap < need) { tm_set_last_error(122); RET(0, 4); }
+    memcpy(G2H(out), value, need);
+    RET(need, 4);
+}
+static void shim_GetLocaleInfoW(void) {
+    const char *value = fc3_locale_text(ARG(1));
+    uint32_t out = ARG(2), cap = ARG(3);
+    if (!value) { tm_set_last_error(1004); RET(0, 4); }
+    uint32_t need = (uint32_t)strlen(value) + 1u;
+    if (!out || cap < need) { tm_set_last_error(122); RET(0, 4); }
+    tm_u2w(value, out, (int)cap);
+    RET(need, 4);
+}
+static void shim_GetUserDefaultLocaleName(void) {
+    const char *value = fc3_locale_text(0x005Cu);
+    uint32_t out = ARG(0), cap = ARG(1);
+    uint32_t need = (uint32_t)strlen(value) + 1u;
+    if (!out || cap < need) { tm_set_last_error(122); RET(0, 2); }
+    tm_u2w(value, out, (int)cap);
+    RET(need, 2);
+}
+static void shim_GetSystemDefaultLocaleName(void) {
+    shim_GetUserDefaultLocaleName();
+}
+static void shim_GetLocaleInfoEx(void) {
+    const char *value = fc3_locale_text(ARG(1));
+    uint32_t out = ARG(2), cap = ARG(3);
+    if (!value) { tm_set_last_error(1004); RET(0, 4); }
+    uint32_t need = (uint32_t)strlen(value) + 1u;
+    if (!out || cap < need) { tm_set_last_error(122); RET(0, 4); }
+    tm_u2w(value, out, (int)cap);
+    RET(need, 4);
+}
 static void shim_GetUserDefaultLangID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetUserDefaultLangID -> 0x%04X", id); RET(id, 0); }
 static void shim_GetSystemDefaultLangID(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetSystemDefaultLangID -> 0x%04X", id); RET(id, 0); }
 static void shim_GetUserDefaultUILanguage(void) { uint32_t id = fc3_langid(); TM_INFO("[localization] GetUserDefaultUILanguage -> 0x%04X", id); RET(id, 0); }
@@ -436,6 +509,11 @@ static const tm_shim_def fc3_win32_extra_shims[] = {
     TM_SHIM("kernel32.dll", CreateFiber),
     TM_SHIM("kernel32.dll", SwitchToFiber),
     TM_SHIM("kernel32.dll", DeleteFiber),
+    TM_SHIM("kernel32.dll", GetLocaleInfoA),
+    TM_SHIM("kernel32.dll", GetLocaleInfoW),
+    TM_SHIM("kernel32.dll", GetLocaleInfoEx),
+    TM_SHIM("kernel32.dll", GetUserDefaultLocaleName),
+    TM_SHIM("kernel32.dll", GetSystemDefaultLocaleName),
     TM_SHIM("kernel32.dll", GetUserDefaultLangID),
     TM_SHIM("kernel32.dll", GetSystemDefaultLangID),
     TM_SHIM("kernel32.dll", GetUserDefaultUILanguage),
