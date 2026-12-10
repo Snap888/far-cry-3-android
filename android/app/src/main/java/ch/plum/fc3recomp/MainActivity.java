@@ -71,7 +71,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     private TextView status, log, fpsHud;
     private int fpsSampleCount;
-    private long fpsSampleTime;
+    private long fpsSampleTime, cpuTotalPrev, cpuIdlePrev;
     private final Runnable fpsHudTicker = new Runnable() {
         @Override public void run() {
             if (fpsHud == null || prefs == null) return;
@@ -79,13 +79,82 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 fpsHud.setVisibility(View.GONE); fpsSampleTime = 0; ui.postDelayed(this, 500); return;
             }
             int frames = nativePresentCount(); long now = SystemClock.uptimeMillis();
-            if (fpsSampleTime > 0 && now > fpsSampleTime) {
-                float fps = Math.max(0f, (frames - fpsSampleCount) * 1000f / (now - fpsSampleTime));
-                fpsHud.setText(String.format(java.util.Locale.US, "FPS %.1f", fps));
+            float fps = -1f;
+            if (fpsSampleTime > 0 && now > fpsSampleTime)
+                fps = Math.max(0f, (frames - fpsSampleCount) * 1000f / (now - fpsSampleTime));
+            fpsSampleCount = frames; fpsSampleTime = now;
+            StringBuilder lines = new StringBuilder();
+            if (prefs.getBoolean("hud_fps", true) && fps >= 0)
+                lines.append(String.format(java.util.Locale.US, "FPS %.1f", fps));
+            if (prefs.getBoolean("hud_gpu", true)) appendHudLine(lines, "GPU", readGpuLoad());
+            if (prefs.getBoolean("hud_cpu", true)) appendHudLine(lines, "CPU", readCpuLoad());
+            if (prefs.getBoolean("hud_ram", true))
+                appendHudLine(lines, "RAM", String.format(java.util.Locale.US, "%.0f MB", android.os.Debug.getPss() / 1024f));
+            if (prefs.getBoolean("hud_battery", true) || prefs.getBoolean("hud_temp", true)) {
+                android.content.Intent battery = registerReceiver(null,
+                        new android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED));
+                if (battery != null) {
+                    int level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+                    int scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+                    int temp = battery.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, -1);
+                    if (prefs.getBoolean("hud_battery", true) && level >= 0 && scale > 0)
+                        appendHudLine(lines, "BAT", (level * 100 / scale) + "%");
+                    if (prefs.getBoolean("hud_temp", true) && temp >= 0)
+                        appendHudLine(lines, "TEMP", String.format(java.util.Locale.US, "%.1f C", temp / 10f));
+                }
             }
-            fpsSampleCount = frames; fpsSampleTime = now; fpsHud.setVisibility(View.VISIBLE); ui.postDelayed(this, 500);
+            if (prefs.getBoolean("hud_driver", false)) {
+                String driver = "N/A";
+                try {
+                    String summary = nativeVulkanDriverSummary();
+                    if (summary != null && !summary.trim().isEmpty()) driver = summary.trim().replaceAll("\\s+", " ");
+                    if (driver.length() > 72) driver = driver.substring(0, 69) + "...";
+                } catch (Throwable ignored) { }
+                appendHudLine(lines, "VK", driver);
+            }
+            fpsHud.setText(lines.length() == 0 ? "HUD" : lines.toString());
+            fpsHud.setVisibility(View.VISIBLE);
+            ui.postDelayed(this, 500);
         }
     };
+    private static void appendHudLine(StringBuilder out, String key, String value) {
+        if (out.length() > 0) out.append('\\n');
+        out.append(key).append(' ').append(value == null || value.isEmpty() ? "N/A" : value);
+    }
+    private String readCpuLoad() {
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader("/proc/stat"))) {
+            String line = reader.readLine();
+            if (line == null || !line.startsWith("cpu ")) return "N/A";
+            String[] p = line.trim().split("\\s+");
+            long total = 0;
+            for (int i = 1; i < p.length; i++) total += Long.parseLong(p[i]);
+            long idle = Long.parseLong(p[4]) + (p.length > 5 ? Long.parseLong(p[5]) : 0);
+            long dt = total - cpuTotalPrev, di = idle - cpuIdlePrev;
+            cpuTotalPrev = total; cpuIdlePrev = idle;
+            if (dt <= 0) return "N/A";
+            return Math.round(100f * (dt - di) / dt) + "%";
+        } catch (Exception e) { return "N/A"; }
+    }
+    private String readGpuLoad() {
+        String[] paths = {
+                "/sys/class/kgsl/kgsl-3d0/gpubusy",
+                "/sys/class/kgsl/kgsl-3d0/devfreq/gpubusy",
+                "/sys/devices/platform/kgsl-3d0.0/kgsl/kgsl-3d0/gpubusy"
+        };
+        for (String path : paths) {
+            try {
+                String raw = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)),
+                        java.nio.charset.StandardCharsets.US_ASCII).trim();
+                String[] p = raw.split("[\\s,]+");
+                if (p.length >= 2) {
+                    double busy = Double.parseDouble(p[0]), total = Double.parseDouble(p[1]);
+                    if (total > 0 && busy >= 0 && busy <= total)
+                        return Math.round(100.0 * busy / total) + "%";
+                }
+            } catch (Exception ignored) { }
+        }
+        return "N/A";
+    }
     private SurfaceView gameView;
     Surface surfaceHolderSurface() { return gameView != null ? gameView.getHolder().getSurface() : null; }
     private View overlay;
@@ -192,7 +261,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         touchPad.setVisibility(View.GONE);
         frame.addView(touchPad, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         fpsHud = new TextView(this);
-        fpsHud.setText("FPS --"); fpsHud.setTextSize(13); fpsHud.setTextColor(Color.WHITE);
+        fpsHud.setText("FPS --"); fpsHud.setTextSize(12); fpsHud.setTextColor(Color.WHITE);
         fpsHud.setTypeface(Typeface.MONOSPACE, Typeface.BOLD); fpsHud.setPadding(10, 5, 10, 5);
         fpsHud.setBackgroundColor(Color.argb(150, 0, 0, 0)); fpsHud.setVisibility(View.GONE);
         FrameLayout.LayoutParams fpsParams = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT);
@@ -1169,12 +1238,35 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     }
     private void showOverlaySettings() {
         new android.app.AlertDialog.Builder(this).setTitle(R.string.overlay_settings)
-                .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_analog), S.t(R.string.btn_quit) },
+                .setItems(new String[] { S.t(R.string.overlay_editor), S.t(R.string.overlay_analog),
+                        S.t(R.string.hud_settings_title), S.t(R.string.btn_quit) },
                         (d, which) -> {
                             if (which == 0) showTouchEditor();
                             else if (which == 1) showAnalogSettings();
-                            else if (which == 2) quitApplication();
+                            else if (which == 2) showHudSettings();
+                            else if (which == 3) quitApplication();
                         }).show();
+    }
+
+    private void showHudSettings() {
+        final String[] keys = { "hud_fps", "hud_gpu", "hud_cpu", "hud_ram", "hud_battery", "hud_temp", "hud_driver" };
+        final int[] labels = { R.string.hud_fps, R.string.hud_gpu, R.string.hud_cpu, R.string.hud_ram,
+                R.string.hud_battery, R.string.hud_temp, R.string.hud_driver };
+        final String[] names = new String[keys.length];
+        final boolean[] checked = new boolean[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            names[i] = S.t(labels[i]);
+            checked[i] = prefs.getBoolean(keys[i], i != 6);
+        }
+        new android.app.AlertDialog.Builder(this).setTitle(R.string.hud_settings_title)
+                .setMultiChoiceItems(names, checked, (dialog, which, value) -> checked[which] = value)
+                .setPositiveButton(R.string.btn_back, (dialog, which) -> {
+                    SharedPreferences.Editor edit = prefs.edit();
+                    boolean any = false;
+                    for (int i = 0; i < keys.length; i++) { edit.putBoolean(keys[i], checked[i]); any |= checked[i]; }
+                    if (any) edit.putString("hud", "1");
+                    edit.apply();
+                }).setNegativeButton(R.string.btn_cancel, null).show();
     }
 
     private void quitApplication() {
