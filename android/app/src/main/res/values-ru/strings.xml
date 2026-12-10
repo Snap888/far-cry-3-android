@@ -106,7 +106,7 @@
     <string name="overlay_editor">Редактор управления</string>
     <string name="overlay_analog">Стики и камера</string>
     <string name="btn_saves">ИМПОРТ / ЭКСПОРТ СОХРАНЕНИЙ</string>
-    <string name="saves_info">Сохранения (.sav) находятся в пользовательском профиле Far Cry 2 приложения. Можно импортировать один или несколько файлов или экспортировать выбранное сохранение в общую память.</string>
+    <string name="saves_info">Сохранения (.sav) находятся в пользовательском профиле Far Cry 3 приложения. Можно импортировать один или несколько файлов или экспортировать выбранное сохранение в общую память.</string>
     <string name="saves_import">ИМПОРТ ФАЙЛОВ .SAV</string>
     <string name="saves_export">ЭКСПОРТ ФАЙЛА .SAV</string>
     <string name="saves_no_valid_files">Выберите один или несколько файлов .sav.</string>
