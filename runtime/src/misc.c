@@ -43,7 +43,7 @@ static const char *ac_language_code(void) {
 static uint32_t lookup_ubisoft_hkey(uint32_t root, const char *key) {
     if (!key || (root != 0x80000002u && root != 0x80000001u)) return 0;
     const char *p = key;
-    if (!strncasecmp(p, "SOFTWARE\\Wow6432Node\\", 20)) p += 20;
+    if (!strncasecmp(p, "SOFTWARE\\Wow6432Node\\", sizeof("SOFTWARE\\Wow6432Node\\") - 1)) p += sizeof("SOFTWARE\\Wow6432Node\\") - 1;
     else if (!strncasecmp(p, "SOFTWARE\\", 9)) p += 9;
     if (!strcasecmp(p, "Ubisoft\\Far Cry 3") ||
         !strcasecmp(p, "Ubisoft\\Assassin's Creed") ||
