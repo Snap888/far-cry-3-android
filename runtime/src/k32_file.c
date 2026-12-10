@@ -186,33 +186,57 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
     }
     if (flags & O_CREAT) mkdirs_parent(host);
     int fd = open(host, flags | O_CLOEXEC, 0644);
-    /* Voice archives: the game opens DataPC_StreamedSounds<Eng|Ger|Fre|Ita|Spa...>.forge for the
-     * text language; an installation carries only the voices it was bought with. A missing one is
-     * replaced by the installed archive (AC_VOICE, e.g. "Ger", else the first one found), so any
-     * text language plays with the available speech instead of none. */
+    /* FC3 voice archives are independent from text localization. AC_VOICE may pin a
+     * three-letter archive suffix; otherwise choose a deterministic installed archive. */
     if (fd < 0 && errno == ENOENT) {
         const char *b = strrchr(host, '/'); b = b ? b + 1 : host;
-        if (!strncasecmp(b, "DataPC_StreamedSounds", 21) && strlen(b) == 21 + 3 + 6 && !strcasecmp(b + 24, ".forge")) {
-            char alt[2100]; const char *v = getenv("AC_VOICE");
+        if (!strncasecmp(b, "DataPC_StreamedSounds", 21) &&
+            strlen(b) == 21 + 3 + 6 && !strcasecmp(b + 24, ".forge")) {
+            char alt[2100] = {0}, dir[2048];
+            const char *v = getenv("AC_VOICE");
             int found = 0;
+            size_t dir_len = (size_t)(b - host - 1);
+            snprintf(dir, sizeof dir, "%.*s", (int)dir_len, host);
+            TM_INFO("[audio] requested voice archive: %s (AC_VOICE=%s)", b, (v && *v) ? v : "auto");
             if (v && strlen(v) == 3) {
-                snprintf(alt, sizeof alt, "%.*s/DataPC_StreamedSounds%s.forge", (int)(b - host - 1), host, v);
-                resolve_ci(alt, (size_t)(b - host - 1));
-                found = stat(alt, &st) == 0;
+                snprintf(alt, sizeof alt, "%.*s/DataPC_StreamedSounds%s.forge", (int)dir_len, host, v);
+                resolve_ci(alt, dir_len);
+                if (stat(alt, &st) == 0 && S_ISREG(st.st_mode)) found = 1;
+                else TM_WARN("[audio] requested voice archive suffix %s is not installed", v);
             }
             if (!found) {
-                char dir[2048]; snprintf(dir, sizeof dir, "%.*s", (int)(b - host - 1), host);
+                static const char *priority[] = {"Eng", "Ger", "Fre", "Ita", "Spa", "Rus"};
+                char best[2048] = {0};
+                int best_rank = 1000;
                 DIR *d = opendir(dir); struct dirent *de;
                 while (d && (de = readdir(d))) {
-                    if (!strncasecmp(de->d_name, "DataPC_StreamedSounds", 21) && strlen(de->d_name) == 30 && !strcasecmp(de->d_name + 24, ".forge")) {
-                        snprintf(alt, sizeof alt, "%s/%s", dir, de->d_name); found = 1; break;
+                    if (strncasecmp(de->d_name, "DataPC_StreamedSounds", 21) ||
+                        strlen(de->d_name) != 30 || strcasecmp(de->d_name + 24, ".forge")) continue;
+                    int rank = 100;
+                    for (int i = 0; i < (int)(sizeof priority / sizeof priority[0]); i++)
+                        if (!strncasecmp(de->d_name + 21, priority[i], 3)) { rank = i; break; }
+                    TM_INFO("[audio] installed voice candidate: %s", de->d_name);
+                    if (rank < best_rank || (rank == best_rank && (!best[0] || strcasecmp(de->d_name, best) < 0))) {
+                        best_rank = rank;
+                        snprintf(best, sizeof best, "%s", de->d_name);
                     }
                 }
                 if (d) closedir(d);
+                if (best[0]) {
+                    snprintf(alt, sizeof alt, "%s/%s", dir, best);
+                    found = 1;
+                }
             }
             if (found) {
                 fd = open(alt, flags | O_CLOEXEC, 0644);
-                if (fd >= 0) { TM_INFO("voice archive %s is not installed: using %s", b, alt); snprintf(host, sizeof host, "%s", alt); }
+                if (fd >= 0) {
+                    TM_INFO("[audio] voice archive fallback: %s -> %s", b, alt);
+                    snprintf(host, sizeof host, "%s", alt);
+                } else {
+                    TM_WARN("[audio] voice archive candidate failed to open: %s (%s)", alt, strerror(errno));
+                }
+            } else {
+                TM_WARN("[audio] no installed DataPC_StreamedSounds*.forge archive found in %s", dir);
             }
         }
     }
