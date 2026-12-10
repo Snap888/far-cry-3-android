@@ -245,13 +245,19 @@ static void call_listener3(uint32_t listener, uint32_t a0, uint32_t a1, uint32_t
         return;
     }
     uint32_t vt = rd32(listener);
-    uint32_t fn = vt ? rd32(vt) : 0;
+    /* MSVC C++ polymorphic listener layout: vtable[0] is the virtual
+     * destructor; the first interface callback is vtable[1]. Calling slot
+     * zero destroys/invalidates the listener instead of completing the
+     * pending Orbit request, leaving the game stuck in "Saving...". */
+    uint32_t dtor = vt ? rd32(vt) : 0;
+    uint32_t fn = vt ? rd32(vt + 4) : 0;
     if (!fn) {
-        TM_WARN("Orbit R2: callback listener=%08X has no vtable[0]", listener);
+        TM_WARN("Orbit R2: callback listener=%08X has no vtable[1] (vtable=%08X dtor=%08X)",
+                listener, vt, dtor);
         return;
     }
-    TM_INFO("Orbit R2: callback listener=%08X vtable=%08X fn=%08X args=%08X,%08X,%08X",
-            listener, vt, fn, a0, a1, a2);
+    TM_INFO("Orbit R2: callback listener=%08X vtable=%08X dtor=%08X callback[1]=%08X args=%08X,%08X,%08X",
+            listener, vt, dtor, fn, a0, a1, a2);
     tm_call_guest_this(fn, listener, 3, a0, a1, a2);
 }
 
@@ -261,13 +267,15 @@ static void call_listener2(uint32_t listener, uint32_t a0, uint32_t a1) {
         return;
     }
     uint32_t vt = rd32(listener);
-    uint32_t fn = vt ? rd32(vt) : 0;
+    uint32_t dtor = vt ? rd32(vt) : 0;
+    uint32_t fn = vt ? rd32(vt + 4) : 0;
     if (!fn) {
-        TM_WARN("Orbit R2: transfer callback listener=%08X has no vtable[0]", listener);
+        TM_WARN("Orbit R2: transfer callback listener=%08X has no vtable[1] (vtable=%08X dtor=%08X)",
+                listener, vt, dtor);
         return;
     }
-    TM_TRACE("Orbit R2: transfer callback listener=%08X fn=%08X id=%08X bytes=%u",
-             listener, fn, a0, a1);
+    TM_INFO("Orbit R2: transfer callback listener=%08X vtable=%08X dtor=%08X callback[1]=%08X id=%08X bytes=%u",
+            listener, vt, dtor, fn, a0, a1);
     tm_call_guest_this(fn, listener, 2, a0, a1);
 }
 
