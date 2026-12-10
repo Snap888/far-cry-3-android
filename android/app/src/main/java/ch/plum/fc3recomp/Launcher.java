@@ -240,6 +240,7 @@ final class Launcher {
 
     static String get(SharedPreferences p, String key) {
         if (key.equals("lang") && !p.contains("lang")) return S.defaultLang();
+        if (key.equals("voice_lang") && !p.contains("voice_lang")) return get(p, "lang");
         for (int i = 0; i < SETTING_KEYS.length; i++)
             if (SETTING_KEYS[i].equals(key)) return p.getString(key, SETTING_VALS[i].split("\\|")[0]);
         return "";
