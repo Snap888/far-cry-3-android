@@ -34,8 +34,12 @@ static void shim_OrbitClient_dtor(void) {
     RET(0, 0);
 }
 static void shim_OrbitClient_StartLauncher(void) {
-    TM_INFO("Orbit R2: StartLauncher skipped (offline Android runtime)");
-    RET(1, 4);
+    /* FC3.dll::RunGame branches on this BOOL: TRUE means the launcher
+     * handled startup and RunGame returns without entering the game.
+     * Android has no Orbit launcher, so return FALSE to continue the
+     * normal in-process game initialization path. */
+    TM_INFO("Orbit R2: StartLauncher unavailable; continuing game startup");
+    RET(0, 4);
 }
 static void shim_OrbitClient_Update(void) { RET(0, 0); }
 static void shim_OrbitClient_GetInstallationErrorNum(void) { RET(0, 0); }
