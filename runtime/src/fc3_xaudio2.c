@@ -598,7 +598,7 @@ static void xv_SetOutputVoices(void) {
         apply_send_list_locked(v, pSendList);
         pthread_mutex_unlock(&g_xamu);
         static int sl_log = 0;
-        if (sl_log++ < 12)
+        if (sl_log++ < 48)
             TM_INFO("[xaudio2] SetOutputVoices(v=%08X kind=%d n_sends=%d d0=%08X)",
                     ARG(0), v->kind, v->n_sends, v->n_sends > 0 ? v->sends[0].dest_obj : 0);
     }
@@ -724,6 +724,9 @@ static void xsv_Start(void) {
     pthread_mutex_lock(&g_xamu);
     if (v) v->playing = 1;
     pthread_mutex_unlock(&g_xamu);
+    static int start_log = 0;
+    if (v && start_log++ < 48)
+        TM_INFO("[xaudio2] SourceVoice Start(v=%08X fmt=%dch/%dHz/%dbit queued=%d volume=%.3f)", ARG(0), v->channels, v->sample_rate, v->bits_per_sample, v->qn, v->volume);
     RET(0, 3);
 }
 static void xsv_Stop(void) {
@@ -757,9 +760,9 @@ static void xsv_SubmitSourceBuffer(void) {
         if (v->qn == 0) { v->cur_pos = (double)b->play_begin; v->loops_left = b->loop_count; }
         v->qn++;
         static int sb_log = 0;
-        if (sb_log++ < 12)
-            TM_INFO("[xaudio2] SubmitSourceBuffer(v=%08X bytes=%u flags=%#x play=%u+%u loop=%u+%u x%u ctx=%08X)",
-                    ARG(0), b->bytes, b->flags, b->play_begin, b->play_len,
+        if (sb_log++ < 48)
+            TM_INFO("[xaudio2] SubmitSourceBuffer(v=%08X fmt=%dch/%dHz/%dbit bytes=%u flags=%#x play=%u+%u loop=%u+%u x%u ctx=%08X)",
+                    ARG(0), v->channels, v->sample_rate, v->bits_per_sample, b->bytes, b->flags, b->play_begin, b->play_len,
                     b->loop_begin, b->loop_len, b->loop_count, b->context);
     }
     pthread_mutex_unlock(&g_xamu);
@@ -893,7 +896,7 @@ static void xa2_CreateSourceVoice(void) {
     pthread_mutex_unlock(&g_xamu);
     if (pp) wr32(pp, obj);
     static int sv_log = 0;
-    if (sv_log++ < 8)
+    if (sv_log++ < 48)
         TM_INFO("[xaudio2] CreateSourceVoice -> %08X (%d ch %d Hz %d-bit %s cb=%08X sends=%d)",
                 obj, v->channels, v->sample_rate, v->bits_per_sample, v->is_float ? "float" : "pcm", cb, v->n_sends);
     RET(0, 8);
