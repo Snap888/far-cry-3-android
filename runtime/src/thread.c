@@ -168,6 +168,21 @@ static void *thread_main(void *arg) {
                 t->tid, t->start, start_module_name ? start_module_name : "<image-or-thunk>",
                 start_module, start_module ? t->start - start_module : 0,
                 t->param, g_ecx, g_esp, g_ebp);
+        /* Dump the shared FC3.dll thread-entry bytes and its per-thread context. */
+        if (start_module && t->start >= start_module &&
+            t->start - start_module == 0x4C3E0u) {
+            const uint8_t *entry = (const uint8_t *)G2H(t->start);
+            char hex[3 * 24 + 1];
+            for (unsigned i = 0; i < 24; i++)
+                snprintf(hex + i * 3, sizeof(hex) - i * 3, "%02X%s",
+                         entry[i], i == 23 ? "" : " ");
+            TM_INFO("guest thread %u FC3_ENTRY_BYTES rva=0004C3E0: %s", t->tid, hex);
+            TM_INFO("guest thread %u FC3_ENTRY_CTX +00=%08X +04=%08X +08=%08X +0C=%08X +10=%08X +14=%08X +18=%08X +1C=%08X +20=%08X +24=%08X +28=%08X +2C=%08X +30=%08X +34=%08X +38=%08X +3C=%08X",
+                    t->tid, rd32(t->param), rd32(t->param + 4), rd32(t->param + 8), rd32(t->param + 12),
+                    rd32(t->param + 16), rd32(t->param + 20), rd32(t->param + 24), rd32(t->param + 28),
+                    rd32(t->param + 32), rd32(t->param + 36), rd32(t->param + 40), rd32(t->param + 44),
+                    rd32(t->param + 48), rd32(t->param + 52), rd32(t->param + 56), rd32(t->param + 60));
+        }
         code = tm_call_guest(t->start, 1, t->param);
         TM_INFO("guest thread %u RETURN start=%08X code=%u eax=%08X ecx=%08X edx=%08X ebx=%08X esi=%08X edi=%08X esp=%08X ebp=%08X cur=%08X",
                 t->tid, t->start, code, g_eax, g_ecx, g_edx, g_ebx, g_esi, g_edi, g_esp, g_ebp, g_cur_func);
