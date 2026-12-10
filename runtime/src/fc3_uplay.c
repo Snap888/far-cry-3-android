@@ -552,7 +552,11 @@ static void orbit_mkdir_p(const char *path) {
  * The Android shim used to ignore this setting and always wrote /orbit/<prod>.
  * That made saves invisible to builds expecting the configured GameId folder.
  */
-static void orbit_config_game_id(uint32_t prod, char *out, size_t cap) {
+/* Orbit's legacy INI GameId is numeric. A non-numeric value such as
+ * "save_farcry3" deliberately converts to product id 0; it is NOT a folder
+ * name. This matches the PC Orbit workaround and the game's own API calls.
+ */
+static void orbit_config_product_id(uint32_t prod, char *out, size_t cap) {
     snprintf(out, cap, "%u", prod);
     const char *game_dir = getenv("FC3_GAME_DIR");
     if (!game_dir || !*game_dir) return;
@@ -575,18 +579,13 @@ static void orbit_config_game_id(uint32_t prod, char *out, size_t cap) {
         if (*p == ';' || *p == '#' || !*p) continue;
         if (*p == '[') {
             char *end = strchr(p, ']');
-            if (end) {
-                *end = 0;
-                in_orbit = strcasecmp(p + 1, "Orbit") == 0;
-            }
+            if (end) { *end = 0; in_orbit = strcasecmp(p + 1, "Orbit") == 0; }
             continue;
         }
-        if (!in_orbit) continue;
-        if (strncasecmp(p, "GameId", 6) != 0) continue;
+        if (!in_orbit || strncasecmp(p, "GameId", 6) != 0) continue;
         p += 6;
         while (*p && isspace((unsigned char)*p)) p++;
-        if (*p != '=') continue;
-        p++;
+        if (*p++ != '=') continue;
         while (*p && isspace((unsigned char)*p)) p++;
         char *end = p + strlen(p);
         while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
@@ -596,24 +595,21 @@ static void orbit_config_game_id(uint32_t prod, char *out, size_t cap) {
             if (qend) *qend = 0;
         } else {
             char *comment = strpbrk(p, ";#");
-            if (comment) {
-                *comment = 0;
-                end = p + strlen(p);
-                while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
-            }
+            if (comment) *comment = 0;
+            end = p + strlen(p);
+            while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
         }
-        size_t n = strlen(p);
-        int valid = n > 0 && n < cap;
-        for (size_t i = 0; i < n && valid; i++) {
-            unsigned char c = (unsigned char)p[i];
-            if (!(isalnum(c) || c == '_' || c == '-')) valid = 0;
-        }
-        if (valid && strcmp(p, ".") && strcmp(p, "..")) {
-            snprintf(out, cap, "%s", p);
-            TM_INFO("orbit: using GameId '%s' from %s", out, cfg);
+        int numeric = *p != 0;
+        for (char *q = p; *q; q++) if (!isdigit((unsigned char)*q)) numeric = 0;
+        if (numeric) {
+            unsigned long id = strtoul(p, NULL, 10);
+            if (id <= 0xFFFFFFFFul) snprintf(out, cap, "%lu", id);
+            else snprintf(out, cap, "0");
         } else {
-            TM_WARN("orbit: ignoring invalid GameId in %s", cfg);
+            /* The classic workaround GameId=save_farcry3 maps to Orbit folder 0. */
+            snprintf(out, cap, "0");
         }
+        TM_INFO("orbit: GameId='%s' in %s -> save product directory %s", p, cfg, out);
         break;
     }
     fclose(f);
@@ -663,7 +659,7 @@ static void orbit_saves_dir(uint32_t prod, char *out, size_t cap) {
     } else {
         snprintf(base, sizeof base, "%s/Saves", g_user_dir[0] ? g_user_dir : "/tmp/fc3-user");
     }
-    orbit_config_game_id(prod, game_id, sizeof game_id);
+    orbit_config_product_id(prod, game_id, sizeof game_id);
     snprintf(out, cap, "%s/%s", base, game_id);
     orbit_mkdir_p(out);
     if (strcmp(game_id, "")) orbit_migrate_legacy(prod, base, out, game_id);
