@@ -709,9 +709,24 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         try {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
-            if (cfg.isFile() && cfg.length() > 100) return;
-            dir.mkdirs();
             String soundLanguage = soundProfileLanguage(voiceLanguage, uiLanguage);
+            if (cfg.isFile() && cfg.length() > 100) {
+                try (java.io.FileInputStream in = new java.io.FileInputStream(cfg);
+                     java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
+                    byte[] chunk = new byte[4096];
+                    int count;
+                    while ((count = in.read(chunk)) >= 0) bytes.write(chunk, 0, count);
+                    String oldXml = bytes.toString("UTF-8");
+                    String newXml = oldXml.replaceAll("(<SoundProfile\\b[^>]*\\bLanguage=\\\")[^\\\"]*(\\\")", "$1" + soundLanguage + "$2");
+                    if (!newXml.equals(oldXml)) {
+                        try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
+                            out.write(newXml.getBytes("UTF-8"));
+                        }
+                    }
+                }
+                return;
+            }
+            dir.mkdirs();
             String xml = "<GamerProfile>\r\n"
                 + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + soundLanguage + "\" />\r\n"
                 + "\t<RenderProfile MSAALevel=\"0\" AlphaToCoverage=\"0\" SSAOLevel=\"0\" SDSM=\"0\" ResolutionX=\"1280\" ResolutionY=\"720\" Quality=\"custom\" QualityEditor=\"editor_ps3\" Fullscreen=\"1\" Borderless=\"0\" UseD3D11=\"0\" D3D11MultithreadedRendering=\"0\" WidescreenLetterbox=\"0\" UseWidescreenFOV=\"1\" FOVScaleFactor=\"1\" EnableSubResolution=\"0\" SubResolutionX=\"960\" SubResolutionY=\"540\" VSync=\"0\" RefreshRate=\"60\" DisableMip0Loading=\"0\" GPUMaxBufferedFrames=\"1\" ShowFPS=\"0\" Brightness=\"1\" Contrast=\"1\" GammaRamp=\"1\" AllowAsynchShaderLoading=\"1\">\r\n"
