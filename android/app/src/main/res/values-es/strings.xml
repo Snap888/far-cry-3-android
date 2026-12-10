@@ -107,7 +107,7 @@
     <string name="overlay_analog">Sticks y cámara</string>
 
     <string name="btn_saves">IMPORTAR / EXPORTAR PARTIDAS</string>
-    <string name="saves_info">Las partidas (.sav) se guardan en el perfil de usuario de Far Cry 2 de la aplicación. Importa una o varias partidas o exporta una a un almacenamiento compartido.</string>
+    <string name="saves_info">Las partidas (.sav) se guardan en el perfil de usuario de Far Cry 3 de la aplicación. Importa una o varias partidas o exporta una a un almacenamiento compartido.</string>
     <string name="saves_import">IMPORTAR ARCHIVOS .SAV</string>
     <string name="saves_export">EXPORTAR ARCHIVO .SAV</string>
     <string name="saves_no_valid_files">Selecciona uno o varios archivos .sav.</string>
