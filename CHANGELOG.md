@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — FC3 Worker Target Diagnostics (2026-12-10)
+
+- Added 48-byte code dumps for the virtual worker method selected at vtable+0x34 and the shared FC3.dll+0x4C140 dispatcher. This captures the next layer below the common thread-entry thunk without changing execution.
+
 ## Unreleased — FC3 Virtual Thread Dispatch Diagnostics (2026-12-10)
 
 - Extended the guarded FC3.dll thread-entry dump at RVA 0x4C3E0 to include 64 bytes of machine code, the object's vtable pointer, the virtual method at vtable+0x34, and the relative target of the following CALL.
