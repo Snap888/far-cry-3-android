@@ -105,4 +105,18 @@
     <string name="overlay_settings">Overlay-Einstellungen</string>
     <string name="overlay_editor">Steuerungseditor</string>
     <string name="overlay_analog">Sticks und Kamera</string>
+
+    <string name="btn_saves">SPIELSTÄNDE IMPORTIEREN / EXPORTIEREN</string>
+    <string name="saves_info">Spielstände (.sav) werden im Far-Cry-2-Benutzerprofil der App gespeichert. Importiere eine oder mehrere Dateien oder exportiere einen Spielstand in den gemeinsamen Speicher.</string>
+    <string name="saves_import">.SAV-DATEIEN IMPORTIEREN</string>
+    <string name="saves_export">.SAV-DATEI EXPORTIEREN</string>
+    <string name="saves_no_valid_files">Wähle eine oder mehrere .sav-Dateien aus.</string>
+    <string name="saves_overwrite_title">Vorhandene Spielstände ersetzen?</string>
+    <string name="saves_overwrite_message">Ein Spielstand mit demselben Namen ist bereits vorhanden. Übereinstimmende Dateien ersetzen?</string>
+    <string name="saves_overwrite">ERSETZEN</string>
+    <string name="saves_import_done">%1$d Spielstanddatei(en) importiert.</string>
+    <string name="saves_operation_failed">Spielstandvorgang fehlgeschlagen: %1$s</string>
+    <string name="saves_none_to_export">Im Spielstandordner wurden keine .sav-Dateien gefunden.</string>
+    <string name="saves_choose_export">Spielstand zum Exportieren wählen</string>
+    <string name="saves_export_done">%1$s exportiert.</string>
 </resources>
