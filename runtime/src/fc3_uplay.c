@@ -530,6 +530,12 @@ static void orbit_invoke_listener(uint32_t listener, int nargs, const uint32_t *
      */
     uint32_t vt = listener ? rd32(listener) : 0;
     uint32_t fn = vt ? rd32(vt) : 0;
+    TM_INFO("orbit: dispatch listener=%08X vtable=%08X method0=%08X nargs=%d request=%08X",
+            listener, vt, fn, nargs, nargs > 0 ? a[0] : 0);
+    if (vt) {
+        TM_TRACE("orbit: listener vtable slots %08X %08X %08X %08X",
+                 rd32(vt), rd32(vt + 4), rd32(vt + 8), rd32(vt + 12));
+    }
     if (!fn) {
         TM_WARN("orbit: cannot dispatch listener callback (listener=%08X vtable=%08X)", listener, vt);
         return;
@@ -710,6 +716,8 @@ static void shim_OrbitClient_GetSavegameList(void) {
     uint32_t req = ARG(0), lst = ARG(1), prod = ARG(2);
     char dir[1060];
     orbit_saves_dir(prod, dir, sizeof dir);
+    TM_INFO("orbit: GetSavegameList ENTER caller=%08X this=%08X req=%u listener=%08X prod=%u dir=%s",
+            g_cur_func, g_ecx, req, lst, prod, dir);
     for (int i = 0; i < ORBIT_MAX_INFO; i++) {
         if (g_orbit_infos[i].used && g_orbit_infos[i].name_guest) tm_gfree(g_orbit_infos[i].name_guest);
         g_orbit_infos[i].used = 0; g_orbit_infos[i].name_guest = 0;
@@ -739,7 +747,13 @@ static void shim_OrbitClient_GetSavegameList(void) {
         }
         closedir(d);
     }
-    TM_INFO("orbit: GetSavegameList(req=%u, prod=%u) -> %u saves", req, prod, count);
+    TM_INFO("orbit: GetSavegameList(req=%u, prod=%u) -> %u saves (dir=%s list=%08X listener=%08X)",
+            req, prod, count, dir, g_orbit_list_arr, lst);
+    for (uint32_t i = 0; i < count; i++) {
+        fc3_orbit_info *inf = &g_orbit_infos[i];
+        TM_INFO("orbit: save[%u] id=%u bytes=%u info=%08X name=%08X",
+                i, inf->id, inf->size, ORBIT_H_INFO + i, inf->name_guest);
+    }
     orbit_queue_cb(lst, 3, req, g_orbit_list_arr, count, 0, 0);
     RET(0, 3);
 }
