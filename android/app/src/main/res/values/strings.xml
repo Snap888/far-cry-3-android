@@ -107,4 +107,18 @@
     <string name="overlay_settings">Overlay settings</string>
     <string name="overlay_editor">Control editor</string>
     <string name="overlay_analog">Sticks and camera</string>
+
+    <string name="btn_saves">SAVE IMPORT / EXPORT</string>
+    <string name="saves_info">Save files (.sav) are stored in the app\'s Far Cry 2 user profile. Import one or more saves, or export a selected save to shared storage.</string>
+    <string name="saves_import">IMPORT .SAV FILES</string>
+    <string name="saves_export">EXPORT .SAV FILE</string>
+    <string name="saves_no_valid_files">Select one or more .sav files.</string>
+    <string name="saves_overwrite_title">Replace existing saves?</string>
+    <string name="saves_overwrite_message">A save with the same name already exists. Replace matching files?</string>
+    <string name="saves_overwrite">REPLACE</string>
+    <string name="saves_import_done">Imported %1$d save file(s).</string>
+    <string name="saves_operation_failed">Save operation failed: %1$s</string>
+    <string name="saves_none_to_export">No .sav files found in the game save folder.</string>
+    <string name="saves_choose_export">Choose a save to export</string>
+    <string name="saves_export_done">Exported %1$s.</string>
 </resources>
