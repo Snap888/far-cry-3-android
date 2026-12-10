@@ -120,4 +120,12 @@
     <string name="saves_export_done">Экспортировано: %1$s.</string>
 
     <string name="touch_editor_hint">Перетаскивайте кнопки для перемещения. Выберите кнопку, чтобы изменить её размер.</string>
+    <string name="hud_settings_title">Настройки HUD</string>
+    <string name="hud_fps">Счётчик FPS</string>
+    <string name="hud_gpu">Загрузка GPU</string>
+    <string name="hud_cpu">Загрузка CPU</string>
+    <string name="hud_ram">ОЗУ приложения</string>
+    <string name="hud_battery">Заряд батареи</string>
+    <string name="hud_temp">Температура батареи</string>
+    <string name="hud_driver">Драйвер Vulkan</string>
 </resources>
