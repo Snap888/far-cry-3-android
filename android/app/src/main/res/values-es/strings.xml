@@ -105,4 +105,18 @@
     <string name="overlay_settings">Ajustes de superposición</string>
     <string name="overlay_editor">Editor de controles</string>
     <string name="overlay_analog">Sticks y cámara</string>
+
+    <string name="btn_saves">IMPORTAR / EXPORTAR PARTIDAS</string>
+    <string name="saves_info">Las partidas (.sav) se guardan en el perfil de usuario de Far Cry 2 de la aplicación. Importa una o varias partidas o exporta una a un almacenamiento compartido.</string>
+    <string name="saves_import">IMPORTAR ARCHIVOS .SAV</string>
+    <string name="saves_export">EXPORTAR ARCHIVO .SAV</string>
+    <string name="saves_no_valid_files">Selecciona uno o varios archivos .sav.</string>
+    <string name="saves_overwrite_title">¿Reemplazar partidas existentes?</string>
+    <string name="saves_overwrite_message">Ya existe una partida con el mismo nombre. ¿Reemplazar los archivos coincidentes?</string>
+    <string name="saves_overwrite">REEMPLAZAR</string>
+    <string name="saves_import_done">Se importaron %1$d archivo(s) de partida.</string>
+    <string name="saves_operation_failed">Error al gestionar la partida: %1$s</string>
+    <string name="saves_none_to_export">No se encontraron archivos .sav en la carpeta de partidas.</string>
+    <string name="saves_choose_export">Elige una partida para exportar</string>
+    <string name="saves_export_done">Se exportó %1$s.</string>
 </resources>
