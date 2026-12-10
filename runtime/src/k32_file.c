@@ -208,33 +208,41 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
         TM_INFO("[audio] sound language file request: %s (archive %s %s)",
                 base_name, fat, stat(fat, &fst) == 0 ? "present" : "missing");
     }
-    int fd = open(host, flags | O_CLOEXEC, 0644);
-    /* Russian text fallback for FC3 world and shared localization archives. */
-    if (fd < 0 && errno == ENOENT) {
-        const char *lang = getenv("AC_LANGUAGE");
-        const char *base = strrchr(host, '/');
-        base = base ? base + 1 : host;
-        if (lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru"))) {
-            const char *prefix = NULL;
-            if (!strncasecmp(base, "fc3_main_english.", 17)) prefix = "fc3_main_";
-            else if (!strncasecmp(base, "multicommon_english.", 20)) prefix = "multicommon_";
-            if (prefix) {
-                char alt[2048];
-                snprintf(alt, sizeof alt, "%s", host);
-                char *ab = strrchr(alt, '/'); ab = ab ? ab + 1 : alt;
-                const char *ext = strrchr(base, '.'); ext = ext ? ext + 1 : "dat";
-                snprintf(ab, sizeof alt - (size_t)(ab - alt), "%srussian.%s", prefix, ext);
-                int altfd = open(alt, flags | O_CLOEXEC, 0644);
-                if (altfd >= 0) {
-                    TM_INFO("[localization] archive fallback: %s -> %s", base, ab);
-                    fd = altfd;
+    /* Prefer the requested Russian text archive even when the English archive
+     * is also installed. The game may probe English as its generic archive name
+     * before it resolves the language-specific table; opening English first here
+     * silently defeats the launcher language selection on mixed-language depots.
+     * Only redirect read-only opens. Writes and missing-Russian cases retain the
+     * exact original Windows path semantics. */
+    int fd = -1;
+    const char *lang = getenv("AC_LANGUAGE");
+    const char *base = strrchr(host, '/');
+    base = base ? base + 1 : host;
+    if (!wr && lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru"))) {
+        const char *prefix = NULL;
+        if (!strncasecmp(base, "fc3_main_english.", 17)) prefix = "fc3_main_";
+        else if (!strncasecmp(base, "multicommon_english.", 20)) prefix = "multicommon_";
+        if (prefix) {
+            char alt[2048];
+            snprintf(alt, sizeof alt, "%s", host);
+            char *ab = strrchr(alt, '/'); ab = ab ? ab + 1 : alt;
+            const char *ext = strrchr(base, '.'); ext = ext ? ext + 1 : "dat";
+            snprintf(ab, sizeof alt - (size_t)(ab - alt), "%srussian.%s", prefix, ext);
+            struct stat ast;
+            if (stat(alt, &ast) == 0 && S_ISREG(ast.st_mode)) {
+                fd = open(alt, O_RDONLY | O_CLOEXEC, 0644);
+                if (fd >= 0) {
+                    TM_INFO("[localization] preferred Russian archive: %s -> %s", base, ab);
                     snprintf(host, sizeof host, "%s", alt);
                 } else {
-                    TM_WARN("[localization] Russian archive fallback unavailable for %s: %s", base, strerror(errno));
+                    TM_WARN("[localization] Russian archive open failed for %s: %s", alt, strerror(errno));
                 }
+            } else {
+                TM_WARN("[localization] Russian archive missing for %s; retaining original archive %s", base, alt);
             }
         }
     }
+    if (fd < 0) fd = open(host, flags | O_CLOEXEC, 0644);
     if (fd < 0) {
         uint32_t e = win_err(errno);
         if (errno == ENOENT) { char par[2048]; snprintf(par, sizeof par, "%s", host); char *s = strrchr(par, '/'); if (s) { *s = 0; if (stat(par, &st) != 0) e = 3; } }
