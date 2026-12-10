@@ -38,6 +38,7 @@ final class Launcher {
         String customDriverName();
         void copyLog();
         void exportLog();
+        void configureTouchControls();
         void quit();
     }
 
@@ -304,6 +305,7 @@ final class Launcher {
                     : S.t(R.string.btn_clear_jit);
             panel.addView(button(label, false, x -> { act.clearJitCache(); showSettings(); }));
         }
+        panel.addView(button(S.t(R.string.btn_touch_setup), false, x -> act.configureTouchControls()));
         panel.addView(button(S.t(R.string.btn_copy_log), false, x -> act.copyLog()));
         panel.addView(button(S.t(R.string.btn_export_log), false, x -> act.exportLog()));
         TextView note = text(S.t(R.string.settings_note), 12, DIM, false);
