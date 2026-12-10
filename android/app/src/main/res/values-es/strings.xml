@@ -71,4 +71,6 @@
     <string name="log_export_failed">"No se pudo exportar el registro: %1$s"</string>
     <string name="set_hud">"Contador de FPS"</string>
     <string name="set_hud_vals">"activado|desactivado"</string>
+    <string name="set_voice">"Idioma de las voces"</string>
+    <string name="set_voice_vals">"Auto (instalado)|Inglés|Alemán|Francés|Italiano|Español|Ruso"</string>
 </resources>
