@@ -192,21 +192,28 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
     size_t base_len = strlen(base_name);
     if (strcasestr(host, "/data_win32/") &&
         !strncasecmp(base_name, "sound_", 6) &&
-        base_len > 10 && !strcasecmp(base_name + base_len - 4, ".dat")) {
-        char fat[2100];
+        base_len > 10 &&
+        (!strcasecmp(base_name + base_len - 4, ".dat") ||
+         !strcasecmp(base_name + base_len - 4, ".fat"))) {
+        int is_dat = !strcasecmp(base_name + base_len - 4, ".dat");
+        char fat[2100], dat[2100];
         snprintf(fat, sizeof fat, "%.*s.fat", (int)(strlen(host) - 4), host);
-        struct stat fst;
-        if (stat(host, &st) != 0 && errno == ENOENT && stat(fat, &fst) == 0 && S_ISREG(fst.st_mode)) {
-            int marker = open(host, O_CREAT | O_WRONLY | O_CLOEXEC, 0644);
+        snprintf(dat, sizeof dat, "%.*s.dat", (int)(strlen(host) - 4), host);
+        struct stat fst, dst;
+        int fat_exists = stat(fat, &fst) == 0 && S_ISREG(fst.st_mode);
+        int dat_exists = stat(dat, &dst) == 0 && S_ISREG(dst.st_mode);
+        if (is_dat && !dat_exists && fat_exists) {
+            int marker = open(dat, O_CREAT | O_WRONLY | O_CLOEXEC, 0644);
             if (marker >= 0) {
                 close(marker);
+                dat_exists = 1;
                 TM_INFO("[audio] created missing language marker %s for %s", base_name, fat);
             } else {
-                TM_WARN("[audio] failed to create language marker %s: %s", host, strerror(errno));
+                TM_WARN("[audio] failed to create language marker %s: %s", dat, strerror(errno));
             }
         }
-        TM_INFO("[audio] sound language file request: %s (archive %s %s)",
-                base_name, fat, stat(fat, &fst) == 0 ? "present" : "missing");
+        TM_INFO("[audio] sound language file request: %s (archive=%s marker=%s)",
+                base_name, fat_exists ? "present" : "missing", dat_exists ? "present" : "missing");
     }
     /* Prefer the requested Russian text archive even when the English archive
      * is also installed. The game may probe English as its generic archive name
