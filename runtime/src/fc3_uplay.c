@@ -607,18 +607,17 @@ static void orbit_migrate_legacy(uint32_t prod, const char *base, const char *ta
 }
 
 static void orbit_saves_dir(uint32_t prod, char *out, size_t cap) {
-    char base[1024], product[32];
+    char base[1024];
     const char *env_dir = getenv("FC3_SAVES_DIR");
     if (env_dir && *env_dir) {
-        /* Explicit override is the complete saves root, not an Orbit parent. */
         snprintf(base, sizeof base, "%s", env_dir);
     } else {
+        /* g_user_dir is the app-private .../files/user directory. */
         snprintf(base, sizeof base,
                  "%s/Users/Player/Documents/My Games/Far Cry 3",
                  g_user_dir[0] ? g_user_dir : "/tmp/fc3-user");
     }
-    snprintf(product, sizeof product, "%u", prod);
-    snprintf(out, cap, "%s/%s", base, product);
+    snprintf(out, cap, "%s/%u", base, prod);
     orbit_mkdir_p(out);
     TM_INFO("orbit: saves directory prod=%u path=%s", prod, out);
 }
