@@ -185,6 +185,26 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
         tm_set_last_error(5); return 0xFFFFFFFFu;
     }
     if (flags & O_CREAT) mkdirs_parent(host);
+    /* An explicit voice selection must override even when the game's default archive
+     * exists; otherwise AC_VOICE would only work as a missing-file fallback. */
+    const char *voice_choice = getenv("AC_VOICE");
+    const char *voice_base = strrchr(host, '/'); voice_base = voice_base ? voice_base + 1 : host;
+    if (voice_choice && strlen(voice_choice) == 3 &&
+        !strncasecmp(voice_base, "DataPC_StreamedSounds", 21) &&
+        strlen(voice_base) == 30 && !strcasecmp(voice_base + 24, ".forge") &&
+        strncasecmp(voice_base + 21, voice_choice, 3)) {
+        char selected[2100];
+        size_t root = (size_t)(voice_base - host - 1);
+        struct stat vst;
+        snprintf(selected, sizeof selected, "%.*s/DataPC_StreamedSounds%s.forge", (int)root, host, voice_choice);
+        resolve_ci(selected, root);
+        if (stat(selected, &vst) == 0 && S_ISREG(vst.st_mode)) {
+            TM_INFO("[audio] AC_VOICE override: %s -> %s", voice_base, selected);
+            snprintf(host, sizeof host, "%s", selected);
+        } else {
+            TM_WARN("[audio] AC_VOICE=%s requested but archive is absent; keeping %s", voice_choice, voice_base);
+        }
+    }
     int fd = open(host, flags | O_CLOEXEC, 0644);
     /* FC3 voice archives are independent from text localization. AC_VOICE may pin a
      * three-letter archive suffix; otherwise choose a deterministic installed archive. */
