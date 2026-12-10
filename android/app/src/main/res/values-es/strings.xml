@@ -69,4 +69,10 @@
     <string name="log_exporting">"Exportando registro …"</string>
     <string name="log_exported">"Registro exportado para GitHub (%1$d KB)."</string>
     <string name="log_export_failed">"No se pudo exportar el registro: %1$s"</string>
+    <string name="btn_touch_setup">"CONFIGURAR CONTROLES TÁCTILES"</string>
+    <string name="touch_config_title">"Controles en pantalla"</string>
+    <string name="touch_size_value">"Tamaño de botones y palancas: %1$d%%"</string>
+    <string name="touch_opacity_value">"Opacidad de los controles: %1$d%%"</string>
+    <string name="touch_reset">"RESTABLECER"</string>
+    <string name="touch_done">"LISTO"</string>
 </resources>
