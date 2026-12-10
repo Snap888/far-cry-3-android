@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — Guest Thread Diagnostics (2026-12-10)
+
+- Added guest thread entry/return diagnostics with loaded-module name, module RVA, parameter, and x86 register state. This makes early-return paths in campaign/save-preview worker threads observable without changing their execution behavior.
+
 ## Unreleased — Orbit Save Enumeration Compatibility (2026-12-10)
 
 - Added a non-destructive compatibility mirror in the active Orbit product directory: successful saves are also exposed as `SaveNNN.sav` and indexed in `saves.ini`, while the existing numeric `<id>.sav` / `<id>.name` files remain intact.
