@@ -44,6 +44,7 @@ static void ensure_cmdline(void) {
         const char *extra = getenv("TM_CMDLINE");
         char buf[1024];
         snprintf(buf, sizeof buf, "%s%s%s", g_cmdline, extra ? " " : "", extra ? extra : "");
+        TM_INFO("[localization] guest command line: %s", buf);
         g_cmdline_a = tm_gstrdup(buf);
         g_cmdline_w = tm_gwstrdup_utf8(buf);
     }
