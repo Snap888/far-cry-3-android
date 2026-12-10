@@ -95,4 +95,10 @@
     <string name="touch_editor_save">Guardar diseño</string>
     <string name="touch_editor_done">Finalizar edición</string>
     <string name="touch_editor_open_after_start">Inicia el juego y toca el engranaje de la esquina superior derecha para editar los controles táctiles.</string>
+    <string name="set_voice_lang">Idioma de las voces</string>
+    <string name="overlay_exit_game">Salir del juego</string>
+    <string name="overlay_exit_confirm_title">¿Salir de Far Cry 3?</string>
+    <string name="overlay_exit_confirm_message">El juego y la aplicación se cerrarán. ¿Continuar?</string>
+    <string name="overlay_exit_cancel">Cancelar</string>
+    <string name="overlay_exit_confirm">Salir</string>
 </resources>
