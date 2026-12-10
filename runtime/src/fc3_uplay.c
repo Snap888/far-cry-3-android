@@ -118,6 +118,17 @@ static void shim_UPLAY_ACH_EarnAchievement(void) {
     RETC(1);
 }
 
+/* FC3 calls UPLAY_ACH_GetAchievements with scalar flags in ARG(0)/ARG(1)
+ * and output/context pointers in later arguments. The generic async-list
+ * shim treated ARG(0) as UPLAY_Overlapped*, which is actually 1 here and
+ * caused a write to guest address 0x1. Offline mode has no achievement
+ * catalogue; return failure so FC3 takes its existing empty/failure path.
+ * Do not touch any caller-owned pointers until the exact SDK ABI is needed. */
+static void shim_UPLAY_ACH_GetAchievements(void) {
+    TM_INFO("UPLAY_ACH_GetAchievements -> 0 (offline; no achievement list)");
+    RETC(0);
+}
+
 static void shim_UPLAY_PRODUCT_GetProductList(void) {
     /* UPLAY_PRODUCT_GetProductList(overlapped, outList, flags) -> empty list */
     uint32_t ov = ARG(0), out_list = ARG(1);
@@ -386,7 +397,7 @@ static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_USER_GetAccountIdUtf8),
     U(UPLAY_ACH_EarnAchievement),
     { "uplay_r1_loader.dll", "UPLAY_Init", shim_UPLAY_Init },
-    { "uplay_r1_loader.dll", "UPLAY_ACH_GetAchievements", shim_UPLAY_EmptyListAsync },
+    { "uplay_r1_loader.dll", "UPLAY_ACH_GetAchievements", shim_UPLAY_ACH_GetAchievements },
     { "uplay_r1_loader.dll", "UPLAY_USER_GetCredentials", shim_UPLAY_EmptyAsync },
     { "uplay_r1_loader.dll", "UPLAY_USER_GetCdKeys", shim_UPLAY_EmptyAsync },
     { "uplay_r1_loader.dll", "UPLAY_AVATAR_GetBitmap", shim_UPLAY_EmptyAsync },
