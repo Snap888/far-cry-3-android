@@ -6,6 +6,7 @@ on:
       - mod
       - resolution-fix
       - fix/savegame-localization-audio
+      - fix/upstream-language-audio
   workflow_dispatch:
     inputs:
       build_variant:
