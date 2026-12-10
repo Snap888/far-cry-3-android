@@ -69,7 +69,7 @@
     <string name="log_exporting">"Esportazione log …"</string>
     <string name="log_exported">"Log esportato per GitHub (%1$d KB)."</string>
     <string name="log_export_failed">"Impossibile esportare il log: %1$s"</string>
-    <string name="set_hud">"Contatore FPS"</string>
+    <string name="set_hud">"HUD prestazioni"</string>
     <string name="set_hud_vals">"attivo|disattivato"</string>
     <string name="set_voice">"Lingua del doppiaggio"</string>
     <string name="set_voice_vals">"Auto (installata)|Inglese|Tedesco|Francese|Italiano|Spagnolo|Russo"</string>
