@@ -75,4 +75,24 @@
     <string name="touch_opacity_value">"Opacité des commandes : %1$d%%"</string>
     <string name="touch_reset">"RÉINITIALISER"</string>
     <string name="touch_done">"TERMINÉ"</string>
+    <string name="overlay_settings">Paramètres de superposition</string>
+    <string name="overlay_editor">Modifier les commandes tactiles</string>
+    <string name="overlay_fps_on">HUD FPS : activé</string>
+    <string name="overlay_fps_off">HUD FPS : désactivé</string>
+    <string name="touch_editor_title">Éditeur des commandes tactiles</string>
+    <string name="touch_editor_hint">Déplacez les commandes · Sélectionnez-en une pour la configurer</string>
+    <string name="touch_editor_add">Ajouter une commande</string>
+    <string name="touch_editor_limit">Nombre maximal de commandes atteint</string>
+    <string name="touch_editor_select_delete">Sélectionnez une commande à supprimer</string>
+    <string name="touch_editor_select_size">Sélectionnez d’abord une commande</string>
+    <string name="touch_editor_behavior">Comportement du bouton</string>
+    <string name="touch_editor_hold">Maintenir</string>
+    <string name="touch_editor_toggle">Basculer</string>
+    <string name="touch_editor_size">Taille du bouton</string>
+    <string name="touch_editor_opacity">Opacité du bouton</string>
+    <string name="touch_editor_settings">Paramètres de la commande</string>
+    <string name="touch_editor_saved">Disposition des commandes enregistrée</string>
+    <string name="touch_editor_save">Enregistrer la disposition</string>
+    <string name="touch_editor_done">Terminer la modification</string>
+    <string name="touch_editor_open_after_start">Lancez le jeu, puis appuyez sur l’engrenage en haut à droite pour modifier les commandes tactiles.</string>
 </resources>
