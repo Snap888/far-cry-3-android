@@ -120,4 +120,12 @@
     <string name="saves_export_done">%1$s exporté.</string>
 
     <string name="touch_editor_hint">Faites glisser les boutons pour les déplacer. Sélectionnez-en un pour modifier sa taille.</string>
+    <string name="hud_settings_title">Paramètres HUD</string>
+    <string name="hud_fps">Compteur FPS</string>
+    <string name="hud_gpu">Charge GPU</string>
+    <string name="hud_cpu">Charge CPU</string>
+    <string name="hud_ram">Mémoire de l’application</string>
+    <string name="hud_battery">Niveau de batterie</string>
+    <string name="hud_temp">Température de la batterie</string>
+    <string name="hud_driver">Pilote Vulkan</string>
 </resources>
