@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <strings.h>
+#include <ctype.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -544,16 +545,128 @@ static void orbit_mkdir_p(const char *path) {
     mkdir(tmp, 0755);
 }
 
+/* Orbit R2 normally receives a numeric product id, but the PC release can
+ * override the on-disk save namespace through bin/orbit_api.ini:
+ *   [Orbit]
+ *   GameId = save_farcry3
+ * The Android shim used to ignore this setting and always wrote /orbit/<prod>.
+ * That made saves invisible to builds expecting the configured GameId folder.
+ */
+static void orbit_config_game_id(uint32_t prod, char *out, size_t cap) {
+    snprintf(out, cap, "%u", prod);
+    const char *game_dir = getenv("FC3_GAME_DIR");
+    if (!game_dir || !*game_dir) return;
+    char cfg[1200];
+    snprintf(cfg, sizeof cfg, "%s/bin/orbit_api.ini", game_dir);
+    FILE *f = fopen(cfg, "rb");
+    if (!f) {
+        snprintf(cfg, sizeof cfg, "%s/orbit_api.ini", game_dir);
+        f = fopen(cfg, "rb");
+    }
+    if (!f) {
+        TM_WARN("orbit: orbit_api.ini not found under %s; using product id %u", game_dir, prod);
+        return;
+    }
+    char line[512];
+    int in_orbit = 0;
+    while (fgets(line, sizeof line, f)) {
+        char *p = line;
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (*p == ';' || *p == '#' || !*p) continue;
+        if (*p == '[') {
+            char *end = strchr(p, ']');
+            if (end) {
+                *end = 0;
+                in_orbit = strcasecmp(p + 1, "Orbit") == 0;
+            }
+            continue;
+        }
+        if (!in_orbit) continue;
+        if (strncasecmp(p, "GameId", 6) != 0) continue;
+        p += 6;
+        while (*p && isspace((unsigned char)*p)) p++;
+        if (*p != '=') continue;
+        p++;
+        while (*p && isspace((unsigned char)*p)) p++;
+        char *end = p + strlen(p);
+        while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
+        if (*p == '"' || *p == '\'') {
+            char q = *p++;
+            char *qend = strchr(p, q);
+            if (qend) *qend = 0;
+        } else {
+            char *comment = strpbrk(p, ";#");
+            if (comment) {
+                *comment = 0;
+                end = p + strlen(p);
+                while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
+            }
+        }
+        size_t n = strlen(p);
+        int valid = n > 0 && n < cap;
+        for (size_t i = 0; i < n && valid; i++) {
+            unsigned char c = (unsigned char)p[i];
+            if (!(isalnum(c) || c == '_' || c == '-')) valid = 0;
+        }
+        if (valid && strcmp(p, ".") && strcmp(p, "..")) {
+            snprintf(out, cap, "%s", p);
+            TM_INFO("orbit: using GameId '%s' from %s", out, cfg);
+        } else {
+            TM_WARN("orbit: ignoring invalid GameId in %s", cfg);
+        }
+        break;
+    }
+    fclose(f);
+}
+
+/* One-time, non-destructive migration from the old numeric directory. */
+static void orbit_migrate_legacy(uint32_t prod, const char *base, const char *target, const char *game_id) {
+    char legacy[1200];
+    snprintf(legacy, sizeof legacy, "%s/%u", base, prod);
+    if (!strcmp(legacy, target) || !strcmp(game_id, "")) return;
+    DIR *d = opendir(legacy);
+    if (!d) return;
+    struct dirent *de;
+    unsigned copied = 0;
+    while ((de = readdir(d)) != NULL) {
+        size_t n = strlen(de->d_name);
+        if (n < 5 || (strcmp(de->d_name + n - 4, ".sav") && strcmp(de->d_name + n - 5, ".name"))) continue;
+        char src[1400], dst[1400];
+        snprintf(src, sizeof src, "%s/%s", legacy, de->d_name);
+        snprintf(dst, sizeof dst, "%s/%s", target, de->d_name);
+        struct stat st;
+        if (stat(dst, &st) == 0) continue;
+        FILE *in = fopen(src, "rb");
+        if (!in) continue;
+        FILE *outf = fopen(dst, "wb");
+        if (!outf) { fclose(in); continue; }
+        char buf[16384]; size_t nr;
+        int ok = 1;
+        while ((nr = fread(buf, 1, sizeof buf, in)) > 0) {
+            if (fwrite(buf, 1, nr, outf) != nr) { ok = 0; break; }
+        }
+        if (ferror(in)) ok = 0;
+        fflush(outf);
+        fclose(in); fclose(outf);
+        if (ok) copied++;
+        else unlink(dst);
+    }
+    closedir(d);
+    if (copied) TM_INFO("orbit: migrated %u legacy save file(s) from %s to %s", copied, legacy, target);
+}
+
 static void orbit_saves_dir(uint32_t prod, char *out, size_t cap) {
-    char base[1024];
+    char base[1024], game_id[160];
     const char *env_dir = getenv("FC3_SAVES_DIR");
     if (env_dir && *env_dir) {
         snprintf(base, sizeof base, "%s/orbit", env_dir);
     } else {
         snprintf(base, sizeof base, "%s/Saves", g_user_dir[0] ? g_user_dir : "/tmp/fc3-user");
     }
-    snprintf(out, cap, "%s/%u", base, prod);
+    orbit_config_game_id(prod, game_id, sizeof game_id);
+    snprintf(out, cap, "%s/%s", base, game_id);
     orbit_mkdir_p(out);
+    if (strcmp(game_id, "")) orbit_migrate_legacy(prod, base, out, game_id);
 }
 
 static void orbit_save_path(uint32_t prod, uint32_t id, const char *ext, char *out, size_t cap) {
