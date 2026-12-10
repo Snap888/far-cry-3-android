@@ -106,7 +106,7 @@
     <string name="overlay_editor">Editor dei controlli</string>
     <string name="overlay_analog">Stick e telecamera</string>
     <string name="btn_saves">IMPORTA / ESPORTA SALVATAGGI</string>
-    <string name="saves_info">I salvataggi (.sav) sono memorizzati nel profilo utente di Far Cry 2 dell\'app. Importa uno o più file oppure esporta un salvataggio nella memoria condivisa.</string>
+    <string name="saves_info">I salvataggi (.sav) sono memorizzati nel profilo utente di Far Cry 3 dell\'app. Importa uno o più file oppure esporta un salvataggio nella memoria condivisa.</string>
     <string name="saves_import">IMPORTA FILE .SAV</string>
     <string name="saves_export">ESPORTA FILE .SAV</string>
     <string name="saves_no_valid_files">Seleziona uno o più file .sav.</string>
