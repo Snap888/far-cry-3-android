@@ -1,6 +1,7 @@
 package ch.plum.fc3recomp;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -97,7 +98,9 @@ public class TouchPad extends View {
         setHapticFeedbackEnabled(true);
     }
 
-    private float stickRadius() { return getHeight() * 0.13f; }
+    private float controlScale() { return getContext().getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("touch_size", 100) / 100f; }
+    private int controlOpacity() { return getContext().getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("touch_opacity", 55); }
+    private float stickRadius() { return getHeight() * 0.13f * controlScale(); }
     private float tapSlop() { return Math.max(14f, getHeight() * 0.018f); }
     private boolean inStickZone(float x, float y) { return x < getWidth() * 0.42f && y > getHeight() * 0.42f; }
 
@@ -108,7 +111,7 @@ public class TouchPad extends View {
 
     private Btn hit(float x, float y) {
         for (Btn b : btns) {
-            float dx = x - b.cx, dy = y - b.cy, rr = b.r * 1.22f;
+            float dx = x - b.cx, dy = y - b.cy, rr = b.r * controlScale() * 1.22f;
             if (dx * dx + dy * dy <= rr * rr) return b;
         }
         return null;
@@ -241,14 +244,20 @@ public class TouchPad extends View {
 
     @Override protected void onDraw(Canvas c) {
         float h = getHeight();
+        float scale = controlScale();
+        int opacity = controlOpacity();
         for (Btn b : btns) {
             boolean on = b.pointer >= 0;
-            fill.setColor(on ? Color.argb(165, Color.red(b.color), Color.green(b.color), Color.blue(b.color)) : Color.argb(46, 255, 255, 255));
-            c.drawCircle(b.cx, b.cy, b.r, fill);
-            ring.setColor(Color.argb(on ? 235 : 125, Color.red(b.color), Color.green(b.color), Color.blue(b.color)));
-            c.drawCircle(b.cx, b.cy, b.r, ring);
-            text.setColor(Color.argb(on ? 255 : 210, 255, 255, 255));
-            text.setTextSize(h * (b.label.length() > 2 ? 0.024f : 0.038f));
+            int aFill = (on ? 165 : 46) * opacity / 100;
+            int aRing = (on ? 235 : 125) * opacity / 100;
+            int aText = (on ? 255 : 210) * opacity / 100;
+            float radius = b.r * scale;
+            fill.setColor(on ? Color.argb(aFill, Color.red(b.color), Color.green(b.color), Color.blue(b.color)) : Color.argb(aFill, 255, 255, 255));
+            c.drawCircle(b.cx, b.cy, radius, fill);
+            ring.setColor(Color.argb(aRing, Color.red(b.color), Color.green(b.color), Color.blue(b.color)));
+            c.drawCircle(b.cx, b.cy, radius, ring);
+            text.setColor(Color.argb(aText, 255, 255, 255));
+            text.setTextSize(h * scale * (b.label.length() > 2 ? 0.024f : 0.038f));
             c.drawText(b.label, b.cx, b.cy + text.getTextSize() * 0.36f, text);
         }
         if (stickPointer >= 0) {
@@ -261,8 +270,9 @@ public class TouchPad extends View {
         } else {
             // faint anchor circle showing where the left stick lives
             float r = stickRadius() * 0.85f, cx = h * 0.25f, cy = h * 0.78f;
-            ring.setColor(Color.argb(55, 255, 255, 255)); c.drawCircle(cx, cy, r, ring);
-            fill.setColor(Color.argb(45, 255, 255, 255)); c.drawCircle(cx, cy, r * 0.35f, fill);
+            int opacity = controlOpacity();
+            ring.setColor(Color.argb(55 * opacity / 100, 255, 255, 255)); c.drawCircle(cx, cy, r, ring);
+            fill.setColor(Color.argb(45 * opacity / 100, 255, 255, 255)); c.drawCircle(cx, cy, r * 0.35f, fill);
         }
     }
 }
