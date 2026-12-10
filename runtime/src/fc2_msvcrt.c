@@ -108,7 +108,23 @@ static void shim_terminate(void) { tm_fatal("MSVCR80!std::terminate() from %08X"
 static void shim__cexit(void) { RETC(0); }
 static void shim_exit(void) {
     int code = (int)ARG(0);
-    TM_INFO("MSVCR80!exit(%d) from %08X", code, g_cur_func);
+    /* Keep the guest return address and register/stack state before the host
+     * process terminates.  This distinguishes a deliberate game exit from a
+     * loader/entry-point failure and gives us the FC3.dll call site. */
+    uint32_t ret = g_esp ? rd32(g_esp) : 0;
+    TM_WARN("MSVCR80!exit(%d): caller=%08X function=%08X esp=%08X ebp=%08X eax=%08X ecx=%08X",
+            code, ret, g_cur_func, g_esp, g_ebp, g_eax, g_ecx);
+    if (g_esp) {
+        char words[512]; size_t used = 0;
+        for (int i = 0; i < 24; ++i) {
+            int n = snprintf(words + used, sizeof words - used, "%s%08X",
+                             i ? " " : "", rd32(g_esp + 4u * (uint32_t)i));
+            if (n < 0 || (size_t)n >= sizeof words - used) break;
+            used += (size_t)n;
+        }
+        TM_WARN("MSVCR80!exit stack[esp..+0x5c]: %s", words);
+    }
+    tm_dump_state("guest called MSVCR80!exit");
     g_guest_exit_code = code; g_guest_exit_requested = 1;
     fflush(stdout); fflush(stderr);
     _exit(code);

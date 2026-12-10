@@ -140,6 +140,15 @@ void tm_register_lifted_export(const char *dll_in, const char *name, recomp_func
     g_shims[k].data_va = 0;
     known_add(dll);
     pthread_mutex_unlock(&g_shim_mu);
+    /* The EXE's IAT is initially bound before bundled DLL exports are known.
+     * Its synthetic import slot resolves dynamically through this registry;
+     * log this late bind explicitly because FC3.dll!RunGame is the hand-off
+     * from the EXE into the game proper. */
+    if (!strcmp(dll, "fc3.dll") && !strcmp(name, "?RunGame@@YA_NPAUHINSTANCE__@@PBD@Z")) {
+        uint32_t va = tm_proc_address("FC3.dll", name);
+        TM_INFO("FC3 late export bind: %s -> %08X (EXE IAT thunk can now resolve)",
+                name, va);
+    }
 }
 
 void tm_register_data_import(const char *dll_in, const char *name, uint32_t guest_va) {
