@@ -215,6 +215,69 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
                 if (fd >= 0) { TM_INFO("voice archive %s is not installed: using %s", b, alt); snprintf(host, sizeof host, "%s", alt); }
             }
         }
+        /* Far Cry 3 language-specific .dat/.fat archives (e.g. multicommon_english.dat,
+         * sound_english.dat, fc3_main_english.dat): single-language retail/Russian/regional
+         * installs only carry their own language pack. Fall back to any installed language
+         * pack with the same prefix and extension in the same directory. */
+        if (fd < 0) {
+            size_t blen = strlen(b);
+            if (blen > 5 && (!strcasecmp(b + blen - 4, ".dat") || !strcasecmp(b + blen - 4, ".fat"))) {
+                const char *ext = b + blen - 4;
+                const char *us = NULL;
+                for (const char *p = b; p < ext; p++) if (*p == '_') us = p;
+                if (us && us > b) {
+                    static const char *const kLangs[] = {
+                        "english", "russian", "german", "french", "italian",
+                        "spanish", "polish", "czech", "japanese", "chinese",
+                        "dutch", "portuguese", "korean"
+                    };
+                    size_t lsz = (size_t)(ext - (us + 1));
+                    int is_lang = 0;
+                    for (unsigned li = 0; li < sizeof(kLangs) / sizeof(kLangs[0]); li++) {
+                        if (strlen(kLangs[li]) == lsz && !strncasecmp(us + 1, kLangs[li], lsz)) {
+                            is_lang = 1; break;
+                        }
+                    }
+                    if (is_lang) {
+                        size_t plen = (size_t)((us + 1) - b);
+                        char dir[2048], alt[2100];
+                        int dlen = (b > host) ? (int)(b - host - 1) : 0;
+                        snprintf(dir, sizeof dir, "%.*s", dlen, host);
+                        const char *pref_lang = getenv("AC_LANGUAGE");
+                        int found = 0;
+                        if (pref_lang && *pref_lang) {
+                            snprintf(alt, sizeof alt, "%s/%.*s%s%s", dir, (int)plen, b, pref_lang, ext);
+                            resolve_ci(alt, (size_t)dlen);
+                            found = stat(alt, &st) == 0;
+                        }
+                        if (!found) {
+                            DIR *d = opendir(dir); struct dirent *de;
+                            while (d && (de = readdir(d))) {
+                                size_t nlen = strlen(de->d_name);
+                                if (nlen > plen + 4 && !strncasecmp(de->d_name, b, plen) && !strcasecmp(de->d_name + nlen - 4, ext)) {
+                                    size_t dlsz = nlen - plen - 4;
+                                    for (unsigned li = 0; li < sizeof(kLangs) / sizeof(kLangs[0]); li++) {
+                                        if (strlen(kLangs[li]) == dlsz && !strncasecmp(de->d_name + plen, kLangs[li], dlsz)) {
+                                            snprintf(alt, sizeof alt, "%s/%s", dir, de->d_name);
+                                            found = 1; break;
+                                        }
+                                    }
+                                    if (found) break;
+                                }
+                            }
+                            if (d) closedir(d);
+                        }
+                        if (found) {
+                            fd = open(alt, flags | O_CLOEXEC, 0644);
+                            if (fd >= 0) {
+                                TM_INFO("language archive %s not installed: using %s", b, alt);
+                                snprintf(host, sizeof host, "%s", alt);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     if (fd < 0) {
         uint32_t e = win_err(errno);

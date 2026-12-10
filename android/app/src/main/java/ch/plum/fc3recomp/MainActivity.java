@@ -657,14 +657,35 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
 
+    private String detectGameLanguage() {
+        String pref = Launcher.get(prefs, "lang");
+        String prefLower = (pref != null && !pref.isEmpty()) ? pref.toLowerCase(java.util.Locale.ROOT) : "english";
+        File mcDir = new File(gameDir(), "data_win32/worlds/multicommon");
+        String[] files = mcDir.isDirectory() ? mcDir.list() : null;
+        if (files != null) {
+            for (String f : files) {
+                if (f.equalsIgnoreCase("multicommon_" + prefLower + ".dat")) return prefLower;
+            }
+            for (String f : files) {
+                String fl = f.toLowerCase(java.util.Locale.ROOT);
+                if (fl.startsWith("multicommon_") && fl.endsWith(".dat")) {
+                    String lang = fl.substring("multicommon_".length(), fl.length() - 4);
+                    if (!lang.equals("vistas") && !lang.isEmpty()) return lang;
+                }
+            }
+        }
+        return prefLower;
+    }
+
     private void ensureDefaultGamerProfile(File user) {
         try {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
             if (cfg.isFile() && cfg.length() > 100) return;
             dir.mkdirs();
+            String gameLang = detectGameLanguage();
             String xml = "<GamerProfile>\r\n"
-                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"english\" />\r\n"
+                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + gameLang + "\" />\r\n"
                 + "\t<RenderProfile MSAALevel=\"0\" AlphaToCoverage=\"0\" SSAOLevel=\"0\" SDSM=\"0\" ResolutionX=\"1280\" ResolutionY=\"720\" Quality=\"custom\" QualityEditor=\"editor_ps3\" Fullscreen=\"1\" Borderless=\"0\" UseD3D11=\"0\" D3D11MultithreadedRendering=\"0\" WidescreenLetterbox=\"0\" UseWidescreenFOV=\"1\" FOVScaleFactor=\"1\" EnableSubResolution=\"0\" SubResolutionX=\"960\" SubResolutionY=\"540\" VSync=\"0\" RefreshRate=\"60\" DisableMip0Loading=\"0\" GPUMaxBufferedFrames=\"1\" ShowFPS=\"0\" Brightness=\"1\" Contrast=\"1\" GammaRamp=\"1\" AllowAsynchShaderLoading=\"1\">\r\n"
                 + "\t\t<CustomQuality>\r\n"
                 + "\t\t\t<quality ResolutionX=\"1280\" ResolutionY=\"720\" EnvironmentQuality=\"medium\" AntiPortalQuality=\"default\" PortalQuality=\"medium\" PostFxQuality=\"low\" TextureQuality=\"medium\" TextureResolutionQuality=\"medium\" WaterQuality=\"medium\" DepthPassQuality=\"medium\" VegetationQuality=\"medium\" TerrainQuality=\"medium\" GeometryQuality=\"medium\" AmbientQuality=\"medium\" DeferredAmbientQuality=\"low\" ShadowQuality=\"low\" EditorQuality=\"\" Hdr=\"1\" HdrFP32=\"0\" ReflectionHdr=\"0\" EnableVertexBinding=\"1\" id=\"custom\" />\r\n"
