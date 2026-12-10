@@ -693,7 +693,7 @@ static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int rem
         TM_WARN("orbit: legacy saves index open failed path=%s errno=%d", tmp_path, errno);
         return;
     }
-    fprintf(idx, "[Saves]\\n");
+    fprintf(idx, "[Saves]\n");
     DIR *d = opendir(dir);
     if (d) {
         struct dirent *de;
@@ -709,7 +709,7 @@ static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int rem
 #if defined(__ANDROID__) || defined(__linux__)
             filetime += (uint64_t)st.st_mtim.tv_nsec / 100ULL;
 #endif
-            fprintf(idx, "Save%03u=%llu\\n", id, (unsigned long long)filetime);
+            fprintf(idx, "Save%03u=%llu\n", id, (unsigned long long)filetime);
         }
         closedir(d);
     }
