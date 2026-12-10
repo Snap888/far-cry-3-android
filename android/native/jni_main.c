@@ -47,12 +47,28 @@ static void on_signal(int sig, siginfo_t *si, void *uc) {
     uintptr_t a = (uintptr_t)si->si_addr, b = (uintptr_t)g_mem_base;
     char msg[256];
     uint32_t fn = tm_cpu_bound() ? g_cur_func : 0;      /* host-only threads have no guest state */
+    uint32_t module_base = fn ? tm_loaded_module_for_addr(fn) : 0;
+    const char *module_name = module_base ? tm_loaded_module_name(module_base) : NULL;
+    uint32_t ret0 = 0, ret1 = 0, ret2 = 0, ret3 = 0, ret4 = 0, ret5 = 0;
+    if (tm_cpu_bound() && g_esp >= 0x00100000u && g_esp < 0xF0000000u) {
+        ret0 = rd32(g_esp); ret1 = rd32(g_esp + 4); ret2 = rd32(g_esp + 8);
+        ret3 = rd32(g_esp + 12); ret4 = rd32(g_esp + 16); ret5 = rd32(g_esp + 20);
+    }
     if (a >= b && a < b + 0x100000000ull)
-        snprintf(msg, sizeof msg, "signal %d at guest address %08X in guest function %08X", sig, (unsigned)(a - b), fn);
+        snprintf(msg, sizeof msg, "signal %d at guest address %08X in %s+%08X (base=%08X)",
+                 sig, (unsigned)(a - b), module_name ? module_name : "guest", module_base ? fn - module_base : fn, module_base);
     else
-        snprintf(msg, sizeof msg, "signal %d at host address %p in guest function %08X", sig, si->si_addr, fn);
+        snprintf(msg, sizeof msg, "signal %d at host address %p in %s+%08X (base=%08X)",
+                 sig, si->si_addr, module_name ? module_name : "guest", module_base ? fn - module_base : fn, module_base);
     status_sink(msg);
     TM_ERR("CRASH: %s", msg);
+    TM_ERR("CRASH stack: %08X %08X %08X %08X %08X %08X", ret0, ret1, ret2, ret3, ret4, ret5);
+    for (uint32_t i = 0; i < 6; i++) {
+        uint32_t pc = i == 0 ? ret0 : i == 1 ? ret1 : i == 2 ? ret2 : i == 3 ? ret3 : i == 4 ? ret4 : ret5;
+        uint32_t mb = tm_loaded_module_for_addr(pc);
+        const char *mn = mb ? tm_loaded_module_name(mb) : NULL;
+        if (mn) TM_ERR("CRASH frame[%u]: %s+%08X (va=%08X)", i, mn, pc - mb, pc);
+    }
     tm_dump_state(msg);
     sleep(30);   /* keep the process (and status) visible for the UI poll */
     _exit(128 + sig);
