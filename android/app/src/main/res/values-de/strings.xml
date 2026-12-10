@@ -69,4 +69,10 @@
     <string name="imp_done">"Spieldaten importiert: %1$d Dateien, %2$.1f GB."</string>
     <string name="touch_high">"FEUER"</string>
     <string name="touch_lock">"ZIELEN"</string>
+    <string name="btn_touch_setup">"TOUCH-STEUERUNG EINRICHTEN"</string>
+    <string name="touch_config_title">"Bildschirmsteuerung"</string>
+    <string name="touch_size_value">"Größe der Tasten und Sticks: %1$d%%"</string>
+    <string name="touch_opacity_value">"Deckkraft der Steuerung: %1$d%%"</string>
+    <string name="touch_reset">"ZURÜCKSETZEN"</string>
+    <string name="touch_done">"FERTIG"</string>
 </resources>
