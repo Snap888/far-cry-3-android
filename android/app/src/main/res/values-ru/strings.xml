@@ -71,7 +71,7 @@
     <string name="imp_done">"Данные импортированы: файлов — %1$d, размер — %2$.1f ГБ."</string>
     <string name="touch_high">"ОГОНЬ"</string>
     <string name="touch_lock">"ПРИЦЕЛ"</string>
-    <string name="set_hud">"Счётчик FPS"</string>
+    <string name="set_hud">"HUD производительности"</string>
     <string name="set_hud_vals">"вкл.|выкл."</string>
 
     <string name="touch_editor_select_delete">Сначала выберите элемент на экране.</string>
