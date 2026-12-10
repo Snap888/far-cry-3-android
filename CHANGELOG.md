@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — FC3 Thread Context Diagnostics (2026-12-10)
+
+- Added a guarded dump of the shared FC3.dll thread-entry bytes at RVA 0x4C3E0 and the first 64 bytes of each worker context. This distinguishes the common entry stub from its per-thread task payload without changing worker execution.
+
 ## Unreleased — Guest Thread Diagnostics (2026-12-10)
 
 - Added guest thread entry/return diagnostics with loaded-module name, module RVA, parameter, and x86 register state. This makes early-return paths in campaign/save-preview worker threads observable without changing their execution behavior.
