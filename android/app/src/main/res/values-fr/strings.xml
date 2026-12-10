@@ -118,4 +118,6 @@
     <string name="saves_none_to_export">Aucun fichier .sav dans le dossier des sauvegardes.</string>
     <string name="saves_choose_export">Choisir une sauvegarde à exporter</string>
     <string name="saves_export_done">%1$s exporté.</string>
+
+    <string name="touch_editor_hint">Faites glisser les boutons pour les déplacer. Sélectionnez-en un pour modifier sa taille.</string>
 </resources>
