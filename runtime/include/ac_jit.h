@@ -24,7 +24,7 @@ int  ac_jit_clear_cache(const char *cache_dir);
 /* Exported by C runtime for Rust JIT callbacks */
 int  ac_jit_try_host(uint32_t va, uint32_t expected_ret, uint32_t *next_va);
 int  ac_jit_is_eh_va(uint32_t va);
-void ac_jit_fatal_unresolved(uint32_t va, uint32_t from) __attribute__((noreturn));
+void ac_jit_fatal_unresolved(uint32_t va, uint32_t from, uint32_t callsite) __attribute__((noreturn));
 void ac_jit_fatal_unimpl(uint32_t va, const char *desc) __attribute__((noreturn));
 
 /* C++ EH helper for Lazy JIT (runtime/src/eh.c) */
