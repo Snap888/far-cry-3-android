@@ -71,4 +71,10 @@
     <string name="imp_done">"Game data imported: %1$d files, %2$.1f GB."</string>
     <string name="touch_high">"FIRE"</string>
     <string name="touch_lock">"AIM"</string>
+    <string name="btn_touch_setup">"CONFIGURE TOUCH CONTROLS"</string>
+    <string name="touch_config_title">"On-screen controls"</string>
+    <string name="touch_size_value">"Button and stick size: %1$d%%"</string>
+    <string name="touch_opacity_value">"Control opacity: %1$d%%"</string>
+    <string name="touch_reset">"RESET"</string>
+    <string name="touch_done">"DONE"</string>
 </resources>
