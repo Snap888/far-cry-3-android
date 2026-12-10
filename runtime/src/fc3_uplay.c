@@ -6,6 +6,7 @@
 #define _GNU_SOURCE
 #include "tmrt.h"
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <stdint.h>
 #include <string.h>
@@ -563,63 +564,10 @@ static void orbit_mkdir_p(const char *path) {
  * "save_farcry3" deliberately converts to product id 0; it is NOT a folder
  * name. This matches the PC Orbit workaround and the game's own API calls.
  */
+/* FC3.dll passes the authoritative numeric product id (46). Do not
+ * reinterpret orbit_api.ini GameId strings or remap saves to product 0. */
 static void orbit_config_product_id(uint32_t prod, char *out, size_t cap) {
     snprintf(out, cap, "%u", prod);
-    const char *game_dir = getenv("FC3_GAME_DIR");
-    if (!game_dir || !*game_dir) return;
-    char cfg[1200];
-    snprintf(cfg, sizeof cfg, "%s/bin/orbit_api.ini", game_dir);
-    FILE *f = fopen(cfg, "rb");
-    if (!f) {
-        snprintf(cfg, sizeof cfg, "%s/orbit_api.ini", game_dir);
-        f = fopen(cfg, "rb");
-    }
-    if (!f) {
-        TM_WARN("orbit: orbit_api.ini not found under %s; using product id %u", game_dir, prod);
-        return;
-    }
-    char line[512];
-    int in_orbit = 0;
-    while (fgets(line, sizeof line, f)) {
-        char *p = line;
-        while (*p && isspace((unsigned char)*p)) p++;
-        if (*p == ';' || *p == '#' || !*p) continue;
-        if (*p == '[') {
-            char *end = strchr(p, ']');
-            if (end) { *end = 0; in_orbit = strcasecmp(p + 1, "Orbit") == 0; }
-            continue;
-        }
-        if (!in_orbit || strncasecmp(p, "GameId", 6) != 0) continue;
-        p += 6;
-        while (*p && isspace((unsigned char)*p)) p++;
-        if (*p++ != '=') continue;
-        while (*p && isspace((unsigned char)*p)) p++;
-        char *end = p + strlen(p);
-        while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
-        if (*p == '"' || *p == '\'') {
-            char q = *p++;
-            char *qend = strchr(p, q);
-            if (qend) *qend = 0;
-        } else {
-            char *comment = strpbrk(p, ";#");
-            if (comment) *comment = 0;
-            end = p + strlen(p);
-            while (end > p && isspace((unsigned char)end[-1])) *--end = 0;
-        }
-        int numeric = *p != 0;
-        for (char *q = p; *q; q++) if (!isdigit((unsigned char)*q)) numeric = 0;
-        if (numeric) {
-            unsigned long id = strtoul(p, NULL, 10);
-            if (id <= 0xFFFFFFFFul) snprintf(out, cap, "%lu", id);
-            else snprintf(out, cap, "0");
-        } else {
-            /* The classic workaround GameId=save_farcry3 maps to Orbit folder 0. */
-            snprintf(out, cap, "0");
-        }
-        TM_INFO("orbit: GameId='%s' in %s -> save product directory %s", p, cfg, out);
-        break;
-    }
-    fclose(f);
 }
 
 /* One-time, non-destructive migration from the old numeric directory. */
@@ -659,17 +607,20 @@ static void orbit_migrate_legacy(uint32_t prod, const char *base, const char *ta
 }
 
 static void orbit_saves_dir(uint32_t prod, char *out, size_t cap) {
-    char base[1024], game_id[160];
+    char base[1024], product[32];
     const char *env_dir = getenv("FC3_SAVES_DIR");
     if (env_dir && *env_dir) {
-        snprintf(base, sizeof base, "%s/orbit", env_dir);
+        /* Explicit override is the complete saves root, not an Orbit parent. */
+        snprintf(base, sizeof base, "%s", env_dir);
     } else {
-        snprintf(base, sizeof base, "%s/Saves", g_user_dir[0] ? g_user_dir : "/tmp/fc3-user");
+        snprintf(base, sizeof base,
+                 "%s/Users/Player/Documents/My Games/Far Cry 3",
+                 g_user_dir[0] ? g_user_dir : "/tmp/fc3-user");
     }
-    orbit_config_product_id(prod, game_id, sizeof game_id);
-    snprintf(out, cap, "%s/%s", base, game_id);
+    snprintf(product, sizeof product, "%u", prod);
+    snprintf(out, cap, "%s/%s", base, product);
     orbit_mkdir_p(out);
-    if (strcmp(game_id, "")) orbit_migrate_legacy(prod, base, out, game_id);
+    TM_INFO("orbit: saves directory prod=%u path=%s", prod, out);
 }
 
 static void orbit_save_path(uint32_t prod, uint32_t id, const char *ext, char *out, size_t cap) {
@@ -904,15 +855,36 @@ static void shim_SavegameWriter_Close(void) {
             char p[1200];
             orbit_save_path(w->prod, w->id, "sav", p, sizeof p);
             FILE *f = fopen(p, "wb");
-            if (f) { if (w->data && w->size) fwrite(w->data, 1, w->size, f); fclose(f); }
-            if (w->name_w[0]) {
+            size_t nw = 0;
+            int ok = 0;
+            if (f) {
+                if (w->size == 0) ok = 1;
+                else if (w->data) nw = fwrite(w->data, 1, w->size, f);
+                if (fflush(f) == 0 && nw == w->size && fsync(fileno(f)) == 0) ok = 1;
+                if (fclose(f) != 0) ok = 0;
+            }
+            if (!ok) {
+                TM_WARN("orbit: SavegameWriter::Close FAILED prod=%u id=%u path=%s wrote=%zu expected=%zu errno=%d",
+                        w->prod, w->id, p, nw, w->size, errno);
+                unlink(p);
+            } else {
+                TM_INFO("orbit: SavegameWriter::Close OK prod=%u id=%u path=%s bytes=%zu",
+                        w->prod, w->id, p, nw);
+            }
+            if (ok && w->name_w[0]) {
                 orbit_save_path(w->prod, w->id, "name", p, sizeof p);
                 FILE *nf = fopen(p, "wb");
-                if (nf) { fwrite(w->name_w, 2, 127, nf); fclose(nf); }
+                if (nf) {
+                    size_t nn = fwrite(w->name_w, 2, 127, nf);
+                    int name_ok = nn == 127 && fflush(nf) == 0;
+                    if (fclose(nf) != 0) name_ok = 0;
+                    if (!name_ok) TM_WARN("orbit: save name write failed path=%s", p);
+                } else {
+                    TM_WARN("orbit: save name open failed path=%s errno=%d", p, errno);
+                }
             }
-            TM_INFO("orbit: SavegameWriter::Close(prod=%u, id=%u, commit=1, bytes=%zu)", w->prod, w->id, w->size);
         }
-        free(w->data); w->data = NULL; w->used = 0;
+        free(w->data); w->data = NULL; w->size = w->cap = 0; w->used = 0;
     }
     RET(0, 1);
 }
