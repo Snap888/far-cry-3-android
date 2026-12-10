@@ -118,4 +118,6 @@
     <string name="saves_none_to_export">В папке сохранений не найдено файлов .sav.</string>
     <string name="saves_choose_export">Выберите сохранение для экспорта</string>
     <string name="saves_export_done">Экспортировано: %1$s.</string>
+
+    <string name="touch_editor_hint">Перетаскивайте кнопки для перемещения. Выберите кнопку, чтобы изменить её размер.</string>
 </resources>
