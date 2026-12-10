@@ -69,7 +69,7 @@
     <string name="log_exporting">"Exportation du journal …"</string>
     <string name="log_exported">"Journal exporté pour GitHub (%1$d Ko)."</string>
     <string name="log_export_failed">"Impossible d'exporter le journal : %1$s"</string>
-    <string name="set_hud">"Compteur FPS"</string>
+    <string name="set_hud">"HUD de performances"</string>
     <string name="set_hud_vals">"activé|désactivé"</string>
     <string name="set_voice">"Langue des voix"</string>
     <string name="set_voice_vals">"Auto (installée)|Anglais|Allemand|Français|Italien|Espagnol|Russe"</string>
