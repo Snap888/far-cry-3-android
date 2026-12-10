@@ -34,7 +34,7 @@ extern "C" {
     fn ac_jit_resolve_host_shim(va: u32, out_shim: *mut usize, out_export_va: *mut u32) -> i32;
     fn ac_jit_invoke_shim(fn_ptr: usize);
     fn ac_jit_is_eh_va(va: u32) -> i32;
-    fn ac_jit_fatal_unresolved(va: u32, from: u32) -> !;
+    fn ac_jit_fatal_unresolved(va: u32, from: u32, callsite: u32) -> !;
 }
 
 struct JitEngine {
@@ -161,7 +161,7 @@ impl JitEngine {
     }
 
     #[inline(always)]
-    unsafe fn run_loop(&self, cpu: *mut RecompCpu, mem_base: usize, target_va: u32, expected_ret: u32, first_unwrapped: bool) {
+    unsafe fn run_loop(&self, cpu: *mut RecompCpu, mem_base: usize, target_va: u32, expected_ret: u32, first_unwrapped: bool, callsite: u32) {
         let mut va = target_va;
         let mut unwrap_once = first_unwrapped;
 
@@ -173,7 +173,7 @@ impl JitEngine {
                     va = f(cpu, mem_base);
                     continue;
                 }
-                ac_jit_fatal_unresolved(va, (*cpu).c_cur_func);
+                ac_jit_fatal_unresolved(va, (*cpu).c_cur_func, callsite);
             }
 
             // Ultra-fast probe-0 path for compiled guest functions AND cached host shim trampolines.
@@ -219,7 +219,7 @@ impl JitEngine {
                 continue;
             }
 
-            ac_jit_fatal_unresolved(va, (*cpu).c_cur_func);
+            ac_jit_fatal_unresolved(va, (*cpu).c_cur_func, callsite);
         }
     }
 }
@@ -341,8 +341,9 @@ pub unsafe extern "C" fn ac_jit_call(
     mem_base: usize,
     target_va: u32,
     expected_ret: u32,
+    callsite: u32,
 ) {
-    engine().run_loop(cpu, mem_base, target_va, expected_ret, false);
+    engine().run_loop(cpu, mem_base, target_va, expected_ret, false, callsite);
 }
 
 /// Run an EH-wrapped function body (or catch continuation) without re-triggering `tm_eh_wrap`.
@@ -353,7 +354,7 @@ pub unsafe extern "C" fn ac_jit_run_unwrapped(
     target_va: u32,
     expected_ret: u32,
 ) {
-    engine().run_loop(cpu, mem_base, target_va, expected_ret, true);
+    engine().run_loop(cpu, mem_base, target_va, expected_ret, true, 0);
 }
 
 /// Query JIT statistics for live UI progress display.
