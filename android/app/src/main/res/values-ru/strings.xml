@@ -31,6 +31,8 @@
     <string name="btn_pick_zip">"ВЫБРАТЬ ZIP-ФАЙЛ"</string>
     <string name="setting_line">"%1$s:  %2$s"</string>
     <string name="set_lang">"Язык"</string>
+    <string name="set_voice">"Язык озвучки"</string>
+    <string name="set_voice_vals">"Авто (установленная)|Английский|Немецкий|Французский|Итальянский|Испанский|Русский"</string>
     <string name="set_fps">"Частота кадров"</string>
     <string name="set_fps_vals">"60 кадр/с (рекомендуется)|30 кадр/с (экономия батареи)"</string>
     <string name="set_touch">"Сенсорное управление"</string>
