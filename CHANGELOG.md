@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Orbit Save Enumeration Compatibility (2026-12-10)
+
+- Added a non-destructive compatibility mirror in the active Orbit product directory: successful saves are also exposed as `SaveNNN.sav` and indexed in `saves.ini`, while the existing numeric `<id>.sav` / `<id>.name` files remain intact.
+- Removing a save also removes its legacy mirror and rebuilds the index.
+- This addresses a format mismatch found during diagnostics; actual in-game Continue/Load visibility still requires device-side verification.
+
 ## v0.1.1-lazy — XAudio2.7 / DARE Audio, Echo Fix & AAudio Fallback (2026-12-09)
 
 - **Fixed Silent / Broken In-Game Audio (`runtime/src/fc3_xaudio2.c`):**
