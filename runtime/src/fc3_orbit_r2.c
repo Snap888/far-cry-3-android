@@ -53,11 +53,13 @@ static void shim_OrbitClient_GetSavegameList(void) {
 }
 static void shim_OrbitClient_GetSavegameWriter(void) {
     TM_INFO("Orbit R2: savegame-writer request ignored pending listener ABI");
-    RET(0, 4);
+    /* thiscall signature has five stack arguments: I, listener*, I, I, bool. */
+    RET(0, 5);
 }
 static void shim_OrbitClient_GetSavegameReader(void) {
     TM_INFO("Orbit R2: savegame-reader request ignored pending listener ABI");
-    RET(0, 3);
+    /* thiscall signature has four stack arguments: I, listener*, I, I. */
+    RET(0, 4);
 }
 static void shim_SavegameInfo_GetSize(void) { RET(0, 0); }
 static void shim_SavegameInfo_GetSavegameId(void) { RET(0, 0); }
