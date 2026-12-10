@@ -30,7 +30,6 @@ public class TouchPad extends View {
         void onPad(int buttons, int lt, int rt, int lx, int ly, int rx, int ry);
         void onKey(int vk, boolean down);
         void onCameraMouse(float dx, float dy);
-        void onTap(float nx, float ny);
     }
 
     static final int DUP = 0x0001, DDOWN = 0x0002, DLEFT = 0x0004, DRIGHT = 0x0008,
@@ -240,10 +239,7 @@ public class TouchPad extends View {
             case MotionEvent.ACTION_POINTER_UP:
             case MotionEvent.ACTION_CANCEL:
                 if (act == MotionEvent.ACTION_CANCEL) { reset(); break; }
-                if (id == pendingPointer) {
-                    pendingPointer = -1;
-                    if (getWidth() > 0 && getHeight() > 0) listener.onTap(e.getX(idx) / getWidth(), e.getY(idx) / getHeight());
-                }
+                if (id == pendingPointer) pendingPointer = -1;
                 if (id == stickPointer) stickPointer = -1;
                 if (id == camPointer) { camPointer = -1; if (!aimAssistInput) camDx = camDy = 0; }
                 if (id == fireAimPointer) { fireAimPointer = -1; if (camPointer < 0 && !aimAssistInput) camDx = camDy = 0; }
