@@ -119,4 +119,6 @@
     <string name="saves_none_to_export">Im Spielstandordner wurden keine .sav-Dateien gefunden.</string>
     <string name="saves_choose_export">Spielstand zum Exportieren wählen</string>
     <string name="saves_export_done">%1$s exportiert.</string>
+
+    <string name="touch_editor_hint">Ziehe Tasten zum Verschieben. Wähle eine Taste und ändere dann ihre Größe.</string>
 </resources>
