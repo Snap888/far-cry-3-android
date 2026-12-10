@@ -123,4 +123,12 @@
     <string name="saves_export_done">Exported %1$s.</string>
 
     <string name="touch_editor_hint">Drag buttons to move them. Select one, then use size controls.</string>
+    <string name="hud_settings_title">HUD settings</string>
+    <string name="hud_fps">FPS counter</string>
+    <string name="hud_gpu">GPU load</string>
+    <string name="hud_cpu">CPU load</string>
+    <string name="hud_ram">Application RAM</string>
+    <string name="hud_battery">Battery level</string>
+    <string name="hud_temp">Battery temperature</string>
+    <string name="hud_driver">Vulkan driver</string>
 </resources>
