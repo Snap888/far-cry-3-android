@@ -7,6 +7,7 @@ on:
       - resolution-fix
       - fix/savegame-localization-audio
       - feature/touch-controls-save-transfer
+      - fix/controls-localization-audio
   workflow_dispatch:
     inputs:
       build_variant:
