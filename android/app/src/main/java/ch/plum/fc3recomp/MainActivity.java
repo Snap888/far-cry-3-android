@@ -844,7 +844,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (!envs.contains(";TM_CMDLINE=")) nativeSetEnv("TM_CMDLINE", "-language " + gameLanguageArgument(uiLanguage) + " -language=" + gameLanguageArgument(uiLanguage));
         String voiceLang = Launcher.get(prefs, "voice");
         String selectedVoice = soundProfileLanguage(voiceLang, uiLanguage);
-        ensureVoiceLanguageMarker(gameDir(), selectedVoice);
+        verifyVoiceLanguageArchive(gameDir(), selectedVoice);
         logLocalizationAssets(gameDir(), uiLanguage, selectedVoice);
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
@@ -880,23 +880,24 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     }
 
-    private void ensureVoiceLanguageMarker(File root, String language) {
+    private void verifyVoiceLanguageArchive(File root, String language) {
         if (root == null || language == null || language.isEmpty()) return;
         File data = new File(root, "data_win32");
-        File archive = new File(data, "sound_" + language + ".fat");
-        File marker = new File(data, "sound_" + language + ".dat");
-        if (!archive.isFile()) {
-            Log.w(TAG, "voice archive not installed: " + archive.getName());
+        File fat = new File(data, "sound_" + language + ".fat");
+        File dat = new File(data, "sound_" + language + ".dat");
+        if (dat.isFile() && dat.length() == 0) {
+            // Ubisoft .fat/.dat archives are a data pair; an empty .dat is not a valid marker.
+            if (dat.delete()) Log.w(TAG, "removed invalid zero-byte voice archive: " + dat.getName());
+        }
+        if (!fat.isFile() || !dat.isFile() || dat.length() == 0) {
+            Log.w(TAG, "[audio] voice archive pair incomplete for " + language
+                    + ": fatExists=" + fat.isFile() + " datExists=" + dat.isFile()
+                    + " datBytes=" + (dat.isFile() ? dat.length() : 0)
+                    + ". Import the original sound_" + language + ".fat and sound_" + language + ".dat files.");
             return;
         }
-        if (!marker.exists()) {
-            try {
-                data.mkdirs();
-                if (marker.createNewFile()) Log.i(TAG, "created empty voice-language marker: " + marker.getName());
-            } catch (Exception e) {
-                Log.w(TAG, "cannot create voice-language marker " + marker.getName(), e);
-            }
-        }
+        Log.i(TAG, "[audio] voice archive pair ready: " + fat.getName() + " (" + fat.length()
+                + " bytes), " + dat.getName() + " (" + dat.length() + " bytes)");
     }
 
     private void logLocalizationAssets(File root, String uiLanguage, String voiceLanguage) {
