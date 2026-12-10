@@ -118,7 +118,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
     };
     private static void appendHudLine(StringBuilder out, String key, String value) {
-        if (out.length() > 0) out.append('\\n');
+        if (out.length() > 0) out.append('\n');
         out.append(key).append(' ').append(value == null || value.isEmpty() ? "N/A" : value);
     }
     private String readCpuLoad() {
@@ -143,8 +143,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         };
         for (String path : paths) {
             try {
-                String raw = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(path)),
-                        java.nio.charset.StandardCharsets.US_ASCII).trim();
+                String raw;
+                try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.FileReader(path))) {
+                    raw = reader.readLine();
+                }
+                if (raw == null) continue;
+                raw = raw.trim();
                 String[] p = raw.split("[\\s,]+");
                 if (p.length >= 2) {
                     double busy = Double.parseDouble(p[0]), total = Double.parseDouble(p[1]);
