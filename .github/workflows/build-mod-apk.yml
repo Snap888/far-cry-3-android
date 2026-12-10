@@ -6,6 +6,7 @@ on:
       - mod
       - resolution-fix
       - fix/savegame-localization-audio
+      - feature/touch-controls-save-transfer
   workflow_dispatch:
     inputs:
       build_variant:
