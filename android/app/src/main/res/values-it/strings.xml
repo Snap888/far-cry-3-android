@@ -75,4 +75,24 @@
     <string name="touch_opacity_value">"Opacità dei comandi: %1$d%%"</string>
     <string name="touch_reset">"RIPRISTINA"</string>
     <string name="touch_done">"FATTO"</string>
+    <string name="overlay_settings">Impostazioni overlay</string>
+    <string name="overlay_editor">Modifica comandi touch</string>
+    <string name="overlay_fps_on">HUD FPS: attivo</string>
+    <string name="overlay_fps_off">HUD FPS: disattivato</string>
+    <string name="touch_editor_title">Editor comandi touch</string>
+    <string name="touch_editor_hint">Trascina i comandi · Seleziona un comando per configurarlo</string>
+    <string name="touch_editor_add">Aggiungi comando</string>
+    <string name="touch_editor_limit">Numero massimo di comandi raggiunto</string>
+    <string name="touch_editor_select_delete">Seleziona un comando da eliminare</string>
+    <string name="touch_editor_select_size">Seleziona prima un comando</string>
+    <string name="touch_editor_behavior">Comportamento pulsante</string>
+    <string name="touch_editor_hold">Tieni premuto</string>
+    <string name="touch_editor_toggle">Attiva/disattiva</string>
+    <string name="touch_editor_size">Dimensione pulsante</string>
+    <string name="touch_editor_opacity">Opacità pulsante</string>
+    <string name="touch_editor_settings">Impostazioni comando</string>
+    <string name="touch_editor_saved">Layout dei comandi salvato</string>
+    <string name="touch_editor_save">Salva layout</string>
+    <string name="touch_editor_done">Termina modifica</string>
+    <string name="touch_editor_open_after_start">Avvia il gioco, quindi tocca l’ingranaggio in alto a destra per modificare i comandi touch.</string>
 </resources>
