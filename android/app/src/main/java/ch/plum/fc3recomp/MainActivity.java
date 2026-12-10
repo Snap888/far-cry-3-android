@@ -667,6 +667,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String voiceLang = Launcher.get(prefs, "voice");
         String selectedVoice = soundProfileLanguage(voiceLang, uiLanguage);
         ensureVoiceLanguageMarker(gameDir(), selectedVoice);
+        logLocalizationAssets(gameDir(), uiLanguage, selectedVoice);
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
         if ("custom".equals(drvMode) && customDrivers.hasInstalled()) {
@@ -717,6 +718,26 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             } catch (Exception e) {
                 Log.w(TAG, "cannot create voice-language marker " + marker.getName(), e);
             }
+        }
+    }
+
+    private void logLocalizationAssets(File root, String uiLanguage, String voiceLanguage) {
+        if (root == null) return;
+        File data = new File(root, "data_win32");
+        String[] names = {
+            "fc3_main_russian.fat", "fc3_main_russian.dat",
+            "multicommon_russian.fat", "multicommon_russian.dat",
+            "sound_russian.fat", "sound_russian.dat",
+            "fc3_main_english.fat", "fc3_main_english.dat",
+            "multicommon_english.fat", "multicommon_english.dat"
+        };
+        Log.i(TAG, "[localization] selected UI language=" + uiLanguage
+                + " commandLine=-language=" + gameLanguageArgument(uiLanguage)
+                + " voice=" + voiceLanguage);
+        for (String name : names) {
+            File f = new File(data, name);
+            Log.i(TAG, "[localization] asset " + name + " exists=" + f.isFile()
+                    + " bytes=" + (f.isFile() ? f.length() : 0));
         }
     }
 
