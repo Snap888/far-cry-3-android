@@ -2286,14 +2286,16 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.b.seal_block(tail_blk);
                 let gv_t = self.helper_gv(HelperId::CallGuest);
                 let fptr_t = self.b.ins().symbol_value(types::I64, gv_t);
-                self.b.ins().call_indirect(self.sig_call_guest, fptr_t, &[self.cpu, self.mem_base, got_ret, ret_v]);
+                let callsite = self.b.ins().iconst(types::I32, ins.ip() as i64);
+                self.b.ins().call_indirect(self.sig_call_guest, fptr_t, &[self.cpu, self.mem_base, got_ret, ret_v, callsite]);
                 self.b.ins().jump(cont_blk, &[]);
 
                 self.b.switch_to_block(slow_blk);
                 self.b.seal_block(slow_blk);
                 let gv = self.helper_gv(HelperId::CallGuest);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_call_guest, fptr, &[self.cpu, self.mem_base, target_v, ret_v]);
+                let callsite = self.b.ins().iconst(types::I32, ins.ip() as i64);
+                self.b.ins().call_indirect(self.sig_call_guest, fptr, &[self.cpu, self.mem_base, target_v, ret_v, callsite]);
                 self.b.ins().jump(cont_blk, &[]);
 
                 self.b.switch_to_block(cont_blk);
@@ -2799,7 +2801,7 @@ pub fn compile_function_for_isa(
             b.import_signature(s)
         };
 
-        let sig_call_guest = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32], None);
+        let sig_call_guest = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32, types::I32], None);
         let sig_jit_fn = mk_sig(&mut b, &[types::I64, types::I64], Some(types::I32));
         let sig_div32 = mk_sig(&mut b, &[types::I64, types::I32, types::I32, types::I32], None);
         let sig_mul_ext = mk_sig(&mut b, &[types::I64, types::I32, types::I32, types::I32], Some(types::I32));
