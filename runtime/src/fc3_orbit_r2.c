@@ -53,10 +53,21 @@ static void log_listener(const char *kind, uint32_t listener) {
         return;
     }
     uint32_t vt = rd32(listener);
-    TM_INFO("Orbit R2: %s listener=%08X vtable=%08X", kind, listener, vt);
+    TM_INFO("Orbit R2: %s listener=%08X vtable=%08X return=%08X",
+            kind, listener, vt, rd32(g_esp));
     for (int i = 0; i < 8; i++) {
         uint32_t fn = rd32(vt + (uint32_t)i * 4);
-        TM_INFO("Orbit R2: %s listener vtable[%d]=%08X", kind, i, fn);
+        uint32_t module = tm_loaded_module_for_addr(fn);
+        const char *module_name = module ? tm_loaded_module_name(module) : NULL;
+        if (module) {
+            const uint8_t *code = (const uint8_t *)G2H(fn);
+            TM_INFO("Orbit R2: %s listener vtable[%d]=%08X module=%s+%08X bytes=%02X %02X %02X %02X %02X %02X %02X %02X",
+                    kind, i, fn, module_name ? module_name : "?", fn - module,
+                    code[0], code[1], code[2], code[3], code[4], code[5], code[6], code[7]);
+        } else {
+            TM_INFO("Orbit R2: %s listener vtable[%d]=%08X (not in loaded module)",
+                    kind, i, fn);
+        }
     }
 }
 static void shim_OrbitClient_GetSavegameList(void) {
