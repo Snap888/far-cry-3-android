@@ -713,6 +713,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         String detectedLang = detectGameLanguage();
+        String voiceLang = detectVoiceLanguage(detectedLang);
+        Log.i(TAG, "Game text language=" + detectedLang + ", voice language=" + voiceLang);
         if (!envs.contains(";AC_LANGUAGE=")) {
             String cap = detectedLang.isEmpty() ? Launcher.get(prefs, "lang")
                     : Character.toUpperCase(detectedLang.charAt(0)) + detectedLang.substring(1);
@@ -763,6 +765,29 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         return prefLower;
     }
 
+    /** Voice-over language is independent from menu/subtitle language. FC3 stores it in SoundProfile. */
+    private String detectVoiceLanguage(String fallback) {
+        String requested = Launcher.get(prefs, "voice_lang");
+        if (requested == null || requested.trim().isEmpty()) requested = fallback;
+        requested = requested.toLowerCase(java.util.Locale.ROOT);
+        if (hasVoiceArchive(requested)) return requested;
+        if (fallback != null && !fallback.isEmpty() && hasVoiceArchive(fallback)) return fallback;
+        Log.w(TAG, "Requested voice archive not found: " + requested + "; using " + fallback);
+        return fallback == null || fallback.isEmpty() ? "english" : fallback;
+    }
+
+    private boolean hasVoiceArchive(String langLower) {
+        File data = new File(gameDir(), "data_win32");
+        String[] names = data.isDirectory() ? data.list() : null;
+        if (names == null) return false;
+        String stem = "sound_" + langLower;
+        for (String name : names) {
+            String n = name.toLowerCase(java.util.Locale.ROOT);
+            if (n.equals(stem + ".dat") || n.equals(stem + ".fat") || n.equals(stem + ".pak")) return true;
+        }
+        return false;
+    }
+
     private boolean hasLanguageArchive(String langLower) {
         File mcDir = new File(gameDir(), "data_win32/worlds/multicommon");
         String[] files = mcDir.isDirectory() ? mcDir.list() : null;
@@ -779,6 +804,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
             String gameLang = detectGameLanguage();
+            String voiceLang = detectVoiceLanguage(gameLang);
             if (cfg.isFile() && cfg.length() > 100) {
                 /* Repair stale Language="english" (or uninstalled language) in upgraded profiles */
                 byte[] raw = new byte[(int) Math.min(cfg.length(), 65536)];
@@ -790,12 +816,12 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                                 .compile("Language=\"([^\"]+)\"").matcher(cur);
                         if (m.find()) {
                             String curLang = m.group(1).toLowerCase(java.util.Locale.ROOT);
-                            if (!curLang.equals(gameLang) && (hasLanguageArchive(gameLang) || !hasLanguageArchive(curLang))) {
-                                String fixed = cur.replaceFirst("Language=\"[^\"]+\"", "Language=\"" + gameLang + "\"");
+                            if (!curLang.equals(voiceLang)) {
+                                String fixed = cur.replaceFirst("Language=\"[^\"]+\"", "Language=\"" + voiceLang + "\"");
                                 try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
                                     out.write(fixed.getBytes("UTF-8"));
                                 }
-                                Log.i(TAG, "Updated GamerProfile.xml Language: " + curLang + " -> " + gameLang);
+                                Log.i(TAG, "Updated GamerProfile.xml voice language: " + curLang + " -> " + voiceLang);
                             }
                         }
                     }
@@ -804,7 +830,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             }
             dir.mkdirs();
             String xml = "<GamerProfile>\r\n"
-                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + gameLang + "\" />\r\n"
+                + "\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" MicEnabled=\"0\" IncomingVoiceEnabled=\"0\" Language=\"" + voiceLang + "\" />\r\n"
                 + "\t<RenderProfile MSAALevel=\"0\" AlphaToCoverage=\"0\" SSAOLevel=\"0\" SDSM=\"0\" ResolutionX=\"1280\" ResolutionY=\"720\" Quality=\"custom\" QualityEditor=\"editor_ps3\" Fullscreen=\"1\" Borderless=\"0\" UseD3D11=\"0\" D3D11MultithreadedRendering=\"0\" WidescreenLetterbox=\"0\" UseWidescreenFOV=\"1\" FOVScaleFactor=\"1\" EnableSubResolution=\"0\" SubResolutionX=\"960\" SubResolutionY=\"540\" VSync=\"0\" RefreshRate=\"60\" DisableMip0Loading=\"0\" GPUMaxBufferedFrames=\"1\" ShowFPS=\"0\" Brightness=\"1\" Contrast=\"1\" GammaRamp=\"1\" AllowAsynchShaderLoading=\"1\">\r\n"
                 + "\t\t<CustomQuality>\r\n"
                 + "\t\t\t<quality ResolutionX=\"1280\" ResolutionY=\"720\" EnvironmentQuality=\"medium\" AntiPortalQuality=\"default\" PortalQuality=\"medium\" PostFxQuality=\"low\" TextureQuality=\"medium\" TextureResolutionQuality=\"medium\" WaterQuality=\"medium\" DepthPassQuality=\"medium\" VegetationQuality=\"medium\" TerrainQuality=\"medium\" GeometryQuality=\"medium\" AmbientQuality=\"medium\" DeferredAmbientQuality=\"low\" ShadowQuality=\"low\" EditorQuality=\"\" Hdr=\"1\" HdrFP32=\"0\" ReflectionHdr=\"0\" EnableVertexBinding=\"1\" id=\"custom\" />\r\n"
@@ -861,12 +887,21 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private void showOverlaySettings() {
         String fpsLabel = S.t(prefs.getBoolean("hud_fps_enabled", true) ? R.string.overlay_fps_on : R.string.overlay_fps_off);
         new android.app.AlertDialog.Builder(this).setTitle(S.t(R.string.overlay_settings))
-                .setItems(new String[] { S.t(R.string.overlay_editor), fpsLabel }, (d, which) -> {
+                .setItems(new String[] { S.t(R.string.overlay_editor), fpsLabel, S.t(R.string.overlay_exit_game) }, (d, which) -> {
                     if (which == 0) showTouchEditor();
-                    else {
+                    else if (which == 1) {
                         boolean enabled = !prefs.getBoolean("hud_fps_enabled", true);
                         prefs.edit().putBoolean("hud_fps_enabled", enabled).apply();
                         android.widget.Toast.makeText(this, S.t(enabled ? R.string.overlay_fps_on : R.string.overlay_fps_off), android.widget.Toast.LENGTH_SHORT).show();
+                    } else {
+                        new android.app.AlertDialog.Builder(this)
+                                .setTitle(S.t(R.string.overlay_exit_confirm_title))
+                                .setMessage(S.t(R.string.overlay_exit_confirm_message))
+                                .setNegativeButton(S.t(R.string.overlay_exit_cancel), null)
+                                .setPositiveButton(S.t(R.string.overlay_exit_confirm), (dialog, whichButton) -> {
+                                    finishAndRemoveTask();
+                                    android.os.Process.killProcess(android.os.Process.myPid());
+                                }).show();
                     }
                 }).show();
     }
