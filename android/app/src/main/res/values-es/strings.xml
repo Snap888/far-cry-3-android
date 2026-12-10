@@ -75,4 +75,24 @@
     <string name="touch_opacity_value">"Opacidad de los controles: %1$d%%"</string>
     <string name="touch_reset">"RESTABLECER"</string>
     <string name="touch_done">"LISTO"</string>
+    <string name="overlay_settings">Ajustes de superposición</string>
+    <string name="overlay_editor">Editar controles táctiles</string>
+    <string name="overlay_fps_on">HUD FPS: activado</string>
+    <string name="overlay_fps_off">HUD FPS: desactivado</string>
+    <string name="touch_editor_title">Editor de controles táctiles</string>
+    <string name="touch_editor_hint">Arrastra los controles · Selecciona uno para configurarlo</string>
+    <string name="touch_editor_add">Añadir control</string>
+    <string name="touch_editor_limit">Se alcanzó el máximo de controles</string>
+    <string name="touch_editor_select_delete">Selecciona un control para eliminar</string>
+    <string name="touch_editor_select_size">Selecciona primero un control</string>
+    <string name="touch_editor_behavior">Comportamiento del botón</string>
+    <string name="touch_editor_hold">Mantener</string>
+    <string name="touch_editor_toggle">Alternar</string>
+    <string name="touch_editor_size">Tamaño del botón</string>
+    <string name="touch_editor_opacity">Opacidad del botón</string>
+    <string name="touch_editor_settings">Ajustes del control</string>
+    <string name="touch_editor_saved">Diseño de controles guardado</string>
+    <string name="touch_editor_save">Guardar diseño</string>
+    <string name="touch_editor_done">Finalizar edición</string>
+    <string name="touch_editor_open_after_start">Inicia el juego y toca el engranaje de la esquina superior derecha para editar los controles táctiles.</string>
 </resources>
