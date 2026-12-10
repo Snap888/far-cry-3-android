@@ -223,29 +223,47 @@ static uint32_t open_file(const char *winpath, uint32_t access, uint32_t disp, u
      * exact original Windows path semantics. */
     int fd = -1;
     const char *lang = getenv("AC_LANGUAGE");
+    const char *voice = getenv("AC_VOICE_LANGUAGE");
     const char *base = strrchr(host, '/');
     base = base ? base + 1 : host;
-    if (!wr && lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru"))) {
+    if (!wr && strcasestr(host, "/data_win32/")) {
         const char *prefix = NULL;
-        if (!strncasecmp(base, "fc3_main_english.", 17)) prefix = "fc3_main_";
-        else if (!strncasecmp(base, "multicommon_english.", 20)) prefix = "multicommon_";
-        if (prefix) {
+        const char *target = NULL;
+        const char *selected = NULL;
+        const char *ext = strrchr(base, '.'); ext = ext ? ext + 1 : "dat";
+        if (lang && (!strcasecmp(lang, "Russian") || !strcasecmp(lang, "ru"))) {
+            if (!strncasecmp(base, "fc3_main_english.", 17) ||
+                !strncasecmp(base, "fc3_main.", 9)) {
+                prefix = "fc3_main_"; target = "russian"; selected = "Russian";
+            } else if (!strncasecmp(base, "multicommon_english.", 20) ||
+                       !strncasecmp(base, "multicommon.", 12)) {
+                prefix = "multicommon_"; target = "russian"; selected = "Russian";
+            }
+        }
+        /* Voice selection is independent of UI language. Redirect both the
+         * generic and English sound-bank names to the selected language bank. */
+        if (!prefix && voice && *voice &&
+            (!strncasecmp(base, "sound_english.", 14) ||
+             !strncasecmp(base, "sound.", 6))) {
+            prefix = "sound_"; target = voice; selected = voice;
+        }
+        if (prefix && target) {
             char alt[2048];
             snprintf(alt, sizeof alt, "%s", host);
             char *ab = strrchr(alt, '/'); ab = ab ? ab + 1 : alt;
-            const char *ext = strrchr(base, '.'); ext = ext ? ext + 1 : "dat";
-            snprintf(ab, sizeof alt - (size_t)(ab - alt), "%srussian.%s", prefix, ext);
+            snprintf(ab, sizeof alt - (size_t)(ab - alt), "%s%s.%s", prefix, target, ext);
             struct stat ast;
             if (stat(alt, &ast) == 0 && S_ISREG(ast.st_mode)) {
                 fd = open(alt, O_RDONLY | O_CLOEXEC, 0644);
                 if (fd >= 0) {
-                    TM_INFO("[localization] preferred Russian archive: %s -> %s", base, ab);
+                    TM_INFO("[localization] archive redirect (%s): %s -> %s", selected, base, ab);
                     snprintf(host, sizeof host, "%s", alt);
                 } else {
-                    TM_WARN("[localization] Russian archive open failed for %s: %s", alt, strerror(errno));
+                    TM_WARN("[localization] archive redirect open failed for %s: %s", alt, strerror(errno));
                 }
             } else {
-                TM_WARN("[localization] Russian archive missing for %s; retaining original archive %s", base, alt);
+                TM_WARN("[localization] requested %s archive missing for %s; tried %s",
+                        selected, base, alt);
             }
         }
     }
