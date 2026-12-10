@@ -75,4 +75,36 @@
     <string name="touch_lock">"AIM"</string>
     <string name="set_hud">"FPS counter"</string>
     <string name="set_hud_vals">"on|off"</string>
+
+    <string name="touch_editor_select_delete">Tap a control on the screen first.</string>
+    <string name="touch_editor_title">Touch controls editor</string>
+    <string name="touch_editor_save">Save layout</string>
+    <string name="touch_editor_done">Finish editing</string>
+    <string name="touch_editor_saved">Control layout saved.</string>
+    <string name="touch_editor_add">Add button</string>
+    <string name="touch_editor_limit">Maximum of 32 controls reached.</string>
+    <string name="touch_editor_select_size">Select a control on the screen first.</string>
+    <string name="touch_editor_behavior">Button behavior</string>
+    <string name="touch_editor_hold">Hold while pressed</string>
+    <string name="touch_editor_toggle">Toggle on tap</string>
+    <string name="touch_editor_size">Element size</string>
+    <string name="touch_editor_opacity">Opacity</string>
+    <string name="touch_editor_settings">Control settings</string>
+    <string name="analog_stick_sensitivity">Left stick sensitivity</string>
+    <string name="analog_stick_deadzone">Left stick dead zone (%)</string>
+    <string name="analog_camera_sensitivity">Camera sensitivity</string>
+    <string name="analog_camera_deadzone">Camera dead zone (%)</string>
+    <string name="analog_movement_mode">Movement input mode</string>
+    <string name="analog_mode_stick">Virtual left stick</string>
+    <string name="analog_mode_wasd">WASD keyboard</string>
+    <string name="analog_aim_assist_input">Trackpad camera (XInput / Aim Assist)</string>
+    <string name="analog_aim_assist_note">Finger movement is converted to an accelerated virtual right-stick signal (RX/RY). The stick recentres when your finger stops; the game decides whether native aim assist activates.</string>
+    <string name="analog_camera_mode">Camera input mode</string>
+    <string name="analog_mode_right_stick">Virtual right stick</string>
+    <string name="analog_mode_mouse">Mouse look</string>
+    <string name="analog_invert_camera_y">Invert camera Y</string>
+    <string name="analog_settings">Analog controls</string>
+    <string name="overlay_settings">Overlay settings</string>
+    <string name="overlay_editor">Control editor</string>
+    <string name="overlay_analog">Sticks and camera</string>
 </resources>
