@@ -863,11 +863,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private static String gameLanguageArgument(String language) {
         if (language == null) return "english";
         switch (language.toLowerCase(java.util.Locale.ROOT)) {
-            case "russian": return "russian";
-            case "german": return "german";
-            case "french": return "french";
-            case "italian": return "italian";
-            case "spanish": return "spanish";
+            case "russian": return "Russian";
+            case "german": return "German";
+            case "french": return "French";
+            case "italian": return "Italian";
+            case "spanish": return "Spanish";
             default: return "english";
         }
     }
@@ -937,6 +937,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             File dir = new File(user, "Users/Player/Documents/My Games/Far Cry 3");
             File cfg = new File(dir, "GamerProfile.xml");
             String soundLanguage = soundProfileLanguage(voiceLanguage, uiLanguage);
+            // GamerProfile.xml stores the display-name enum (e.g. "Russian"),
+            // while archive filenames and AC_VOICE_LANGUAGE use lowercase.
+            soundLanguage = Character.toUpperCase(soundLanguage.charAt(0))
+                    + soundLanguage.substring(1);
             if (cfg.isFile() && cfg.length() > 100) {
                 try (java.io.FileInputStream in = new java.io.FileInputStream(cfg);
                      java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream()) {
