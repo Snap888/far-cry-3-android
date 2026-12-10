@@ -437,7 +437,9 @@ static const tm_shim_def fc2_win32_shims[] = {
     { "wsock32.dll", "#112", shim_WSASetLastError_wsock },
 #define G(n) TM_SHIM("gdiplus.dll", n)
     G(GdiplusStartup), G(GdiplusShutdown), G(GdipAlloc), G(GdipFree),
-    G(GdipCreateBitmapFromStream), G(GdipCreateHBITMAPFromBitmap),
+    G(GdipCreateBitmapFromStream),
+    { "gdiplus.dll", "GdipCreateBitmapFromStreamICM", shim_GdipCreateBitmapFromStream },
+    G(GdipCreateHBITMAPFromBitmap),
     G(GdipCloneImage), G(GdipDisposeImage),
 #undef G
 #define D(n) TM_SHIM("dbghelp.dll", n)

@@ -619,6 +619,16 @@ static void shim_D3DXSaveTextureToFileW(void) {
     TM_WARN("D3DXSaveTextureToFileW stubbed");
     RET(D3D_OK, 4);
 }
+static void shim_D3DXGetPixelShaderProfile(void) {
+    static uint32_t ps_va = 0;
+    if (!ps_va) ps_va = tm_gstrdup("ps_3_0");
+    RET(ps_va, 1);
+}
+static void shim_D3DXGetVertexShaderProfile(void) {
+    static uint32_t vs_va = 0;
+    if (!vs_va) vs_va = tm_gstrdup("vs_3_0");
+    RET(vs_va, 1);
+}
 
 #define X(n) { "d3dx9_43.dll", #n, shim_##n }, { "d3dx9_38.dll", #n, shim_##n }
 static const tm_shim_def fc2_d3dx9_shims[] = {
@@ -627,6 +637,8 @@ static const tm_shim_def fc2_d3dx9_shims[] = {
     X(D3DXPlaneNormalize),
     X(D3DXPlaneTransform),
     X(D3DXGetShaderInputSemantics),
+    X(D3DXGetPixelShaderProfile),
+    X(D3DXGetVertexShaderProfile),
     X(D3DXGetImageInfoFromFileInMemory),
     X(D3DXCreateTextureFromFileInMemoryEx),
     X(D3DXCreateCubeTextureFromFileInMemoryEx),

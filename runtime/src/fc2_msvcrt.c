@@ -938,6 +938,60 @@ static FILE *crt_fopen_impl(const char *wpath, const char *mode) {
     return f;
 }
 static void shim_fopen(void)   { RETC(fp_alloc(crt_fopen_impl(ARGS(0), ARGS(1)))); }
+static void shim_fopen_s(void) {
+    uint32_t out_pp = ARG(0);
+    const char *path = ARGS(1), *mode = ARGS(2);
+    if (!out_pp || !path || !mode) { if (out_pp) wr32(out_pp, 0); RETC(EINVAL); }
+    FILE *f = crt_fopen_impl(path, mode);
+    if (!f) { wr32(out_pp, 0); RETC(errno ? (uint32_t)errno : (uint32_t)ENOENT); }
+    wr32(out_pp, fp_alloc(f));
+    RETC(0);
+}
+static void shim__gcvt(void) {
+    union { uint64_t u; double d; } v;
+    v.u = (uint64_t)ARG(0) | ((uint64_t)ARG(1) << 32);
+    int digits = (int)ARG(2);
+    uint32_t buf_va = ARG(3);
+    if (buf_va) {
+        char *buf = (char *)G2H(buf_va);
+        snprintf(buf, 64, "%.*g", digits > 0 ? digits : 6, v.d);
+    }
+    RETC(buf_va);
+}
+static void shim__wassert(void) {
+    TM_WARN("MSVCR100!_wassert line=%u (ignored)", ARG(2));
+    RETC(0);
+}
+static void shim__splitpath(void) {
+    const char *path = ARGS(0);
+    uint32_t drive_va = ARG(1), dir_va = ARG(2), fname_va = ARG(3), ext_va = ARG(4);
+    if (drive_va) wr8(drive_va, 0);
+    if (dir_va)   wr8(dir_va, 0);
+    if (fname_va) wr8(fname_va, 0);
+    if (ext_va)   wr8(ext_va, 0);
+    if (!path) RETC(0);
+    const char *p = path;
+    if (p[0] && p[1] == ':') {
+        if (drive_va) { memcpy(G2H(drive_va), p, 2); wr8(drive_va + 2, 0); }
+        p += 2;
+    }
+    const char *slash = NULL;
+    for (const char *q = p; *q; q++) if (*q == '/' || *q == '\\') slash = q;
+    const char *base = slash ? slash + 1 : p;
+    if (dir_va && slash) {
+        size_t dlen = (size_t)(base - p);
+        memcpy(G2H(dir_va), p, dlen); wr8(dir_va + (uint32_t)dlen, 0);
+    }
+    const char *dot = strrchr(base, '.');
+    if (dot) {
+        size_t flen = (size_t)(dot - base);
+        if (fname_va) { memcpy(G2H(fname_va), base, flen); wr8(fname_va + (uint32_t)flen, 0); }
+        if (ext_va)   { size_t elen = strlen(dot); memcpy(G2H(ext_va), dot, elen + 1); }
+    } else if (fname_va) {
+        size_t flen = strlen(base); memcpy(G2H(fname_va), base, flen + 1);
+    }
+    RETC(0);
+}
 static void shim__fsopen(void) { RETC(fp_alloc(crt_fopen_impl(ARGS(0), ARGS(1)))); }
 static void shim_fclose(void) {
     uint32_t va = ARG(0);
@@ -1323,19 +1377,19 @@ static const tm_shim_def msvcr80_shims[] = {
     C(_decode_pointer), C(_difftime64), C(_encode_pointer), C(_encoded_null),
     C(_endthreadex), C(_errno), C(_except_handler3), C(_except_handler4_common),
     C(_exit), C(_fdopen), C(_fileno), C(_finite), C(_fsopen), C(_fstat64),
-    C(_get_heap_handle), C(_getch), C(_getcwd), C(_gmtime64), C(_initterm), C(_initterm_e),
+    C(_get_heap_handle), C(_gcvt), C(_getch), C(_getcwd), C(_gmtime64), C(_initterm), C(_initterm_e),
     C(_invalid_parameter_noinfo), C(_invoke_watson), C(_ismbblead), C(_isnan),
     C(_itoa), C(_itoa_s), C(_itow), C(_localtime64), C(_localtime64_s),
     C(_lock), C(_lseeki64), C(_malloc_crt), C(_mbscmp), C(_mbsicmp), C(_mbsnbcmp),
     C(_mbsnbcpy), C(_mbsstr), C(_memicmp), C(_mkdir), C(_mkgmtime64), C(_mktime64),
     C(_msize), C(_onexit), C(_open), C(_pclose), C(_popen), C(_purecall), C(_read),
     C(_recalloc), C(_setjmp3), C(_setmode),
-    C(_snprintf), C(_snprintf_s), C(_stat64), C(_stat64i32), C(_strdup), C(_stricmp), C(_strlwr),
+    C(_snprintf), C(_snprintf_s), C(_splitpath), C(_stat64), C(_stat64i32), C(_strdup), C(_stricmp), C(_strlwr),
     C(_strnicmp), C(_strtoi64), C(_strtoui64), C(_strupr), C(_time64),
     C(_unlock), C(_utime64), C(_vscprintf), C(_vsnprintf), C(_vsnprintf_s),
-    C(_vsnwprintf), C(_vswprintf), C(_vswprintf_c_l), C(_wcslwr), C(_wtoi),
+    C(_vsnwprintf), C(_vswprintf), C(_vswprintf_c_l), C(_wassert), C(_wcslwr), C(_wtoi),
     C(abort), C(atof), C(atoi), C(atol), C(calloc), C(ceil), C(clearerr), C(clock), C(cos), C(exit),
-    C(fabs), C(fclose), C(feof), C(ferror), C(fflush), C(fgets), C(floor), C(fopen), C(fprintf), C(fputc), C(fputs),
+    C(fabs), C(fclose), C(feof), C(ferror), C(fflush), C(fgets), C(floor), C(fopen), C(fopen_s), C(fprintf), C(fputc), C(fputs),
     C(fread), C(free), C(freopen), C(frexp), C(fscanf), C(fseek), C(ftell), C(fwrite), C(getc), C(getenv),
     C(isalnum), C(isalpha), C(iscntrl), C(isdigit), C(islower), C(ispunct),
     C(isspace), C(isupper), C(isxdigit), C(ldexp), C(ldiv), C(localeconv), C(longjmp),

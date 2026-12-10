@@ -32,16 +32,23 @@ static void random_bytes(void *p, size_t n) {
 #define HKEY_LAUNCHER 0x7F7A0003u
 static const char *ac_language(void) { const char *l = getenv("AC_LANGUAGE"); return l && *l ? l : "German"; }
 static const char *ac_language_code(void) {
-    static const char *map[][2] = { { "English", "us" }, { "French", "fr" }, { "German", "de" }, { "Italian", "it" }, { "Spanish", "es" } };
+    static const char *map[][2] = {
+        { "English", "us" }, { "French", "fr" }, { "German", "de" },
+        { "Italian", "it" }, { "Spanish", "es" }, { "Russian", "ru" },
+        { "Polish", "pl" }, { "Czech", "cz" }, { "Japanese", "jp" },
+        { "Korean", "kr" }, { "Portuguese", "br" }
+    };
     for (unsigned i = 0; i < sizeof map / sizeof map[0]; i++) if (!strcasecmp(map[i][0], ac_language())) return map[i][1];
     return "us";
 }
 static void shim_RegOpenKeyExA(void) {
     const char *k = ARGS(1) ? ARGS(1) : "";
     uint32_t h = 0;
-    if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed") ||
+    if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Far Cry 3") ||
+                                  !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed") ||
                                   !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed II"))) h = HKEY_AC;
-    else if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed\\GameUpdate") ||
+    else if (ARG(0) == 0x80000002u && (!strcasecmp(k, "SOFTWARE\\Ubisoft\\Far Cry 3\\GameUpdate") ||
+                                       !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed\\GameUpdate") ||
                                        !strcasecmp(k, "SOFTWARE\\Ubisoft\\Assassin's Creed II\\GameUpdate"))) h = HKEY_ACGU;
     else if (ARG(0) == 0x80000002u && !strcasecmp(k, "SOFTWARE\\Ubisoft\\Launcher")) h = HKEY_LAUNCHER;
     TM_INFO("RegOpenKeyExA(%08X, %s) -> %s", ARG(0), k, h ? "found" : "not found");

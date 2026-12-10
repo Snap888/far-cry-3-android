@@ -343,7 +343,49 @@ static void shim_UPLAY_SAVE_Remove(void) {
 static void shim_UPLAY_OVERLAY_Show(void) { mark_overlapped(ARG(1), 0); RETC(1); }
 static void shim_UPLAY_PARTY_Noop(void) { RETC(0); }
 
-#define U(n) { "upc_r1_loader.dll", #n, shim_##n }, { "uplay_r1.dll", #n, shim_##n }
+static void shim_UPLAY_ACH_GetAchievements(void) {
+    /* UPLAY_ACH_GetAchievements(filter, acctId, outList*, overlapped*) */
+    uint32_t out_list = ARG(2), ov = ARG(3);
+    if (out_list) {
+        uint32_t list_va = tm_galloc(8);
+        wr32(list_va + 0, 0);
+        wr32(list_va + 4, 0);
+        wr32(out_list, list_va);
+    }
+    mark_overlapped(ov, 0);
+    RETC(1);
+}
+static void shim_UPLAY_USER_GetCredentials(void) {
+    static uint32_t empty_va = 0;
+    if (!empty_va) empty_va = tm_gstrdup("");
+    RETC(empty_va);
+}
+static void shim_UPLAY_USER_GetCdKeys(void) {
+    /* UPLAY_USER_GetCdKeys(outList*, overlapped*) */
+    uint32_t out_list = ARG(0), ov = ARG(1);
+    if (out_list) {
+        uint32_t list_va = tm_galloc(8);
+        wr32(list_va + 0, 0);
+        wr32(list_va + 4, 0);
+        wr32(out_list, list_va);
+    }
+    mark_overlapped(ov, 0);
+    RETC(1);
+}
+static void shim_UPLAY_AVATAR_GetAvatarIdForCurrentUser(void) { RETC(0); }
+static void shim_UPLAY_AVATAR_GetBitmap(void) {
+    /* UPLAY_AVATAR_GetBitmap(avatarId, size, outRgba*, overlapped*) */
+    if (ARG(2)) wr32(ARG(2), 0);
+    mark_overlapped(ARG(3), 2 /* Failed/NotFound */);
+    RETC(1);
+}
+static void shim_UPLAY_Release(void) {
+    uint32_t ptr = ARG(0);
+    if (ptr) tm_gfree(ptr);
+    RETC(1);
+}
+
+#define U(n) { "upc_r1_loader.dll", #n, shim_##n }, { "uplay_r1.dll", #n, shim_##n }, { "uplay_r1_loader.dll", #n, shim_##n }
 static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_Start),
     U(UPLAY_Startup),
@@ -353,11 +395,18 @@ static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_GetLastError),
     U(UPLAY_HasOverlappedOperationCompleted),
     U(UPLAY_GetOverlappedOperationResult),
+    U(UPLAY_Release),
     U(UPLAY_USER_GetNameUtf8),
-    { "upc_r1_loader.dll", "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
-    { "uplay_r1.dll",      "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
+    { "upc_r1_loader.dll",   "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
+    { "uplay_r1.dll",        "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
+    { "uplay_r1_loader.dll", "UPLAY_USER_GetUsernameUtf8", shim_UPLAY_USER_GetNameUtf8 },
     U(UPLAY_USER_GetAccountIdUtf8),
+    U(UPLAY_USER_GetCredentials),
+    U(UPLAY_USER_GetCdKeys),
+    U(UPLAY_ACH_GetAchievements),
     U(UPLAY_ACH_EarnAchievement),
+    U(UPLAY_AVATAR_GetAvatarIdForCurrentUser),
+    U(UPLAY_AVATAR_GetBitmap),
     U(UPLAY_PRODUCT_GetProductList),
     U(UPLAY_PRODUCT_ReleaseProductList),
     U(UPLAY_WIN_ReleaseRewardList),
@@ -370,10 +419,12 @@ static const tm_shim_def fc3_uplay_shims[] = {
     U(UPLAY_SAVE_Read),
     U(UPLAY_SAVE_Remove),
     U(UPLAY_OVERLAY_Show),
-    { "upc_r1_loader.dll", "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
-    { "uplay_r1.dll",      "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
-    { "upc_r1_loader.dll", "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
-    { "uplay_r1.dll",      "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
+    { "upc_r1_loader.dll",   "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
+    { "uplay_r1.dll",        "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_InvitePartyToGame", shim_UPLAY_PARTY_Noop },
+    { "upc_r1_loader.dll",   "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
+    { "uplay_r1.dll",        "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
+    { "uplay_r1_loader.dll", "UPLAY_PARTY_SetGuest",          shim_UPLAY_PARTY_Noop },
 };
 #undef U
 
