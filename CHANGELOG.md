@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — FC3 Virtual Thread Dispatch Diagnostics (2026-12-10)
+
+- Extended the guarded FC3.dll thread-entry dump at RVA 0x4C3E0 to include 64 bytes of machine code, the object's vtable pointer, the virtual method at vtable+0x34, and the relative target of the following CALL.
+- Logs module/RVA information for both targets so the LoadingScreen, EchoVoiceThread, and campaign-preview worker paths can be traced precisely without changing execution.
+
 ## Unreleased — FC3 Thread Context Diagnostics (2026-12-10)
 
 - Added a guarded dump of the shared FC3.dll thread-entry bytes at RVA 0x4C3E0 and the first 64 bytes of each worker context. This distinguishes the common entry stub from its per-thread task payload without changing worker execution.
