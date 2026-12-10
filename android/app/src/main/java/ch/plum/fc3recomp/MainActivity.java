@@ -959,8 +959,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                         String replacement = soundMatch.group(1) + attrs + " Language=\"" + soundLanguage + "\"" + soundMatch.group(3);
                         newXml = soundMatch.replaceFirst(java.util.regex.Matcher.quoteReplacement(replacement));
                     } else {
-                        String soundNode = "\\r\\n\\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" Language=\"" + soundLanguage + "\" />";
-                        newXml = oldXml.replaceFirst("(?i)(<GamerProfile\\b[^>]*>)", java.util.regex.Matcher.quoteReplacement("$1" + soundNode));
+                        String soundNode = "\r\n\t<SoundProfile MusicEnabled=\"1\" MasterVolume=\"100\" Language=\"" + soundLanguage + "\" />";
+                        newXml = oldXml.replaceFirst("(?i)(<GamerProfile\\b[^>]*>)", "$1" + java.util.regex.Matcher.quoteReplacement(soundNode));
                     }
                     if (!newXml.equals(oldXml)) {
                         try (java.io.FileOutputStream out = new java.io.FileOutputStream(cfg)) {
