@@ -1052,8 +1052,22 @@ static void shim_SavegameReader_Read(void) {
         n = (uint32_t)(len < avail ? len : avail);
         if (buf && n) memcpy(G2H(buf), r->data + off, n);
     }
-    TM_INFO("orbit: SavegameReader::Read this=%08X valid=%d req=%u prod=%u id=%u offset=%u requested=%u copied=%u total=%zu buffer=%08X listener=%08X", g_ecx, r != NULL, req, r ? r->prod : 0, r ? r->id : 0, off, len, n, r ? r->size : 0, buf, lst);
-    orbit_queue_cb(lst, 2, req, n, 0, 0, 0);
+    TM_INFO("orbit: SavegameReader::Read this=%08X valid=%d req=%u prod=%u id=%u offset=%u requested=%u copied=%u total=%zu buffer=%08X listener=%08X",
+            g_ecx, r != NULL, req, r ? r->prod : 0, r ? r->id : 0, off, len, n,
+            r ? r->size : 0, buf, lst);
+    /*
+     * FC3's save deserializer waits on this per-chunk read listener. The
+     * campaign preview path already demonstrated that callbacks left in the
+     * Orbit queue can remain pending when no OrbitClient::Update is pumped
+     * by the worker doing the load. Complete each read on the issuing guest
+     * thread, matching GetSavegameReader's completion semantics.
+     */
+    uint32_t cb_args[2] = { req, n };
+    TM_INFO("orbit: SavegameReader::Read dispatch callback immediately listener=%08X req=%u copied=%u",
+            lst, req, n);
+    orbit_invoke_listener(lst, 2, cb_args);
+    TM_INFO("orbit: SavegameReader::Read callback returned listener=%08X req=%u copied=%u",
+            lst, req, n);
     RET(0, 5);
 }
 static void shim_SavegameReader_Close(void) {
