@@ -984,8 +984,19 @@ static void shim_OrbitClient_GetSavegameReader(void) {
     if (!g_orbit_readers[slot].guest_obj) g_orbit_readers[slot].guest_obj = tm_galloc(8);
     wr32(g_orbit_readers[slot].guest_obj, ORBIT_H_READER + (uint32_t)slot);
     TM_INFO("orbit: GetSavegameReader(req=%u, prod=%u, id=%u) -> %ld bytes reader=%08X", req, prod, id, sz, g_orbit_readers[slot].guest_obj);
-    orbit_queue_cb(lst, 3, req, 0, g_orbit_readers[slot].guest_obj, 0, 0);
-    TM_INFO("orbit: GetSavegameReader callback queued req=%u listener=%08X reader=%08X", req, lst, g_orbit_readers[slot].guest_obj);
+    /*
+     * FC3's campaign-preview worker waits for this listener before it can
+     * mark a campaign slot as having valid preview data. The device log has
+     * no OrbitClient::Update dispatch after this request, so queuing the
+     * callback leaves the preview worker waiting and Continue/Load disabled.
+     * Complete the request on the guest thread that issued the read.
+     */
+    uint32_t cb_args[3] = { req, 0, g_orbit_readers[slot].guest_obj };
+    TM_INFO("orbit: GetSavegameReader dispatch callback immediately listener=%08X req=%u reader=%08X",
+            lst, req, g_orbit_readers[slot].guest_obj);
+    orbit_invoke_listener(lst, 3, cb_args);
+    TM_INFO("orbit: GetSavegameReader callback returned listener=%08X req=%u reader=%08X",
+            lst, req, g_orbit_readers[slot].guest_obj);
     RET(0, 4);
 }
 static void shim_OrbitClient_GetSavegameWriter(void) {
