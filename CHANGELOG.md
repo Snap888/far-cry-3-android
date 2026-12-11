@@ -1,3 +1,8 @@
+## 2026-12-11 — Complete Orbit save reads synchronously
+
+- Changed `SavegameReader::Read` to invoke its completion listener immediately after copying the requested bytes. FC3's save deserializer waits for each chunk callback; leaving it queued can stall or fail loading when the worker does not pump `OrbitClient::Update`, the same callback-lifecycle issue already fixed for campaign preview.
+- Added before/after callback diagnostics including request ID and copied byte count. Save payloads and localization resources are unchanged.
+
 ## 2026-12-11 — Fix legacy save index line endings
 
 - Fixed `saves.ini` generation in `runtime/src/fc3_uplay.c`: the section header and each `SaveNNN` entry now end with real newline characters instead of literal `\\n` text. The malformed index could prevent the classic FC3 save loader from parsing the compatibility mirror even when Orbit R2 enumeration and byte reads succeeded.
