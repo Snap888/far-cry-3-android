@@ -514,7 +514,11 @@ static uint32_t g_orbit_impl;
 static pthread_mutex_t g_orbit_mu = PTHREAD_MUTEX_INITIALIZER;
 
 static void orbit_queue_cb(uint32_t listener, int nargs, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4) {
-    if (!listener) return;
+    if (!listener) {
+        TM_WARN("orbit: callback enqueue skipped (NULL listener) nargs=%d args=%08X,%08X,%08X,%08X,%08X",
+                nargs, a0, a1, a2, a3, a4);
+        return;
+    }
     pthread_mutex_lock(&g_orbit_mu);
     for (int i = 0; i < ORBIT_MAX_CBS; i++) {
         if (!g_orbit_cbs[i].used) {
@@ -524,11 +528,13 @@ static void orbit_queue_cb(uint32_t listener, int nargs, uint32_t a0, uint32_t a
             g_orbit_cbs[i].args[0] = a0; g_orbit_cbs[i].args[1] = a1; g_orbit_cbs[i].args[2] = a2;
             g_orbit_cbs[i].args[3] = a3; g_orbit_cbs[i].args[4] = a4;
             pthread_mutex_unlock(&g_orbit_mu);
+            TM_INFO("orbit: callback ENQUEUE slot=%d listener=%08X nargs=%d args=%08X,%08X,%08X,%08X,%08X",
+                    i, listener, nargs, a0, a1, a2, a3, a4);
             return;
         }
     }
     pthread_mutex_unlock(&g_orbit_mu);
-    TM_WARN("orbit: callback queue full");
+    TM_WARN("orbit: callback queue full listener=%08X nargs=%d", listener, nargs);
 }
 
 static void orbit_invoke_listener(uint32_t listener, int nargs, const uint32_t *a) {
@@ -790,16 +796,28 @@ static void shim_OrbitClient_Update(void) {
         if (g_orbit_cbs[i].used) { snap[n++] = g_orbit_cbs[i]; g_orbit_cbs[i].used = 0; }
     }
     pthread_mutex_unlock(&g_orbit_mu);
-    for (int i = 0; i < n; i++) orbit_invoke_listener(snap[i].listener, snap[i].nargs, snap[i].args);
+    if (n > 0) TM_INFO("orbit: Update dispatch batch count=%d", n);
+    for (int i = 0; i < n; i++) {
+        TM_INFO("orbit: Update dispatch[%d] listener=%08X nargs=%d args=%08X,%08X,%08X,%08X,%08X",
+                i, snap[i].listener, snap[i].nargs,
+                snap[i].args[0], snap[i].args[1], snap[i].args[2],
+                snap[i].args[3], snap[i].args[4]);
+        orbit_invoke_listener(snap[i].listener, snap[i].nargs, snap[i].args);
+    }
     RET(0, 0);
 }
 static void shim_OrbitClient_StartProcess(void) { RET(0, 3); }
 static void shim_OrbitClient_StartLauncher(void) { TM_INFO("orbit: StartLauncher(prod=%u) -> 0", ARG(0)); RET(0, 4); }
-static void shim_OrbitClient_GetRequestUniqueId(void) { RET(g_orbit_next_req_id++, 0); }
+static void shim_OrbitClient_GetRequestUniqueId(void) {
+    uint32_t id = g_orbit_next_req_id++;
+    TM_INFO("orbit: GetRequestUniqueId -> %u", id);
+    RET(id, 0);
+}
 static void shim_OrbitClient_GetLoginDetails(void) {
     uint32_t req = ARG(0), lst = ARG(1);
     static uint32_t s_acc, s_usr_w, s_pwd;
     if (!s_acc) { s_acc = tm_gstrdup("offline_player"); s_usr_w = tm_gwstrdup_utf8("Player"); s_pwd = tm_gstrdup("offline"); }
+    TM_INFO("orbit: GetLoginDetails req=%u listener=%08X", req, lst);
     orbit_queue_cb(lst, 4, req, s_acc, s_usr_w, s_pwd, 0);
     RET(0, 2);
 }
