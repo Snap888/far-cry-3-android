@@ -61,3 +61,7 @@
 
 ## 2026-12-11
 - Added targeted diagnostics for Far Cry 3's mobile event handle (0x378): event set/reset operations and timed wait results now include caller address and guest thread ID. This is observational only and does not change synchronization behavior.
+
+## 2026-12-11
+- Fixed the Win32 UPLAY_USER_GetCredentials ABI used during Far Cry 3 startup: write the credentials string through the output pointer and complete the supplied OVERLAPPED structure. The previous no-argument return-value shim left the game's output and completion result unset, preventing the startup state machine from reliably reaching Orbit save-list enumeration.
+- Corrected UPLAY overlapped polling/result semantics so incomplete operations remain pending and completed operations expose their result.
