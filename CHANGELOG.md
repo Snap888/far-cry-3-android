@@ -1,3 +1,6 @@
+## 2026-12-11
+- Extended FC3 worker diagnostics to decode an initial relative JMP in the virtual method and dump the resolved target's code bytes, plus a longer window of the common worker helper. This is diagnostic-only; no game behavior, save paths, or localization strings changed.
+
 # Changelog
 
 ## Unreleased — FC3 Worker Target Diagnostics (2026-12-10)
