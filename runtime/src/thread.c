@@ -190,17 +190,34 @@ static void *thread_main(void *arg) {
                     second_call, (uint32_t)rel_call,
                     call_module ? tm_loaded_module_name(call_module) : "<image-or-thunk>",
                     call_module, call_module ? second_call - call_module : 0);
+            uint32_t vm_target = 0;
+            if (rd8(virtual_method) == 0xE9)
+                vm_target = virtual_method + 5u + (uint32_t)(int32_t)rd32(virtual_method + 1);
             const uint8_t *vm_code = (const uint8_t *)G2H(virtual_method);
             const uint8_t *call_code = (const uint8_t *)G2H(second_call);
-            char vm_hex[3 * 48 + 1], call_hex[3 * 48 + 1];
-            for (unsigned i = 0; i < 48; i++) {
+            char vm_hex[3 * 64 + 1], call_hex[3 * 64 + 1];
+            for (unsigned i = 0; i < 64; i++) {
                 snprintf(vm_hex + i * 3, sizeof(vm_hex) - i * 3, "%02X%s",
-                         vm_code[i], i == 47 ? "" : " ");
+                         vm_code[i], i == 63 ? "" : " ");
                 snprintf(call_hex + i * 3, sizeof(call_hex) - i * 3, "%02X%s",
-                         call_code[i], i == 47 ? "" : " ");
+                         call_code[i], i == 63 ? "" : " ");
             }
             TM_INFO("guest thread %u FC3_VMETHOD_BYTES addr=%08X: %s", t->tid, virtual_method, vm_hex);
             TM_INFO("guest thread %u FC3_COMMON_CALL_BYTES addr=%08X: %s", t->tid, second_call, call_hex);
+            if (vm_target) {
+                const uint8_t *target_code = (const uint8_t *)G2H(vm_target);
+                char target_hex[3 * 96 + 1];
+                for (unsigned i = 0; i < 96; i++)
+                    snprintf(target_hex + i * 3, sizeof(target_hex) - i * 3, "%02X%s",
+                             target_code[i], i == 95 ? "" : " ");
+                uint32_t target_module = tm_loaded_module_for_addr(vm_target);
+                TM_INFO("guest thread %u FC3_VMETHOD_TARGET addr=%08X module=%s base=%08X rva=%08X",
+                        t->tid, vm_target,
+                        target_module ? tm_loaded_module_name(target_module) : "<image-or-thunk>",
+                        target_module, target_module ? vm_target - target_module : 0);
+                TM_INFO("guest thread %u FC3_VMETHOD_TARGET_BYTES addr=%08X: %s",
+                        t->tid, vm_target, target_hex);
+            }
             TM_INFO("guest thread %u FC3_ENTRY_CTX +00=%08X +04=%08X +08=%08X +0C=%08X +10=%08X +14=%08X +18=%08X +1C=%08X +20=%08X +24=%08X +28=%08X +2C=%08X +30=%08X +34=%08X +38=%08X +3C=%08X",
                     t->tid, rd32(t->param), rd32(t->param + 4), rd32(t->param + 8), rd32(t->param + 12),
                     rd32(t->param + 16), rd32(t->param + 20), rd32(t->param + 24), rd32(t->param + 28),
