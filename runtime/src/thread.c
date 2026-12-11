@@ -218,6 +218,45 @@ static void *thread_main(void *arg) {
                 TM_INFO("guest thread %u FC3_VMETHOD_TARGET_BYTES addr=%08X: %s",
                         t->tid, vm_target, target_hex);
             }
+            /*
+             * The worker trampoline dispatches the real work through vtable+0x18
+             * inside FC3.dll+0x4C140. Capture that slot and the worker state
+             * separately from vtable+0x34 (which is only the event trace thunk).
+             */
+            uint32_t worker_method = rd32(obj_vtable + 0x18);
+            uint32_t worker_method30 = rd32(obj_vtable + 0x30);
+            TM_INFO("guest thread %u FC3_WORKER_DISPATCH object=%08X vtable=%08X vslot18=%08X vslot30=%08X object_state30=%08X",
+                    t->tid, t->param, obj_vtable, worker_method, worker_method30,
+                    rd32(t->param + 0x30));
+            if (worker_method) {
+                uint32_t worker_target = worker_method;
+                if (rd8(worker_method) == 0xE9)
+                    worker_target = worker_method + 5u + (uint32_t)(int32_t)rd32(worker_method + 1);
+                const uint8_t *worker_code = (const uint8_t *)G2H(worker_method);
+                char worker_hex[3 * 96 + 1];
+                for (unsigned i = 0; i < 96; i++)
+                    snprintf(worker_hex + i * 3, sizeof(worker_hex) - i * 3, "%02X%s",
+                             worker_code[i], i == 95 ? "" : " ");
+                uint32_t worker_module = tm_loaded_module_for_addr(worker_method);
+                TM_INFO("guest thread %u FC3_WORKER_METHOD addr=%08X module=%s base=%08X rva=%08X bytes=%s",
+                        t->tid, worker_method,
+                        worker_module ? tm_loaded_module_name(worker_module) : "<image-or-thunk>",
+                        worker_module, worker_module ? worker_method - worker_module : 0,
+                        worker_hex);
+                if (worker_target != worker_method) {
+                    const uint8_t *target_code = (const uint8_t *)G2H(worker_target);
+                    char target_hex[3 * 96 + 1];
+                    for (unsigned i = 0; i < 96; i++)
+                        snprintf(target_hex + i * 3, sizeof(target_hex) - i * 3, "%02X%s",
+                                 target_code[i], i == 95 ? "" : " ");
+                    uint32_t target_module = tm_loaded_module_for_addr(worker_target);
+                    TM_INFO("guest thread %u FC3_WORKER_TARGET addr=%08X module=%s base=%08X rva=%08X bytes=%s",
+                            t->tid, worker_target,
+                            target_module ? tm_loaded_module_name(target_module) : "<image-or-thunk>",
+                            target_module, target_module ? worker_target - target_module : 0,
+                            target_hex);
+                }
+            }
             TM_INFO("guest thread %u FC3_ENTRY_CTX +00=%08X +04=%08X +08=%08X +0C=%08X +10=%08X +14=%08X +18=%08X +1C=%08X +20=%08X +24=%08X +28=%08X +2C=%08X +30=%08X +34=%08X +38=%08X +3C=%08X",
                     t->tid, rd32(t->param), rd32(t->param + 4), rd32(t->param + 8), rd32(t->param + 12),
                     rd32(t->param + 16), rd32(t->param + 20), rd32(t->param + 24), rd32(t->param + 28),
