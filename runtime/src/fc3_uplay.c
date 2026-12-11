@@ -880,9 +880,21 @@ static void shim_OrbitClient_GetSavegameList(void) {
         TM_INFO("orbit: save[%u] id=%u bytes=%u info=%08X name=%08X",
                 i, inf->id, inf->size, ORBIT_H_INFO + i, inf->name_guest);
     }
-    TM_INFO("orbit: GetSavegameList queue callback listener=%08X args={req=%u,list=%08X,count=%u}",
+    /*
+     * FC3 requests its initial save list before the in-game Orbit update loop
+     * is running. Deferring this callback to OrbitClient::Update leaves the
+     * save-list listener pending until the first gameplay save/checkpoint,
+     * so the load-game UI has no entries when it is opened from the menu.
+     * Deliver this one startup callback synchronously; the listener and its
+     * save-info handles are fully initialized above. Other Orbit operations
+     * retain their normal queued/asynchronous delivery.
+     */
+    TM_INFO("orbit: GetSavegameList dispatch callback immediately listener=%08X args={req=%u,list=%08X,count=%u}",
             lst, req, g_orbit_list_arr, count);
-    orbit_queue_cb(lst, 3, req, g_orbit_list_arr, count, 0, 0);
+    uint32_t cb_args[3] = { req, g_orbit_list_arr, count };
+    orbit_invoke_listener(lst, 3, cb_args);
+    TM_INFO("orbit: GetSavegameList callback returned listener=%08X req=%u count=%u",
+            lst, req, count);
     RET(0, 3);
 }
 static void shim_OrbitClient_GetSavegameReader(void) {
