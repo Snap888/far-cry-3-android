@@ -517,12 +517,17 @@ static uint32_t load_module(const tm_lifted_module *m) {
 #endif
     /* exports of the DLL = the lifted functions behind the main image's imports */
     int nexp = 0, nmiss = 0;
+    uint32_t sysdet_hardware_export = 0, sysdet_score_export = 0;
     if (exp_rva) {
         uint32_t ed = base + exp_rva;
         uint32_t nnames = rd32(ed + 24), funcs = base + rd32(ed + 28), names = base + rd32(ed + 32), ords = base + rd32(ed + 36);
         for (uint32_t i = 0; i < nnames; i++) {
             const char *nm = (const char *)G2H(base + rd32(names + 4 * i));
             uint32_t fva = base + rd32(funcs + 4u * rd16(ords + 2 * i));
+            if (!strcasecmp(m->dll, "systemdetection.dll")) {
+                if (!strcmp(nm, "GetHardwareInstance")) sysdet_hardware_export = fva;
+                else if (!strcmp(nm, "GetScoreInstance")) sysdet_score_export = fva;
+            }
 #ifdef AC_LAZY_JIT
             /* Encode guest VA with bit 0 = 0 so ac_jit_try_host jumps directly into JIT code. */
             tm_register_lifted_export(m->dll, nm, (recomp_func_t)((uintptr_t)fva << 1));
@@ -538,13 +543,22 @@ static uint32_t load_module(const tm_lifted_module *m) {
     }
     TM_INFO("lifted module %s at %08X (%u relocations, %d imports bound, %d missing, %d exports, %d not lifted)",
             m->dll, base, nrel, bound, missing, nexp, nmiss);
+    if (!strcasecmp(m->dll, "systemdetection.dll")) {
+        TM_INFO("SYSTEMDETECTION_MAPPED base=%08X size=%08X entry=%08X GetHardwareInstance=%08X GetScoreInstance=%08X",
+                base, size, entry ? base + entry : 0,
+                sysdet_hardware_export, sysdet_score_export);
+    }
     return entry ? base + entry : 0;
 }
 
 void tm_load_lifted_modules(void) {
     for (const tm_lifted_module *m = tm_lifted_modules; m->dll; m++) {
 #ifndef AC_LAZY_JIT
-        if (!m->count || !m->table) continue;          /* not linked into this build */
+        if (!m->count || !m->table) {
+            if (!strcasecmp(m->dll, "systemdetection.dll"))
+                TM_WARN("SYSTEMDETECTION_SKIPPED: lifted dispatch table is not linked into this build");
+            continue;                                  /* not linked into this build */
+        }
 #endif
         uint32_t entry = load_module(m);
         if (entry == 0xFFFFFFFFu || !entry) continue;
