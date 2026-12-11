@@ -873,6 +873,15 @@ static void shim_OrbitClient_GetSavegameList(void) {
         }
         closedir(d);
     }
+    /*
+     * The front-end load-game menu also scans the classic Orbit R1 layout
+     * (SaveNNN.sav + saves.ini), while the R2 API above enumerates numeric
+     * <id>.sav files. Mirror every discovered R2 save before reporting the
+     * list so pre-existing saves are visible to both code paths on first boot.
+     * This is idempotent and never overwrites the authoritative numeric save.
+     */
+    for (uint32_t i = 0; i < count; i++)
+        orbit_sync_legacy_layout(prod, g_orbit_infos[i].id, 0);
     TM_INFO("orbit: GetSavegameList(req=%u, prod=%u) -> %u saves (dir=%s list=%08X listener=%08X)",
             req, prod, count, dir, g_orbit_list_arr, lst);
     for (uint32_t i = 0; i < count; i++) {
