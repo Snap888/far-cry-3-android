@@ -1,3 +1,5 @@
+- **Load-game menu save discovery (`runtime/src/fc3_uplay.c`):** When Orbit R2 enumerates numeric `<id>.sav` files, initialize the classic Orbit compatibility mirror (`SaveNNN.sav` plus `saves.ini`) for every discovered save before delivering the list callback. This makes saves created before the compatibility index existed discoverable by front-end code that scans the legacy layout. No save payload format or user-visible strings changed.
+
 - **Orbit Save-List / Reader Diagnostics (`runtime/src/fc3_uplay.c`):** Trace each `SavegameInfo` accessor, UTF-16 save-name prefix, reader callback queue, byte-range read (offset/requested/copied/total), and reader close. This distinguishes list parsing, campaign-preview reads, and actual load-game data reads without changing save contents or callback payloads. No user-visible strings changed.
 
 ## 2026-12-11
