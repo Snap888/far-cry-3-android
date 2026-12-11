@@ -936,8 +936,9 @@ static void shim_OrbitClient_GetSavegameReader(void) {
     }
     if (!g_orbit_readers[slot].guest_obj) g_orbit_readers[slot].guest_obj = tm_galloc(8);
     wr32(g_orbit_readers[slot].guest_obj, ORBIT_H_READER + (uint32_t)slot);
-    TM_INFO("orbit: GetSavegameReader(req=%u, prod=%u, id=%u) -> %ld bytes", req, prod, id, sz);
+    TM_INFO("orbit: GetSavegameReader(req=%u, prod=%u, id=%u) -> %ld bytes reader=%08X", req, prod, id, sz, g_orbit_readers[slot].guest_obj);
     orbit_queue_cb(lst, 3, req, 0, g_orbit_readers[slot].guest_obj, 0, 0);
+    TM_INFO("orbit: GetSavegameReader callback queued req=%u listener=%08X reader=%08X", req, lst, g_orbit_readers[slot].guest_obj);
     RET(0, 4);
 }
 static void shim_OrbitClient_GetSavegameWriter(void) {
@@ -970,16 +971,19 @@ static void shim_OrbitClient_GetLocText(void) {
     if (!empty_w) { empty_w = tm_galloc(4); wr16(empty_w, 0); }
     RET(key ? key : empty_w, 2);
 }
-static void shim_SavegameInfo_GetSavegameId(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); RET(inf ? inf->id : 0xFFFFFFFFu, 0); }
+static void shim_SavegameInfo_GetSavegameId(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); uint32_t v = inf ? inf->id : 0xFFFFFFFFu; TM_INFO("orbit: SavegameInfo::GetSavegameId this=%08X -> %u valid=%d", g_ecx, v, inf != NULL); RET(v, 0); }
 /* Orbit's SavegameInfo exposes ProductId as well as SavegameId. The game uses
  * this when filtering the returned list for the active product (46). */
-static void shim_SavegameInfo_GetProductId(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); RET(inf ? inf->prod : 0, 0); }
-static void shim_SavegameInfo_GetSize(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); RET(inf ? inf->size : 0, 0); }
+static void shim_SavegameInfo_GetProductId(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); uint32_t v = inf ? inf->prod : 0; TM_INFO("orbit: SavegameInfo::GetProductId this=%08X -> %u valid=%d", g_ecx, v, inf != NULL); RET(v, 0); }
+static void shim_SavegameInfo_GetSize(void) { fc3_orbit_info *inf = orbit_info_of(g_ecx); uint32_t v = inf ? inf->size : 0; TM_INFO("orbit: SavegameInfo::GetSize this=%08X -> %u valid=%d", g_ecx, v, inf != NULL); RET(v, 0); }
 static void shim_SavegameInfo_GetName(void) {
     fc3_orbit_info *inf = orbit_info_of(g_ecx);
     static uint32_t empty_w;
     if (!empty_w) { empty_w = tm_galloc(4); wr16(empty_w, 0); }
-    RET(inf && inf->name_guest ? inf->name_guest : empty_w, 0);
+    uint32_t name = inf && inf->name_guest ? inf->name_guest : empty_w;
+    TM_INFO("orbit: SavegameInfo::GetName this=%08X -> %08X valid=%d id=%u", g_ecx, name, inf != NULL, inf ? inf->id : 0xFFFFFFFFu);
+    if (inf && inf->name_guest) TM_TRACE("orbit: SavegameInfo name UTF16=%04X %04X %04X %04X", rd16(name), rd16(name + 2), rd16(name + 4), rd16(name + 6));
+    RET(name, 0);
 }
 static void shim_SavegameReader_Read(void) {
     uint32_t req = ARG(0), lst = ARG(1), off = ARG(2), buf = ARG(3), len = ARG(4);
@@ -990,11 +994,13 @@ static void shim_SavegameReader_Read(void) {
         n = (uint32_t)(len < avail ? len : avail);
         if (buf && n) memcpy(G2H(buf), r->data + off, n);
     }
+    TM_INFO("orbit: SavegameReader::Read this=%08X valid=%d req=%u prod=%u id=%u offset=%u requested=%u copied=%u total=%zu buffer=%08X listener=%08X", g_ecx, r != NULL, req, r ? r->prod : 0, r ? r->id : 0, off, len, n, r ? r->size : 0, buf, lst);
     orbit_queue_cb(lst, 2, req, n, 0, 0, 0);
     RET(0, 5);
 }
 static void shim_SavegameReader_Close(void) {
     fc3_orbit_reader *r = orbit_reader_of(g_ecx);
+    TM_INFO("orbit: SavegameReader::Close this=%08X valid=%d prod=%u id=%u total=%zu", g_ecx, r != NULL, r ? r->prod : 0, r ? r->id : 0, r ? r->size : 0);
     if (r) { free(r->data); r->data = NULL; r->used = 0; }
     RET(0, 0);
 }
