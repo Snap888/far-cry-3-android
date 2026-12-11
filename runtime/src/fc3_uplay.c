@@ -381,20 +381,17 @@ static void shim_UPLAY_ACH_GetAchievements(void) {
 }
 static void shim_UPLAY_USER_GetCredentials(void) {
     /*
-     * FC3.dll calls this as an asynchronous output API:
-     *   UPLAY_USER_GetCredentials(char **outCredentials, UPLAY_Overlapped *ov)
-     * The previous shim incorrectly treated it as a no-argument string
-     * getter and returned the pointer in EAX. FC3.dll instead consumes
-     * *outCredentials and polls ov at offsets +4/+8 before requesting
-     * OrbitClient::GetSavegameList.
+     * FC3.dll passes a writable char buffer (not char**) and an
+     * UPLAY_Overlapped structure. The game later treats [this+0x70]
+     * as an inline NUL-terminated UTF-8 string.
      */
     uint32_t out_credentials = ARG(0), ov = ARG(1);
-    static uint32_t cred_va = 0;
-    if (!cred_va) cred_va = tm_gstrdup("offline_player");
-    if (out_credentials) wr32(out_credentials, cred_va);
+    static const char credentials[] = "offline_player";
+    if (out_credentials)
+        memcpy(G2H(out_credentials), credentials, sizeof credentials);
     mark_overlapped(ov, 0);
     TM_INFO("UPLAY_USER_GetCredentials(out=%08X, ov=%08X) -> '%s' (complete)",
-            out_credentials, ov, "offline_player");
+            out_credentials, ov, credentials);
     RETC(1);
 }
 static void shim_UPLAY_USER_GetCdKeys(void) {
