@@ -974,6 +974,13 @@ static void shim_OrbitClient_GetSavegameReader(void) {
         g_orbit_readers[slot].used = 0;
         orbit_queue_cb(lst, 3, req, 1, 0, 0, 0); RET(0, 4);
     }
+    /*
+     * FC3's campaign-preview worker can request a save reader directly
+     * without ever calling GetSavegameList. Mirror the save at this point
+     * too, so the classic front-end scanner sees SaveNNN.sav + saves.ini
+     * even on the direct-reader path.
+     */
+    orbit_sync_legacy_layout(prod, id, 0);
     if (!g_orbit_readers[slot].guest_obj) g_orbit_readers[slot].guest_obj = tm_galloc(8);
     wr32(g_orbit_readers[slot].guest_obj, ORBIT_H_READER + (uint32_t)slot);
     TM_INFO("orbit: GetSavegameReader(req=%u, prod=%u, id=%u) -> %ld bytes reader=%08X", req, prod, id, sz, g_orbit_readers[slot].guest_obj);
