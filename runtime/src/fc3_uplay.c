@@ -864,8 +864,29 @@ static void shim_OrbitClient_GetSavegameList(void) {
                     inf->name_guest = tm_galloc(256); memset(G2H(inf->name_guest), 0, 256);
                     char np[1200]; orbit_save_path(prod, id, "name", np, sizeof np);
                     FILE *nf = fopen(np, "rb");
-                    if (nf) { size_t r = fread(G2H(inf->name_guest), 1, 254, nf); (void)r; fclose(nf); }
-                    else { char defn[32]; snprintf(defn, sizeof defn, "Save %u", id); tm_u2w(defn, inf->name_guest, 127); }
+                    size_t name_bytes = 0;
+                    if (nf) {
+                        name_bytes = fread(G2H(inf->name_guest), 1, 254, nf);
+                        fclose(nf);
+                    }
+                    /*
+                     * Orbit save names are optional. A stale/empty .name file
+                     * must not turn a valid save into an invisible menu row:
+                     * synthesize a stable label and always terminate UTF-16.
+                     */
+                    if (name_bytes < 2 || rd16(inf->name_guest) == 0) {
+                        memset(G2H(inf->name_guest), 0, 256);
+                        char defn[32];
+                        snprintf(defn, sizeof defn, "Save %u", id);
+                        tm_u2w(defn, inf->name_guest, 127);
+                        TM_WARN("orbit: save id=%u has empty name (%zu bytes); using fallback label",
+                                id, name_bytes);
+                    } else {
+                        wr16(inf->name_guest + 254, 0);
+                    }
+                    TM_INFO("orbit: save name id=%u bytes=%zu utf16=%04X %04X %04X %04X",
+                            id, name_bytes, rd16(inf->name_guest), rd16(inf->name_guest + 2),
+                            rd16(inf->name_guest + 4), rd16(inf->name_guest + 6));
                     wr32(g_orbit_list_arr + 4 * count, ORBIT_H_INFO + count);
                     count++;
                 }
