@@ -665,26 +665,31 @@ static void orbit_save_path(uint32_t prod, uint32_t id, const char *ext, char *o
 }
 
 /*
- * Compatibility mirror for the legacy Orbit R1/R2 PC save layout.
- * Keep the numeric <id>.sav/.name files used by the native Orbit shim,
- * while also publishing SaveNNN.sav + saves.ini for game-side preview
- * scanners which expect the classic Orbit directory structure.
+ * The game has two distinct save paths:
+ *   - Orbit R2 API data: Documents/My Games/Far Cry 3/<product>/<id>.sav
+ *   - FC3's legacy game-side scanner: ProgramData/Orbit/<product>/SaveNNN.sav
+ *
+ * k32_file.c maps guest C:\\ProgramData to g_user_dir/ProgramData. Keep the
+ * R2 files authoritative, but mirror them into the exact legacy guest path
+ * used by FC3's classic save-menu scanner. Writing the mirror beside the R2
+ * files (as older code did) does not make it visible at C:\\ProgramData.
  */
 static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int remove_save) {
-    char dir[1060], src[1200], dst[1200], index_path[1200], tmp_path[1200];
-    orbit_saves_dir(prod, dir, sizeof dir);
-    snprintf(src, sizeof src, "%s/%u.sav", dir, changed_id);
+    char src[1200], dir[1060], dst[1200], index_path[1200], tmp_path[1200];
+    orbit_save_path(prod, changed_id, "sav", src, sizeof src);
+    snprintf(dir, sizeof dir, "%s/ProgramData/Orbit/%u",
+             g_user_dir[0] ? g_user_dir : "/tmp/fc3-user", prod);
+    orbit_mkdir_p(dir);
     snprintf(dst, sizeof dst, "%s/Save%03u.sav", dir, changed_id);
 
     if (remove_save) {
         unlink(dst);
-        char name_path[1200];
-        snprintf(name_path, sizeof name_path, "%s/Save%03u.name", dir, changed_id);
-        unlink(name_path);
     } else {
         FILE *in = fopen(src, "rb");
         if (in) {
-            FILE *out = fopen(dst, "wb");
+            char tmp_save[1240];
+            snprintf(tmp_save, sizeof tmp_save, "%s.tmp", dst);
+            FILE *out = fopen(tmp_save, "wb");
             if (out) {
                 char buf[16384];
                 size_t nr;
@@ -694,14 +699,19 @@ static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int rem
                 }
                 if (ferror(in) || fflush(out) != 0 || fsync(fileno(out)) != 0) ok = 0;
                 if (fclose(out) != 0) ok = 0;
+                if (ok && rename(tmp_save, dst) != 0) ok = 0;
                 if (!ok) {
-                    TM_WARN("orbit: legacy save mirror failed id=%u path=%s", changed_id, dst);
-                    unlink(dst);
+                    TM_WARN("orbit: legacy save mirror failed id=%u path=%s errno=%d",
+                            changed_id, dst, errno);
+                    unlink(tmp_save);
                 }
             } else {
-                TM_WARN("orbit: legacy save mirror open failed path=%s errno=%d", dst, errno);
+                TM_WARN("orbit: legacy save mirror open failed path=%s errno=%d", tmp_save, errno);
             }
             fclose(in);
+        } else {
+            TM_WARN("orbit: legacy save source missing id=%u path=%s errno=%d",
+                    changed_id, src, errno);
         }
     }
 
@@ -712,7 +722,7 @@ static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int rem
         TM_WARN("orbit: legacy saves index open failed path=%s errno=%d", tmp_path, errno);
         return;
     }
-    fprintf(idx, "[Saves]\n");
+    fprintf(idx, "[Saves]\\n");
     DIR *d = opendir(dir);
     if (d) {
         struct dirent *de;
@@ -728,7 +738,7 @@ static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int rem
 #if defined(__ANDROID__) || defined(__linux__)
             filetime += (uint64_t)st.st_mtim.tv_nsec / 100ULL;
 #endif
-            fprintf(idx, "Save%03u=%llu\n", id, (unsigned long long)filetime);
+            fprintf(idx, "Save%03u=%llu\\n", id, (unsigned long long)filetime);
         }
         closedir(d);
     }
@@ -739,8 +749,8 @@ static void orbit_sync_legacy_layout(uint32_t prod, uint32_t changed_id, int rem
         TM_WARN("orbit: legacy saves index update failed path=%s errno=%d", index_path, errno);
         unlink(tmp_path);
     } else {
-        TM_INFO("orbit: legacy saves index synchronized prod=%u changed=%u remove=%d",
-                prod, changed_id, remove_save);
+        TM_INFO("orbit: legacy saves index synchronized prod=%u changed=%u remove=%d path=%s",
+                prod, changed_id, remove_save, dir);
     }
 }
 
