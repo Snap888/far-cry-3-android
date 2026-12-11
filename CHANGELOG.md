@@ -1,4 +1,7 @@
 ## 2026-12-11
+
+- **FC3 Worker Dispatch Diagnostics (`runtime/src/thread.c`):** Added per-thread logging of the worker object's `vtable+0x18` implementation, `vtable+0x30`, and object state at `+0x30`, including module/RVA and relative-JMP target bytes. This distinguishes the actual worker method from the event-tracing thunk at `vtable+0x34`; diagnostics only, no game behavior changes.
+
 - Extended FC3 worker diagnostics to decode an initial relative JMP in the virtual method and dump the resolved target's code bytes, plus a longer window of the common worker helper. This is diagnostic-only; no game behavior, save paths, or localization strings changed.
 
 # Changelog
