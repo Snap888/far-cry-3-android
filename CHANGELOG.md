@@ -1,3 +1,8 @@
+## 2026-12-11 — Fix legacy save index line endings
+
+- Fixed `saves.ini` generation in `runtime/src/fc3_uplay.c`: the section header and each `SaveNNN` entry now end with real newline characters instead of literal `\\n` text. The malformed index could prevent the classic FC3 save loader from parsing the compatibility mirror even when Orbit R2 enumeration and byte reads succeeded.
+- This is a targeted metadata/index fix; save payload bytes and localization resources are unchanged.
+
 ## 2026-12-11 — FC3 legacy save discovery path
 
 - Corrected the compatibility mirror destination for the classic FC3 save-menu scanner. Numeric Orbit R2 saves remain authoritative under `Documents/My Games/Far Cry 3/<product>/<id>.sav`; the legacy `SaveNNN.sav` files and `saves.ini` are now published under the guest `C:\\ProgramData\\Orbit\\<product>` path, which maps to `g_user_dir/ProgramData/Orbit/<product>` on Android.
