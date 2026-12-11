@@ -1,0 +1,929 @@
+[0] Vulkan driver: Turnip Gen8 V37 (adapter='Turnip Adreno (TM) 740', path='/data/user/0/ch.plum.fc3recomp/files/drivers/libvulkan_freedreno.so')
+[0] guest space reserved at host 0x756be00000 (host page 4096)
+[0] section .text    00401000 vsize 0000084A raw 00000A00
+[0] section .rdata   00402000 vsize 00000636 raw 00000800
+[0] section .data    00403000 vsize 0000038C raw 00000200
+[0] section .rsrc    00404000 vsize 0002DDE8 raw 0002DE00
+[0] section .reloc   00432000 vsize 00000360 raw 00000400
+[0] image /storage/emulated/0/Android/data/ch.plum.fc3recomp/files/FarCry3/bin/farcry3.exe base 00400000 size 00033000 entry 004012F5
+[0]   missing import: FC3.dll!?RunGame@@YA_NPAUHINSTANCE__@@PBD@Z
+[0] bound 42 imports (1 without implementation; they stop when called)
+[4100] STATUS Image mapped (Lazy JIT, 78934 precompiled/cached functions)
+[4100] lifted module binkw32.dll at 18000000 (2759 relocations, 103 imports bound, 0 missing, 77 exports, 0 not lifted)
+[4100] lifted module systemdetection.dll at 18100000 (12399 relocations, 159 imports bound, 0 missing, 2 exports, 0 not lifted)
+[4100] SYSTEMDETECTION_MAPPED base=18100000 size=0015C000 entry=18160D2A GetHardwareInstance=18160D7F GetScoreInstance=18162E5E
+[4100] GetProcAddress(kernel32.dll, FlsAlloc) -> FFE00450
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+00060D2A FlsAlloc -> FFE00450
+[4100] GetProcAddress(kernel32.dll, FlsGetValue) -> FFE00470
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+00060D2A FlsGetValue -> FFE00470
+[4100] GetProcAddress(kernel32.dll, FlsSetValue) -> FFE00480
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+00060D2A FlsSetValue -> FFE00480
+[4100] GetProcAddress(kernel32.dll, FlsFree) -> FFE00460
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+00060D2A FlsFree -> FFE00460
+[4100] LoadLibrary(USER32.DLL) -> 7F020000
+[4100] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 USER32.DLL -> 7F020000
+[4100] GetProcAddress(user32.dll, MessageBoxW) -> FFE01850
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 MessageBoxW -> FFE01850
+[4100] GetProcAddress(user32.dll, GetActiveWindow) -> FFE01A20
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 GetActiveWindow -> FFE01A20
+[4100] GetProcAddress(user32.dll, GetLastActivePopup) -> 00000000
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 GetLastActivePopup -> 00000000
+[4100] GetProcAddress(user32.dll, GetUserObjectInformationW) -> FFE01820
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 GetUserObjectInformationW -> FFE01820
+[4100] GetProcAddress(user32.dll, GetProcessWindowStation) -> FFE01810
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 GetProcessWindowStation -> FFE01810
+[4100] LoadLibrary(ADVAPI32.DLL) -> 7F030000
+[4100] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 ADVAPI32.DLL -> 7F030000
+[4100] GetProcAddress(advapi32.dll, RegOpenKeyExW) -> FFE01040
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 RegOpenKeyExW -> FFE01040
+[4100] GetProcAddress(advapi32.dll, RegQueryValueExW) -> FFE01060
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 RegQueryValueExW -> FFE01060
+[4100] GetProcAddress(advapi32.dll, RegCloseKey) -> FFE01080
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+001135D8 RegCloseKey -> FFE01080
+[4100] RegOpenKeyExW(80000002, SOFTWARE\Microsoft\VisualStudio\10.0\Setup\VS) -> not found
+[4100] LoadLibrary(C:\FarCry3\bin\MSPDB100.DLL) -> 00000000
+[4100] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 C:\FarCry3\bin\MSPDB100.DLL -> 00000000
+[4100] lifted module FC3.dll at 10000000 (0 relocations, 665 imports bound, 0 missing, 483 exports, 0 not lifted)
+[4100] STATUS Running original entry point 004012F5
+[4100] Lazy JIT multi-core parallel execution enabled (TM_PARALLEL_JIT=1)
+[4100] orbit: OrbitClient::OrbitClient(this=02011490)
+[4100] orbit: StartLauncher(prod=46) -> 0
+[4100] RegisterClassExW(NomadSplash, wndproc 1000342F) -> C000
+[4100] CreateWindowExW('', class NomadSplash, style 80000000, 0,0 2448x1080) -> 00010010
+[4100] GetPrivateProfileString([NomadPath] MainPath, C:\FarCry3\bin\Nomad.ini) = 'C:\FarCry3\'
+[4100] SHGetFolderPathW(5) = C:\Users\Player\Documents
+[4100] SHGetFolderPathW(1C) = C:\Users\Player\AppData\Local
+[4100] LoadLibrary(kernel32.dll) -> 7F000000
+[4100] GetProcAddress(kernel32.dll, SetProcessUserModeExceptionPolicy) -> 00000000
+[4100] GetProcAddress(kernel32.dll, GetProcessUserModeExceptionPolicy) -> 00000000
+[4100] RegOpenKeyExA(80000002, HARDWARE\DESCRIPTION\System\CentralProcessor\0) -> not found
+[4100] LoadLibrary(dbghelp.dll) -> 7F150000
+[4100] thread 4104 named 'Core_3 - Thread 0'
+[4104] guest thread 4104 starts at 1004C3E0(28263780)
+[4104] guest thread 4104 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=28263780 ecx=00000000 esp=2837FFC0 ebp=00000000
+[4104] guest thread 4104 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4104] guest thread 4104 FC3_ENTRY_DISPATCH object=28263780 vtable=114C0358 vslot34=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0 second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4104] guest thread 4104 FC3_VMETHOD_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38
+[4104] guest thread 4104 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4104] guest thread 4104 FC3_WORKER_DISPATCH object=28263780 vtable=114C0358 vslot18=1003E740 vslot30=1000F060 object_state30=00000002
+[4104] guest thread 4104 FC3_WORKER_METHOD addr=1003E740 module=FC3.dll base=10000000 rva=0003E740 bytes=83 EC 08 55 56 8B F1 80 BE 09 01 00 00 00 74 0B A1 AC B2 6F 11 89 44 24 0C EB 0A 8B 0D A8 B2 6F 11 89 4C 24 0C 8B 6C 24 0C 8B CE C6 44 24 0B 00 E8 4B EA FF FF 8A 96 08 01 00 00 84 D2 0F 85 9B 00 00 00 53 57 8B CE E8 04 C5 FF FF 8B CE 8A D8 E8 9B 51 FD FF 84 DB 75 6C 8B 86 30 01 00 00 85
+[4104] guest thread 4104 FC3_ENTRY_CTX +00=114C0358 +04=00000000 +08=00000000 +0C=00001008 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=282637B8 +38=00000000 +3C=00000000
+[4104] thread 4104 named 'Core_3 - Thread 0'
+[4100] thread 4108 named 'Core_2 - Thread 0'
+[4108] guest thread 4108 starts at 1004C3E0(28263F60)
+[4108] guest thread 4108 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=28263F60 ecx=00000000 esp=2848FFC0 ebp=00000000
+[4108] guest thread 4108 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4108] guest thread 4108 FC3_ENTRY_DISPATCH object=28263F60 vtable=114C0358 vslot34=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0 second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4108] guest thread 4108 FC3_VMETHOD_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38
+[4108] guest thread 4108 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4108] guest thread 4108 FC3_WORKER_DISPATCH object=28263F60 vtable=114C0358 vslot18=1003E740 vslot30=1000F060 object_state30=00000002
+[4108] guest thread 4108 FC3_WORKER_METHOD addr=1003E740 module=FC3.dll base=10000000 rva=0003E740 bytes=83 EC 08 55 56 8B F1 80 BE 09 01 00 00 00 74 0B A1 AC B2 6F 11 89 44 24 0C EB 0A 8B 0D A8 B2 6F 11 89 4C 24 0C 8B 6C 24 0C 8B CE C6 44 24 0B 00 E8 4B EA FF FF 8A 96 08 01 00 00 84 D2 0F 85 9B 00 00 00 53 57 8B CE E8 04 C5 FF FF 8B CE 8A D8 E8 9B 51 FD FF 84 DB 75 6C 8B 86 30 01 00 00 85
+[4108] guest thread 4108 FC3_ENTRY_CTX +00=114C0358 +04=00000000 +08=00000000 +0C=0000100C +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=28263F98 +38=00000000 +3C=00000000
+[4108] thread 4108 named 'Core_2 - Thread 0'
+[4100] thread 4112 named 'Core_1 - Thread 0'
+[4112] guest thread 4112 starts at 1004C3E0(282642D0)
+[4112] guest thread 4112 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=282642D0 ecx=00000000 esp=2859FFC0 ebp=00000000
+[4112] guest thread 4112 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4112] guest thread 4112 FC3_ENTRY_DISPATCH object=282642D0 vtable=114C0358 vslot34=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0 second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4112] guest thread 4112 FC3_VMETHOD_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38
+[4112] guest thread 4112 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4112] guest thread 4112 FC3_WORKER_DISPATCH object=282642D0 vtable=114C0358 vslot18=1003E740 vslot30=1000F060 object_state30=00000002
+[4112] guest thread 4112 FC3_WORKER_METHOD addr=1003E740 module=FC3.dll base=10000000 rva=0003E740 bytes=83 EC 08 55 56 8B F1 80 BE 09 01 00 00 00 74 0B A1 AC B2 6F 11 89 44 24 0C EB 0A 8B 0D A8 B2 6F 11 89 4C 24 0C 8B 6C 24 0C 8B CE C6 44 24 0B 00 E8 4B EA FF FF 8A 96 08 01 00 00 84 D2 0F 85 9B 00 00 00 53 57 8B CE E8 04 C5 FF FF 8B CE 8A D8 E8 9B 51 FD FF 84 DB 75 6C 8B 86 30 01 00 00 85
+[4112] guest thread 4112 FC3_ENTRY_CTX +00=114C0358 +04=00000000 +08=00000000 +0C=00001010 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=28264308 +38=00000000 +3C=00000000
+[4112] thread 4112 named 'Core_1 - Thread 0'
+[4100] thread 4116 named 'Core_0 - Thread 0'
+[4116] guest thread 4116 starts at 1004C3E0(28264640)
+[4116] guest thread 4116 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=28264640 ecx=00000000 esp=286AFFC0 ebp=00000000
+[4116] guest thread 4116 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4116] guest thread 4116 FC3_ENTRY_DISPATCH object=28264640 vtable=114C0358 vslot34=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0 second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4116] guest thread 4116 FC3_VMETHOD_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38
+[4116] guest thread 4116 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4116] guest thread 4116 FC3_WORKER_DISPATCH object=28264640 vtable=114C0358 vslot18=1003E740 vslot30=1000F060 object_state30=00000002
+[4116] guest thread 4116 FC3_WORKER_METHOD addr=1003E740 module=FC3.dll base=10000000 rva=0003E740 bytes=83 EC 08 55 56 8B F1 80 BE 09 01 00 00 00 74 0B A1 AC B2 6F 11 89 44 24 0C EB 0A 8B 0D A8 B2 6F 11 89 4C 24 0C 8B 6C 24 0C 8B CE C6 44 24 0B 00 E8 4B EA FF FF 8A 96 08 01 00 00 84 D2 0F 85 9B 00 00 00 53 57 8B CE E8 04 C5 FF FF 8B CE 8A D8 E8 9B 51 FD FF 84 DB 75 6C 8B 86 30 01 00 00 85
+[4116] guest thread 4116 FC3_ENTRY_CTX +00=114C0358 +04=00000000 +08=00000000 +0C=00001014 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=28264678 +38=00000000 +3C=00000000
+[4116] thread 4116 named 'Core_0 - Thread 0'
+[4100] CreateFile(c:\farcry3\data_win32\patch.fat, acc 1, disp 3) -> 00000164
+[4100] CreateFile(c:\farcry3\data_win32\patch.dat, acc 1, disp 3) -> 00000168
+[4100] CreateFile(c:\farcry3\data_win32\common.fat, acc 1, disp 3) -> 0000016C
+[4100] CreateFile(c:\farcry3\data_win32\common.dat, acc 1, disp 3) -> 00000170
+[4100] CreateFile(c:\farcry3\data_win32\sound.fat, acc 1, disp 3) -> 00000174
+[4100] CreateFile(c:\farcry3\data_win32\sound.dat, acc 1, disp 3) -> 00000178
+[4100] CreateFile(c:\farcry3\data_win32\sound_russian.fat, acc 1, disp 3) -> 0000017C
+[4100] CreateFile(c:\farcry3\data_win32\sound_russian.dat, acc 1, disp 3) -> 00000180
+[4100] CreateFile(c:\farcry3\data_win32\shadersobj.fat, acc 1, disp 3) -> 00000184
+[4100] CreateFile(c:\farcry3\data_win32\shadersobj.dat, acc 1, disp 3) -> 00000188
+[4100] LoadLibrary(systemdetection.dll) -> 18100000
+[4100] GetProcAddress(systemdetection.dll, GetHardwareInstance) -> FFE06EE0
+[4100] GetProcAddress(systemdetection.dll, GetScoreInstance) -> FFE06EF0
+[4100] SYSTEMDETECTION_GET_PROC_ADDRESS caller=systemdetection.dll+00060D7F GetScoreInstance -> FFE06EF0
+[4100] RegOpenKeyExA(80000002, HARDWARE\DESCRIPTION\System\CentralProcessor\0) -> not found
+[4100] DirectInput8Create -> 02220860
+[4100] DirectInput8 EnumDevices(type 4, flags 0): gamepad reported
+[4100] CoCreateInstance({4590F811-1D3A-11D0-...}) -> class not registered
+[4100] DirectInput8 CreateDevice kind 3 -> 02220DA0
+[4100] DirectInput8 SetDataFormat kind 3: flags 1, data 272 bytes, 164 objects
+[4100] DirectInput8 gamepad data format: 272 bytes, 164 objects, 18 mapped
+[4100] DirectInput8 CreateDevice kind 1 -> 02220DC0
+[4100] DirectInput8 SetDataFormat kind 1: flags 2, data 256 bytes, 256 objects
+[4100] DirectInput8 CreateDevice kind 2 -> 02220DE0
+[4100] DirectInput8 SetDataFormat kind 2: flags 2, data 20 bytes, 11 objects
+[4100]   object 0: guid A36D02E0 ofs 0 type 00FFFF03 flags 0
+[4100]   object 1: guid A36D02E1 ofs 4 type 00FFFF03 flags 0
+[4100]   object 2: guid A36D02E2 ofs 8 type 80FFFF03 flags 0
+[4100]   object 3: guid 00000000 ofs 12 type 00FFFF0C flags 0
+[4100]   object 4: guid 00000000 ofs 13 type 00FFFF0C flags 0
+[4100]   object 5: guid 00000000 ofs 14 type 80FFFF0C flags 0
+[4100]   object 6: guid 00000000 ofs 15 type 80FFFF0C flags 0
+[4100]   object 7: guid 00000000 ofs 16 type 80FFFF0C flags 0
+[4100]   object 8: guid 00000000 ofs 17 type 80FFFF0C flags 0
+[4100]   object 9: guid 00000000 ofs 18 type 80FFFF0C flags 0
+[4100]   object 10: guid 00000000 ofs 19 type 80FFFF0C flags 0
+[4100] thread 4120 named 'DecompressionThread'
+[4120] guest thread 4120 starts at 1004C3E0(18320380)
+[4120] guest thread 4120 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=18320380 ecx=00000000 esp=287FFFC0 ebp=00000000
+[4120] guest thread 4120 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4120] guest thread 4120 FC3_ENTRY_DISPATCH object=18320380 vtable=114F4CF8 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4120] guest thread 4120 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4120] guest thread 4120 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4100] thread 4124 named 'LoadingThread'
+[4120] guest thread 4120 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4120] guest thread 4120 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4120] guest thread 4120 FC3_WORKER_DISPATCH object=18320380 vtable=114F4CF8 vslot18=10287F48 vslot30=1008ABE0 object_state30=00000002
+[4120] guest thread 4120 FC3_WORKER_METHOD addr=10287F48 module=FC3.dll base=10000000 rva=00287F48 bytes=56 57 8B F1 8D 8E CC 00 00 00 E8 39 BD D8 FF A0 9C E3 7E 11 84 C0 74 05 E8 3C 2C E0 FF 8B 86 C4 00 00 00 85 C0 75 09 8B CE E8 7D FE FF FF EB D4 5F 5E C3 55 8B EC 56 8B F1 E8 40 FE FF FF F6 45 08 01 74 07 56 E8 0D 15 E0 FF 59 8B C6 5E 5D C2 04 00 56 8B F1 8D 4E 30 E8 A5 27 10 01 8D 4E 20
+[4120] guest thread 4120 FC3_ENTRY_CTX +00=114F4CF8 +04=00000000 +08=00000000 +0C=00001018 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=183203B8 +38=00000000 +3C=00000000
+[4120] thread 4120 named 'DecompressionThread'
+[4100] CreateFile(c:\farcry3\data_win32\patch.dat, acc 80000000, disp 3) -> 000001AC
+[4124] guest thread 4124 starts at 1004C3E0(2827FC90)
+[4124] guest thread 4124 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=2827FC90 ecx=00000000 esp=2890FFC0 ebp=00000000
+[4124] guest thread 4124 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4124] guest thread 4124 FC3_ENTRY_DISPATCH object=2827FC90 vtable=114F1D20 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4100] thread 4128 named 'StreamingThread'
+[4124] guest thread 4124 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4124] guest thread 4124 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4124] guest thread 4124 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4124] guest thread 4124 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4128] guest thread 4128 starts at 1004C3E0(2827E8D0)
+[4124] guest thread 4124 FC3_WORKER_DISPATCH object=2827FC90 vtable=114F1D20 vslot18=1025C920 vslot30=1008ABE0 object_state30=00000002
+[4128] guest thread 4128 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=2827E8D0 ecx=00000000 esp=28A1FFC0 ebp=00000000
+[4124] guest thread 4124 FC3_WORKER_METHOD addr=1025C920 module=FC3.dll base=10000000 rva=0025C920 bytes=56 57 8B F1 EB 12 A0 9C E3 7E 11 84 C0 75 23 8B CE E8 C1 FE FF FF 8B CE 8B 06 FF 50 48 FF B6 F8 00 00 00 8D 8E D0 00 00 00 E8 5F EC 12 01 84 C0 74 D4 5F 5E C3 55 8B EC 8B 81 14 01 00 00 81 C1 10 01 00 00 8B 11 8D 14 82 8B 01 3B C2 74 10 56 8B 30 3B 75 08 74 07 83 C0 04 3B C2 75 F2 5E 6A
+[4124] guest thread 4124 FC3_ENTRY_CTX +00=114F1D20 +04=00000000 +08=00000000 +0C=0000101C +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=2827FCC8 +38=00000000 +3C=00000000
+[4128] guest thread 4128 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4128] guest thread 4128 FC3_ENTRY_DISPATCH object=2827E8D0 vtable=114C7E50 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4128] guest thread 4128 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4128] guest thread 4128 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4100] CreateFile(c:\farcry3\data_win32\common.dat, acc 80000000, disp 3) -> 000001D4
+[4128] guest thread 4128 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4128] guest thread 4128 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4128] guest thread 4128 FC3_WORKER_DISPATCH object=2827E8D0 vtable=114C7E50 vslot18=10095311 vslot30=1008ABE0 object_state30=00000002
+[4124] thread 4124 named 'LoadingThread'
+[4128] guest thread 4128 FC3_WORKER_METHOD addr=10095311 module=FC3.dll base=10000000 rva=00095311 bytes=55 8B EC 83 EC 18 53 8B D9 56 8D 83 08 01 00 00 57 89 45 F8 A0 9C E3 7E 11 84 C0 74 05 E8 6E 58 FF FF 8D 8B 00 01 00 00 E8 52 E9 F7 FF 8B 4D F8 E8 EA 9B F7 FF 8D 8B E4 00 00 00 E8 FF E8 F7 FF 8B 83 C4 00 00 00 8B 8B C8 00 00 00 FF 75 F0 8D 0C 88 51 50 E8 1D 02 00 00 8B 8B C4 00 00 00 89
+[4128] guest thread 4128 FC3_ENTRY_CTX +00=114C7E50 +04=00000000 +08=00000000 +0C=00001020 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=2827E908 +38=00000000 +3C=00000000
+[4128] thread 4128 named 'StreamingThread'
+[4100] CreateFile(engine\settings\overrideengineconfig_legacy.xml, acc 2, disp 2) -> 000001D8
+[4100] RegOpenKeyExA(80000002, HARDWARE\DESCRIPTION\System\CentralProcessor\0) -> not found
+[4100] CreateFile(C:\Users\Player\Documents\My Games\Far Cry 3\GamerProfile.xml, acc 1, disp 3) -> 000001E0
+[4100] CreateFile(C:\Users\Player\Documents\My Games\Far Cry 3\GamerProfile.xml, acc 1, disp 3) -> 000001E4
+[4100] RegisterClassExW(Nomad, wndproc 10002C25) -> C001
+[4116] CreateWindowExW('Dunia', class Nomad, style 00CA0000, 0,0 2448x1080) -> 00010020
+[4100] [D3D9] DXVK native Direct3DCreate9 sdk=31
+[4100] Direct3DCreate9(31) -> 02222E70
+[4100] [D3D9] D3D9 COM kind=1 method=5
+[4100] [D3D9] D3D9 COM kind=1 method=2
+[4100] RegOpenKeyExA(80000002, HARDWARE\DESCRIPTION\System\CentralProcessor\0) -> not found
+[4116] [D3D9] DXVK native Direct3DCreate9 sdk=32
+[4116] Direct3DCreate9(32) -> 02222E70
+[4116] [D3D9] D3D9 COM kind=1 method=5
+[4116] LoadLibrary(nvapi.dll) -> 00000000
+[4116] LoadLibrary(d3d10) -> 00000000
+[4116] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+0006333B d3d10 -> 00000000
+[4116] LoadLibrary(d3d11) -> 00000000
+[4116] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 d3d11 -> 00000000
+[4116] LoadLibrary(dxgi) -> 00000000
+[4116] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 dxgi -> 00000000
+[4116] [D3D9] DXVK native Direct3DCreate9 sdk=32
+[4116] Direct3DCreate9(32) -> 02222E50
+[4116] [D3D9] D3D9 COM kind=1 method=4
+[4116] [D3D9] D3D9 COM kind=1 method=5
+[4116] LoadLibrary(d3d10) -> 00000000
+[4116] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 d3d10 -> 00000000
+[4116] LoadLibrary(d3d11) -> 00000000
+[4116] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 d3d11 -> 00000000
+[4116] LoadLibrary(dxgi) -> 00000000
+[4116] SYSTEMDETECTION_LOAD_LIBRARY caller=systemdetection.dll+001135D8 dxgi -> 00000000
+[4116] ODS: [Gear::SystemDetection::GearGraphics] ERROR: Could not retreive current resolution width
+
+[4116] ODS: [Gear::SystemDetection::GearGraphics] ERROR: Could not retreive current resolution height
+
+[4116] ODS: [Gear::SystemDetection::GearGraphics] ERROR: Could not retreive current resolution bit per pixel
+
+[4116] ODS: [Gear::SystemDetection::GearGraphics] ERROR: Could not retreive current resolution refresh rate
+
+[4116] CoCreateInstance({4590F811-1D3A-11D0-...}) -> class not registered
+[4116] ODS: [Gear::Hardware] ERROR: Failed to create IWbemLocator object. Err code = 0x80040154
+
+[4116] [D3D9] D3D9 COM kind=1 method=14
+[4116] ODS: [Gear::PciDevice] WARNING: The environment variable does not exist
+
+[4116] [D3D9] D3D9 COM kind=1 method=6
+[4116] [D3D9] D3D9 COM kind=1 method=7
+[4116] [D3D9] D3D9 COM kind=1 method=7
+[4116] [D3D9] D3D9 COM kind=1 method=7
+[4116] [D3D9] D3D9 COM kind=1 method=11
+[4116] [D3D9] D3D9 COM kind=1 method=11
+[4116] [D3D9] D3D9 COM kind=1 method=11
+[4116] CreateWindowExW: unknown class
+[4116] ODS: [Gear::SystemDetection::Hardware] ERROR: Could not create empty window
+
+[4116] ODS: [Gear::SystemDetection::Hardware] ERROR: Could not release contexts
+
+[4116] [D3D9] D3D9 COM kind=1 method=2
+[4116] [D3D9] D3D9 COM kind=1 method=16
+[4116] [D3D9] D3D9 game back buffers 0 -> host 2
+[4116] [D3D9] D3D9 backbuffer 1280x720 CreateDevice result=00000000
+[4116] [D3D9] D3D9 COM kind=1 method=10
+[4116] [D3D9] D3D9 COM kind=1 method=10
+[4116] [D3D9] D3D9 COM kind=1 method=10
+[4116] [D3D9] D3D9 COM kind=2 method=18
+[4116] [D3D9] D3D9 COM kind=2 method=7
+[4112] [D3D9] D3D9 COM kind=2 method=26
+[4100] thread 4132 named 'StormNetworkThread'
+[4132] guest thread 4132 starts at 1004C3E0(18325400)
+[4132] guest thread 4132 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=18325400 ecx=00000000 esp=28BEFFC0 ebp=00000000
+[4132] guest thread 4132 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4132] guest thread 4132 FC3_ENTRY_DISPATCH object=18325400 vtable=115695C8 vslot34=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0 second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4132] guest thread 4132 FC3_VMETHOD_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38
+[4132] guest thread 4132 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4132] guest thread 4132 FC3_WORKER_DISPATCH object=18325400 vtable=115695C8 vslot18=106BDF11 vslot30=1000F060 object_state30=00000002
+[4132] guest thread 4132 FC3_WORKER_METHOD addr=106BDF11 module=FC3.dll base=10000000 rva=006BDF11 bytes=55 8B EC 51 51 53 56 57 8B F1 C6 45 FF 00 BF 7C C9 E4 11 6A 46 8D 8E C4 00 00 00 E8 7F 5D 95 FF 8B CF E8 18 5D 95 FF 80 BE D8 00 00 00 00 74 0D C6 86 D8 00 00 00 00 C6 45 FF 01 EB 58 A1 78 C9 E4 11 85 C0 74 22 83 78 04 00 74 1C FF B6 CC 00 00 00 8B 40 04 8D 4D F8 51 8B C8 E8 4F E3 83 00
+[4132] guest thread 4132 FC3_ENTRY_CTX +00=115695C8 +04=00000000 +08=00000000 +0C=00001024 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=18325438 +38=00000000 +3C=00000000
+[4132] thread 4132 named 'StormNetworkThread'
+[4136] guest thread 4136 starts at 10F3C290(28AD1954)
+[4136] guest thread 4136 ENTER start=10F3C290 module=FC3.dll base=10000000 rva=00F3C290 param=28AD1954 ecx=00000000 esp=28CFFFC0 ebp=00000000
+[4140] guest thread 4140 starts at 10F3C290(28D456D0)
+[4140] guest thread 4140 ENTER start=10F3C290 module=FC3.dll base=10000000 rva=00F3C290 param=28D456D0 ecx=00000000 esp=28E5FFC0 ebp=00000000
+[4144] guest thread 4144 starts at 10F3C290(28ECBC70)
+[4144] guest thread 4144 ENTER start=10F3C290 module=FC3.dll base=10000000 rva=00F3C290 param=28ECBC70 ecx=00000000 esp=28FDFFC0 ebp=00000000
+[4144] CoCreateInstance({BCDE0395-E52F-467C-...}) -> class not registered
+[4144] [xaudio2] CoCreateInstance(CLSID_XAudio2) -> 02222FB0
+[4112] [D3D9] D3D9 COM kind=6 method=11
+[4112] [D3D9] D3D9 COM kind=6 method=13
+[4112] [D3D9] D3D9 COM kind=6 method=12
+[4112] [D3D9] D3D9 COM kind=2 method=26
+[4112] [D3D9] D3D9 COM kind=6 method=11
+[4112] [D3D9] D3D9 COM kind=6 method=13
+[4112] [D3D9] D3D9 COM kind=6 method=12
+[4112] [D3D9] D3D9 COM kind=2 method=26
+[4112] [D3D9] D3D9 COM kind=6 method=11
+[4112] [D3D9] D3D9 COM kind=6 method=13
+[4112] [D3D9] D3D9 COM kind=6 method=12
+[4112] CreateFile(C:\FarCry3\data\engine\shaders -> /storage/emulated/0/Android/data/ch.plum.fc3recomp/files/FarCry3/data/engine/shaders, acc 1, disp 3) failed: No such file or directory
+[4112] [D3D9] D3D9 COM kind=2 method=7
+[4112] [D3D9] D3D9 COM kind=2 method=7
+[4112] LoadLibrary(d3dcompiler_43.dll) -> 00000000
+[4112] thread 4148 named 'CScheduler_0_0'
+[4148] guest thread 4148 starts at 1004C3E0(18326040)
+[4148] guest thread 4148 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=18326040 ecx=00000000 esp=2912FFC0 ebp=00000000
+[4148] guest thread 4148 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4148] guest thread 4148 FC3_ENTRY_DISPATCH object=18326040 vtable=116DA120 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4112] CreateFile(c:\farcry3\data_win32\shadersobj.dat, acc 80000000, disp 3) -> 000002C0
+[4148] guest thread 4148 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4148] guest thread 4148 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4148] guest thread 4148 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4148] guest thread 4148 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4148] guest thread 4148 FC3_WORKER_DISPATCH object=18326040 vtable=116DA120 vslot18=11390FA5 vslot30=1008ABE0 object_state30=00000002
+[4148] guest thread 4148 FC3_WORKER_METHOD addr=11390FA5 module=FC3.dll base=10000000 rva=01390FA5 bytes=8D 81 C8 00 00 00 8B 89 C4 00 00 00 50 E8 41 FE FF FF C3 55 8B EC 56 8B F1 57 8D 4E 34 E8 89 2C C8 FE 8B 45 10 8B 4D 08 85 C0 75 0E 38 41 0C 8D 86 94 00 00 00 75 03 8D 46 70 89 41 10 E8 3A FC FF FF 8B 4D 0C C1 E1 04 03 CE 51 FF 31 8D 45 08 50 8D 45 10 50 E8 DA E3 34 FF 8D 4E 50 E8 DB 00
+[4148] guest thread 4148 FC3_ENTRY_CTX +00=116DA120 +04=00000000 +08=00000000 +0C=00001034 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=18326078 +38=00000000 +3C=00000000
+[4148] thread 4148 named 'CScheduler_0_0'
+[4144] DirectSound: AAudio output 48000 Hz stereo float (mode=LOW_LATENCY burst=96 buf=1440)
+[4144] [xaudio2] IXAudio2::Initialize(flags=0, proc=0xffffffff)
+[4152] [xaudio2] worker thread started (48000 Hz stereo, quantum 256, target_q 1920)
+[4136] [xaudio2] CreateMasteringVoice -> 02223540 (6 ch 48000 Hz)
+[4136] [xaudio2] CreateSubmixVoice -> 02223560 (6 ch 48000 Hz stage=999 sends=1)
+[4136] [xaudio2] SetOutputVoices(v=02223560 kind=2 n_sends=1 d0=02223540)
+[4136] [xaudio2] SetOutputMatrix(v=02223560->02223540 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] CreateSubmixVoice -> 02223580 (6 ch 48000 Hz stage=989 sends=1)
+[4136] [xaudio2] CreateSubmixVoice -> 022235A0 (6 ch 48000 Hz stage=989 sends=1)
+[4136] [xaudio2] CreateSubmixVoice -> 022235C0 (6 ch 48000 Hz stage=990 sends=1)
+[4136] [xaudio2] SetOutputVoices(v=02223580 kind=2 n_sends=1 d0=022235C0)
+[4136] [xaudio2] SetOutputMatrix(v=02223580->022235C0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputVoices(v=022235A0 kind=2 n_sends=1 d0=022235C0)
+[4136] [xaudio2] SetOutputMatrix(v=022235A0->022235C0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] CreateSubmixVoice -> 022235E0 (6 ch 48000 Hz stage=969 sends=1)
+[4136] [xaudio2] CreateSubmixVoice -> 02223600 (6 ch 48000 Hz stage=969 sends=1)
+[4136] [xaudio2] CreateSubmixVoice -> 02223620 (1 ch 48000 Hz stage=969 sends=1)
+[4136] [xaudio2] CreateSubmixVoice -> 02223640 (6 ch 48000 Hz stage=969 sends=1)
+[4136] [xaudio2] SetOutputVoices(v=022235C0 kind=2 n_sends=1 d0=02223560)
+[4136] [xaudio2] SetOutputMatrix(v=022235C0->02223560 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputVoices(v=022238C0 kind=2 n_sends=1 d0=02223560)
+[4136] [xaudio2] SetOutputMatrix(v=022238C0->02223560 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputVoices(v=022238E0 kind=2 n_sends=1 d0=02223580)
+[4136] [xaudio2] SetOutputMatrix(v=022238E0->02223580 1x6) s0=(2.914,2.914) s1=(0.000,0.000)
+[4136] [xaudio2] SetOutputVoices(v=02223900 kind=2 n_sends=1 d0=022235A0)
+[4136] [xaudio2] SetOutputMatrix(v=02223900->022235A0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputVoices(v=02223920 kind=2 n_sends=1 d0=02223580)
+[4136] [xaudio2] SetOutputMatrix(v=02223920->02223580 1x6) s0=(2.914,2.914) s1=(0.000,0.000)
+[4136] [xaudio2] SetOutputVoices(v=02223940 kind=2 n_sends=1 d0=022235A0)
+[4136] [xaudio2] SetOutputMatrix(v=02223940->022235A0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputVoices(v=022239A0 kind=2 n_sends=1 d0=02223580)
+[4136] [xaudio2] SetOutputMatrix(v=022239A0->02223580 1x6) s0=(2.914,2.914) s1=(0.000,0.000)
+[4136] [xaudio2] SetOutputVoices(v=022239C0 kind=2 n_sends=1 d0=022235A0)
+[4136] [xaudio2] SetOutputMatrix(v=022239C0->022235A0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputVoices(v=022235E0 kind=2 n_sends=1 d0=022238C0)
+[4136] [xaudio2] SetOutputMatrix(v=022235E0->022238C0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputMatrix(v=02223600->022238C0 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputMatrix(v=02223620->022238E0 1x1) s0=(1.000,1.000) s1=(0.000,0.000)
+[4136] [xaudio2] SetOutputMatrix(v=02223640->02223900 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] SetOutputMatrix(v=02223660->02223560 6x6) s0=(1.000,0.000) s1=(0.000,1.000)
+[4136] [xaudio2] RegisterForCallbacks(292820E0)
+[4156] guest thread 4156 starts at 10F3C290(293E84F0)
+[4156] guest thread 4156 ENTER start=10F3C290 module=FC3.dll base=10000000 rva=00F3C290 param=293E84F0 ecx=00000000 esp=294EFFC0 ebp=00000000
+[4160] guest thread 4160 starts at 10F3C290(295688F0)
+[4160] guest thread 4160 ENTER start=10F3C290 module=FC3.dll base=10000000 rva=00F3C290 param=295688F0 ecx=00000000 esp=2967FFC0 ebp=00000000
+[4100] thread 4164 named 'OnlineSessionLogger'
+[4164] guest thread 4164 starts at 1004C3E0(2956F1F0)
+[4164] guest thread 4164 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=2956F1F0 ecx=00000000 esp=2979FFC0 ebp=00000000
+[4164] guest thread 4164 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4164] guest thread 4164 FC3_ENTRY_DISPATCH object=2956F1F0 vtable=1156B6AC vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4164] guest thread 4164 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4164] guest thread 4164 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4164] guest thread 4164 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4164] guest thread 4164 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4164] guest thread 4164 FC3_WORKER_DISPATCH object=2956F1F0 vtable=1156B6AC vslot18=106DDCD2 vslot30=1008ABE0 object_state30=00000002
+[4164] guest thread 4164 FC3_WORKER_METHOD addr=106DDCD2 module=FC3.dll base=10000000 rva=006DDCD2 bytes=53 56 8B F1 33 C0 8D 8E C8 00 00 00 F0 0F C1 01 85 C0 74 24 57 8D 8E CC 00 00 00 E8 9E 5F 93 FF 8B CE E8 E4 FE FF FF 33 C0 8D 8E C8 00 00 00 F0 0F C1 01 85 C0 75 DE 5F 8B CE E8 CC FE FF FF 6A 64 E8 58 B1 92 FF 59 5E 5B C3 83 3D 24 D5 E4 11 00 75 2A 6A 00 68 80 11 00 00 E8 A1 B9 9A FF 59
+[4164] guest thread 4164 FC3_ENTRY_CTX +00=1156B6AC +04=00000000 +08=00000000 +0C=00001044 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=2956F228 +38=00000000 +3C=00000000
+[4164] thread 4164 named 'OnlineSessionLogger'
+[4100] LoadLibrary(ADVAPI32.DLL) -> 7F030000
+[4100] LoadLibrary(KERNEL32.DLL) -> 7F000000
+[4100] LoadLibrary(NETAPI32.DLL) -> 00000000
+[4100] GetProcAddress(advapi32.dll, CryptAcquireContextW) -> FFE01090
+[4100] GetProcAddress(advapi32.dll, CryptGenRandom) -> FFE010B0
+[4100] GetProcAddress(advapi32.dll, CryptReleaseContext) -> FFE010A0
+[4100] GetProcAddress(kernel32.dll, CreateToolhelp32Snapshot) -> 00000000
+[4100] GetProcAddress(kernel32.dll, CloseToolhelp32Snapshot) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Heap32First) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Heap32Next) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Heap32ListFirst) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Heap32ListNext) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Process32First) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Process32Next) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Thread32First) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Thread32Next) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Module32First) -> 00000000
+[4100] GetProcAddress(kernel32.dll, Module32Next) -> 00000000
+[4116] LoadLibrary(kernel32.dll) -> 7F000000
+[4116] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4116] LoadLibrary(kernel32.dll) -> 7F000000
+[4116] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4108] LoadLibrary(kernel32.dll) -> 7F000000
+[4108] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4108] CreateThread(start 10FF73C0, param 29552E48, flags 0) -> handle 00000338 tid 4168
+[4108] thread 4168 named 'HavokWorkerThread'
+[4108] LoadLibrary(kernel32.dll) -> 7F000000
+[4108] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4108] LoadLibrary(kernel32.dll) -> 7F000000
+[4108] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4108] LoadLibrary(kernel32.dll) -> 7F000000
+[4108] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4168] guest thread 4168 starts at 10FF73C0(29552E48)
+[4168] guest thread 4168 ENTER start=10FF73C0 module=FC3.dll base=10000000 rva=00FF73C0 param=29552E48 ecx=00000000 esp=299DFFC0 ebp=00000000
+[4112] [D3D9] D3D9 COM kind=2 method=27
+[4112] [D3D9] D3D9 COM kind=7 method=11
+[4112] [D3D9] D3D9 COM kind=7 method=13
+[4112] [D3D9] D3D9 COM kind=7 method=12
+[4112] [D3D9] D3D9 COM kind=2 method=27
+[4112] [D3D9] D3D9 COM kind=7 method=11
+[4112] [D3D9] D3D9 COM kind=7 method=13
+[4112] [D3D9] D3D9 COM kind=7 method=12
+[4112] [D3D9] D3D9 COM kind=2 method=23
+[4112] [D3D9] D3D9 COM kind=3 method=17
+[4112] [D3D9] D3D9 COM kind=3 method=19
+[4112] [D3D9] D3D9 COM kind=3 method=20
+[4112] [D3D9] D3D9 COM kind=2 method=23
+[4112] [D3D9] D3D9 COM kind=3 method=17
+[4112] [D3D9] D3D9 COM kind=3 method=19
+[4112] [D3D9] D3D9 COM kind=3 method=20
+[4112] [D3D9] D3D9 COM kind=2 method=23
+[4112] [D3D9] D3D9 COM kind=3 method=17
+[4112] [D3D9] D3D9 COM kind=3 method=19
+[4112] [D3D9] D3D9 COM kind=3 method=20
+[4112] [D3D9] D3D9 COM kind=2 method=27
+[4112] [D3D9] D3D9 COM kind=7 method=11
+[4112] [D3D9] D3D9 COM kind=7 method=13
+[4112] [D3D9] D3D9 COM kind=7 method=12
+[4112] [D3D9] D3D9 COM kind=3 method=18
+[4112] [D3D9] D3D9 COM kind=3 method=18
+[4112] [D3D9] D3D9 COM kind=3 method=18
+[4112] [D3D9] D3D9 COM kind=2 method=24
+[4112] [D3D9] D3D9 COM kind=2 method=24
+[4112] [D3D9] D3D9 COM kind=2 method=24
+[4112] [D3D9] D3D9 COM kind=14 method=17
+[4112] [D3D9] D3D9 COM kind=14 method=19
+[4112] [D3D9] D3D9 COM kind=14 method=20
+[4112] [D3D9] D3D9 COM kind=2 method=118
+[4112] [D3D9] D3D9 COM kind=2 method=118
+[4112] [D3D9] D3D9 COM kind=2 method=118
+[4112] [D3D9] D3D9 COM kind=14 method=17
+[4112] [D3D9] D3D9 COM kind=14 method=19
+[4112] [D3D9] D3D9 COM kind=14 method=20
+[4112] [D3D9] D3D9 COM kind=2 method=106
+[4112] [D3D9] D3D9 COM kind=2 method=106
+[4112] [D3D9] D3D9 COM kind=2 method=106
+[4112] [D3D9] D3D9 COM kind=2 method=91
+[4112] [D3D9] D3D9 COM kind=2 method=91
+[4112] [D3D9] D3D9 COM kind=2 method=91
+[4100] thread 4172 named 'CMobileEventPollingThread'
+[4172] guest thread 4172 starts at 1004C3E0(18329220)
+[4172] guest thread 4172 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=18329220 ecx=00000000 esp=29F1FFC0 ebp=00000000
+[4172] guest thread 4172 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4172] guest thread 4172 FC3_ENTRY_DISPATCH object=18329220 vtable=116DC114 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4172] guest thread 4172 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4172] guest thread 4172 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4172] guest thread 4172 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4172] guest thread 4172 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4172] guest thread 4172 FC3_WORKER_DISPATCH object=18329220 vtable=116DC114 vslot18=113A2970 vslot30=1008ABE0 object_state30=00000002
+[4172] guest thread 4172 FC3_MOBILE_POLL_INIT object=18329220 state=00000002 event_handle=00000378 work_context=1849FB70 event_words=00000378,00000001 work_words=1849FB70,00000000,00000000,00000000
+[4172] guest thread 4172 FC3_WORKER_METHOD addr=113A2970 module=FC3.dll base=10000000 rva=013A2970 bytes=56 57 8B F1 EB 1F 8B 8E CC 00 00 00 E8 90 FF FF FF 68 E8 03 00 00 8D 8E C4 00 00 00 E8 1C 8C FE FF 84 C0 75 0F 8D 8E C4 00 00 00 E8 A0 C5 C6 FE 84 C0 74 D2 5F 5E C3 8B C1 33 C9 89 48 04 C7 40 08 1C 09 4C 11 C7 00 58 6E 58 11 C7 40 08 50 6E 58 11 89 48 0C C3 55 8B EC 56 8B F1 57 8B 7D 08
+[4172] guest thread 4172 FC3_ENTRY_CTX +00=116DC114 +04=00000000 +08=00000000 +0C=0000104C +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=18329258 +38=00000000 +3C=00000000
+[4172] thread 4172 named 'CMobileEventPollingThread'
+[4100] CoCreateInstance({9A5EA990-3034-4D6F-...}) -> class not registered
+[4116] [D3D9] D3D9 COM kind=2 method=3
+[4116] [D3D9] D3D9 COM kind=2 method=14
+[4116] [D3D9] D3D9 COM kind=13 method=9
+[4116] [D3D9] D3D9 COM kind=13 method=2
+[4116] [D3D9] D3D9 COM kind=2 method=14
+[4116] [D3D9] D3D9 COM kind=13 method=9
+[4116] [D3D9] D3D9 COM kind=13 method=2
+[4112] [D3D9] D3D9 COM kind=12 method=6
+[4112] [D3D9] D3D9 COM kind=12 method=6
+[4112] [D3D9] D3D9 COM kind=12 method=7
+[4112] [D3D9] D3D9 COM kind=12 method=7
+[4112] [D3D9] D3D9 COM kind=12 method=7
+[4112] [D3D9] D3D9 COM kind=2 method=14
+[4112] [D3D9] D3D9 COM kind=13 method=9
+[4112] [D3D9] D3D9 COM kind=13 method=2
+[4116] [D3D9] D3D9 COM kind=2 method=3
+[4116] [D3D9] D3D9 COM kind=2 method=3
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=5 method=12
+[4112] [D3D9] D3D9 COM kind=5 method=12
+[4112] [D3D9] D3D9 COM kind=2 method=29
+[4112] [D3D9] D3D9 COM kind=5 method=12
+[4112] [D3D9] D3D9 COM kind=2 method=37
+[4112] [D3D9] D3D9 COM kind=2 method=37
+[4112] [D3D9] D3D9 COM kind=2 method=37
+[4112] [D3D9] D3D9 COM kind=2 method=39
+[4112] [D3D9] D3D9 COM kind=2 method=47
+[4112] [D3D9] D3D9 COM kind=2 method=43
+[4112] [D3D9] D3D9 COM kind=2 method=47
+[4112] [D3D9] D3D9 COM kind=2 method=41
+[4112] [D3D9] D3D9 COM kind=2 method=47
+[4112] [D3D9] D3D9 COM kind=2 method=55
+[4112] [D3D9] D3D9 COM kind=2 method=42
+[4112] [D3D9] D3D9 COM kind=2 method=41
+[4112] [D3D9] D3D9 COM kind=2 method=55
+[4112] [D3D9] D3D9 COM kind=2 method=42
+[4112] [D3D9] D3D9 COM kind=2 method=41
+[4112] [D3D9] D3D9 COM kind=2 method=55
+[4112] [D3D9] D3D9 COM kind=2 method=42
+[4112] [D3D9] D3D9 COM kind=2 method=39
+[4112] [D3D9] D3D9 COM kind=2 method=43
+[4112] [D3D9] D3D9 COM kind=2 method=39
+[4112] [D3D9] D3D9 COM kind=2 method=43
+[4112] [D3D9] D3D9 COM kind=5 method=1
+[4112] [D3D9] D3D9 COM kind=2 method=34
+[4112] [D3D9] D3D9 COM kind=5 method=2
+[4112] [D3D9] D3D9 COM kind=12 method=6
+[4112] [D3D9] D3D9 COM kind=5 method=1
+[4112] [D3D9] D3D9 COM kind=2 method=34
+[4112] [D3D9] D3D9 COM kind=5 method=2
+[4112] ADPF performance hint session unavailable (2 tids: 3724/3716, target 16.67 ms)
+[4112] [D3D9] D3D9 COM kind=5 method=1
+[4112] [D3D9] D3D9 COM kind=2 method=34
+[4112] [D3D9] D3D9 COM kind=5 method=2
+[4112] [D3D9] D3D9 COM kind=2 method=86
+[4112] [D3D9] D3D9 game vertex type FLOAT3 (usage 0)
+[4112] [D3D9] D3D9 COM kind=3 method=10
+[4112] [D3D9] D3D9 COM kind=3 method=2
+[4112] [D3D9] D3D9 COM kind=3 method=10
+[4112] [D3D9] D3D9 COM kind=3 method=2
+[4112] [D3D9] D3D9 COM kind=3 method=10
+[4112] [D3D9] D3D9 COM kind=3 method=2
+[4116] thread 4176 named 'LoadingScreen'
+[4176] guest thread 4176 starts at 1004C3E0(184F0300)
+[4176] guest thread 4176 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=184F0300 ecx=00000000 esp=2A57FFC0 ebp=00000000
+[4176] guest thread 4176 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4176] guest thread 4176 FC3_ENTRY_DISPATCH object=184F0300 vtable=116DA804 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4176] guest thread 4176 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4176] guest thread 4176 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4176] guest thread 4176 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4176] guest thread 4176 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4176] guest thread 4176 FC3_WORKER_DISPATCH object=184F0300 vtable=116DA804 vslot18=11393B1E vslot30=1008ABE0 object_state30=00000002
+[4176] guest thread 4176 FC3_WORKER_METHOD addr=11393B1E module=FC3.dll base=10000000 rva=01393B1E bytes=55 8B EC 83 EC 10 56 8B F1 8B 86 CC 00 00 00 57 8D BE C4 00 00 00 50 8B CF E8 74 01 C8 FE 84 C0 0F 85 7D 01 00 00 88 86 D0 00 00 00 E8 28 0C D1 FE 83 4D F8 FF 8B CF 89 45 F0 89 55 F4 E8 E0 B3 C7 FE 84 C0 0F 85 59 01 00 00 53 A0 9C E3 7E 11 84 C0 0F 85 4A 01 00 00 E8 99 CC 1E FF 39 45 F8
+[4176] guest thread 4176 FC3_ENTRY_CTX +00=116DA804 +04=00000000 +08=00000000 +0C=00001050 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=184F0338 +38=00000000 +3C=00000000
+[4176] thread 4176 named 'LoadingScreen'
+[4112] [D3D9] D3D9 COM kind=2 method=29
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4180] guest thread 4180 starts at 11232C30(1832A5CC)
+[4180] guest thread 4180 ENTER start=11232C30 module=FC3.dll base=10000000 rva=01232C30 param=1832A5CC ecx=00000000 esp=2A68FFC0 ebp=00000000
+[4180] guest thread 4180 exited with 0
+[4112] [D3D9] D3D9 COM kind=2 method=29
+[4112] [D3D9] D3D9 COM kind=2 method=86
+[4112] [D3D9] D3D9 game vertex type FLOAT2 (usage 0)
+[4112] [D3D9] D3D9 COM kind=2 method=86
+[4112] [D3D9] D3D9 game vertex type D3DCOLOR (usage 10)
+[4116] LoadLibrary(systemdetection.dll) -> 18100000
+[4116] GetProcAddress(systemdetection.dll, GetHardwareInstance) -> FFE06EE0
+[4116] GetProcAddress(systemdetection.dll, GetScoreInstance) -> FFE06EF0
+[4116] CoCreateInstance({4590F811-1D3A-11D0-...}) -> class not registered
+[4116] ODS: [Gear::Hardware] ERROR: Failed to create IWbemLocator object. Err code = 0x80040154
+
+[4116] CoCreateInstance({4590F811-1D3A-11D0-...}) -> class not registered
+[4116] ODS: [Gear::Hardware] ERROR: Failed to create IWbemLocator object. Err code = 0x80040154
+
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon.fat, acc 1, disp 3) -> 000003AC
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon.dat, acc 1, disp 3) -> 000003B0
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon.dat, acc 80000000, disp 3) -> 000003B4
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon_russian.fat, acc 1, disp 3) -> 000003B8
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon_russian.dat, acc 1, disp 3) -> 000003BC
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon_russian.dat, acc 80000000, disp 3) -> 000003C0
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon_vistas.fat, acc 1, disp 3) -> 000003C4
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon_vistas.dat, acc 1, disp 3) -> 000003C8
+[4116] CreateFile(c:\farcry3\data_win32\worlds\multicommon\multicommon_vistas.dat, acc 80000000, disp 3) -> 000003CC
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=2 method=25
+[4112] [D3D9] D3D9 CreateCubeTexture edge=128 levels=8 usage=00000000 format=827611204 nativeFormat=827611204 pool=1 status=00000000 output=2859fc40
+[4112] [D3D9] D3D9 COM kind=4 method=19
+[4112] [D3D9] D3D9 COM kind=4 method=20
+[4112] [D3D9] D3D9 COM kind=4 method=19
+[4112] [D3D9] D3D9 COM kind=4 method=20
+[4112] [D3D9] D3D9 COM kind=4 method=19
+[4112] [D3D9] D3D9 COM kind=4 method=20
+[4112] [D3D9] D3D9 COM kind=2 method=25
+[4112] [D3D9] D3D9 CreateCubeTexture edge=2 levels=1 usage=00000000 format=21 nativeFormat=21 pool=1 status=00000000 output=2859fc40
+[4112] [D3D9] D3D9 COM kind=14 method=19
+[4112] [D3D9] D3D9 COM kind=14 method=20
+[4176] guest thread 4176 RETURN start=1004C3E0 code=0 eax=00000000 ecx=184F0300 edx=117E8D34 ebx=00000000 esi=00000000 edi=00000000 esp=2A57FFC0 ebp=00000000 cur=00000000
+[4176] guest thread 4176 exited with 0
+[4116] GetProcAddress(kernel32.dll, GetLogicalProcessorInformation) -> 00000000
+[4116] GetProcAddress(kernel32.dll, TryEnterCriticalSection) -> FFE007A0
+[4116] GetProcAddress(kernel32.dll, InitializeCriticalSectionAndSpinCount) -> FFE00750
+[4116] LoadLibrary(DSOUND.DLL) -> 7F180000
+[4116] GetProcAddress(dsound.dll, DirectSoundCreate) -> FFE025F0
+[4116] DirectSoundCreate8/CoCreateInstance -> 2AEDC980
+[4116] DirectSoundCreate8/CoCreateInstance -> 2AEDC980
+[4116] DirectSound: primary format 48000 Hz, 2 ch, 16 bit
+[4116] CreateThread(start 180270F0, param 180282C0, flags 4) -> handle 000003D8 tid 4184
+[4116] GetProcAddress(kernel32.dll, SetThreadIdealProcessor) -> FFE06A00
+[4184] guest thread 4184 starts at 180270F0(180282C0)
+[4184] guest thread 4184 ENTER start=180270F0 module=binkw32.dll base=18000000 rva=000270F0 param=180282C0 ecx=00000000 esp=2F13FFC0 ebp=00000000
+[4184] GetProcAddress(kernel32.dll, IsDebuggerPresent) -> FFE00210
+[4112] [D3D9] D3D9 COM kind=3 method=13
+[4112] [D3D9] D3D9 COM kind=3 method=13
+[4112] [D3D9] D3D9 COM kind=3 method=13
+[4116] UPLAY_Init() -> 1 (OK)
+[4116] UPLAY_USER_GetCredentials(out=282633A0, ov=28263528) -> 'offline_player' (complete)
+[4116] UPLAY_GetOverlappedOperationResult(ov=28263528) -> 0
+[4116] UPLAY_GetOverlappedOperationResult(ov=28263538) -> 0
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: GetSavegameList ENTER caller=107B71FC this=02011490 req=1001 listener=28263334 prod=46 dir=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: GetSavegameList(req=1001, prod=46) -> 2 saves (dir=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46 list=02224480 listener=28263334)
+[4116] orbit: save[0] id=5 bytes=22766 info=6F030000 name=2F34E3F0
+[4116] orbit: save[1] id=7 bytes=22774 info=6F030001 name=2F34E500
+[4116] orbit: GetSavegameList queue callback listener=28263334 args={req=1001,list=02224480,count=2}
+[4116] orbit: callback ENQUEUE slot=0 listener=28263334 nargs=3 args=000003E9,02224480,00000002,00000000,00000000
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 37.9 fps, game+D3D 26.2 ms, Present 0.2 ms per frame
+[4112] buffer locks: 3 per frame (2 shadowed), copied in 27.1 KB, out 359.9 KB, 0.06 ms per frame
+[4112] [D3D9] D3D9 COM kind=6 method=2
+[4184] guest thread 4184 RETURN start=180270F0 code=1 eax=00000001 ecx=00000009 edx=180282FC ebx=00000000 esi=00000000 edi=00000000 esp=2F13FFC0 ebp=00000000 cur=00000000
+[4184] guest thread 4184 exited with 1
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[0] DirectSound: 0 buffers playing, mix peak 0.197 (last 10 s)
+[4152] [xaudio2] last 10.0s: peak 0.000 (raw 0.000) voices=39/512 (dest=0) frames 0 (0.0kHz) cbs 0 q 0..0 now=0 ur=0
+[4112] [D3D9] D3D9 game vertex type FLOAT1 (usage 5)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 game vertex type SHORT2 (usage 5)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 60.1 fps, game+D3D 16.5 ms, Present 0.1 ms per frame
+[4112] buffer locks: 4 per frame (4 shadowed), copied in 0.0 KB, out 681.8 KB, 0.10 ms per frame
+[4136] [xaudio2] CreateSourceVoice -> 2F3790C0 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7EAD8 sends=1 d0=02223540)
+[4144] [xaudio2] SubmitSourceBuffer(v=2F3790C0 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=2F3790C0)
+[4136] [xaudio2] CreateSourceVoice -> 2F3792D0 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7EAA8 sends=1 d0=02223540)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4144] [xaudio2] SubmitSourceBuffer(v=2F3792D0 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=2F3792D0)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] CreateFile(c:\farcry3\data_win32\common.dat, acc 1, disp 3) -> 000003E0
+[4116] DirectSoundCreate8/CoCreateInstance -> 2F39EB90
+[4116] CreateThread(start 180270F0, param 18028718, flags 4) -> handle 000003EC tid 4188
+[4188] guest thread 4188 starts at 180270F0(18028718)
+[4188] guest thread 4188 ENTER start=180270F0 module=binkw32.dll base=18000000 rva=000270F0 param=18028718 ecx=00000000 esp=314BFFC0 ebp=00000000
+[4144] [xaudio2] SubmitSourceBuffer(v=2F3790C0 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=2F3790C0)
+[4116] UPLAY_GetOverlappedOperationResult(ov=18ECA088) -> 0
+[4116] UPLAY_USER_IsConnected() -> 1 (local session)
+[4192] guest thread 4192 starts at 11232C30(189D0F4C)
+[4192] guest thread 4192 ENTER start=11232C30 module=FC3.dll base=10000000 rva=01232C30 param=189D0F4C ecx=00000000 esp=31A8FFC0 ebp=00000000
+[4192] guest thread 4192 exited with 0
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=6 method=2
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] thread 4196 named 'EchoVoiceThread'
+[4196] guest thread 4196 starts at 1004C3E0(28ACF3C8)
+[4196] guest thread 4196 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=28ACF3C8 ecx=00000000 esp=31BCFFC0 ebp=00000000
+[4196] guest thread 4196 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4196] guest thread 4196 FC3_ENTRY_DISPATCH object=28ACF3C8 vtable=11653070 vslot34=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0 second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4196] guest thread 4196 FC3_VMETHOD_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38
+[4196] guest thread 4196 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4196] guest thread 4196 FC3_WORKER_DISPATCH object=28ACF3C8 vtable=11653070 vslot18=10E9DE00 vslot30=1000F060 object_state30=00000002
+[4196] guest thread 4196 FC3_WORKER_METHOD addr=10E9DE00 module=FC3.dll base=10000000 rva=00E9DE00 bytes=55 8B EC 83 EC 08 53 56 57 8B D9 E8 40 B0 16 FF 89 83 D4 00 00 00 8B 83 C4 00 00 00 8B 88 88 00 00 00 8B 89 C8 02 00 00 8B 51 70 8B 02 83 C1 70 FF D0 8D 8B C8 00 00 00 8D B0 E8 03 00 00 E8 FD 10 17 FF 84 C0 75 7B EB 07 8D A4 24 00 00 00 00 8B 8B C4 00 00 00 E8 D5 C2 FF FF 8B 8B C4 00 00
+[4196] guest thread 4196 FC3_ENTRY_CTX +00=11653070 +04=00000000 +08=00000000 +0C=00001064 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=28ACF400 +38=00000000 +3C=00000000
+[4196] thread 4196 named 'EchoVoiceThread'
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 51.6 fps, game+D3D 19.3 ms, Present 0.1 ms per frame
+[4112] buffer locks: 4 per frame (4 shadowed), copied in 0.0 KB, out 731.3 KB, 0.12 ms per frame
+[4116] CreateFile(C:\Users\Player\Documents\My Games\Far Cry 3\TutorialProfile.xml, acc 1, disp 3) -> 000003FC
+[4116] CreateFile(c:\farcry3\data_win32\common.dat, acc 1, disp 3) -> 00000400
+[4116] DirectSoundCreate8/CoCreateInstance -> 2AEDCAC0
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] thread 4200 named 'LoadingScreen'
+[4200] guest thread 4200 starts at 1004C3E0(184F0400)
+[4200] guest thread 4200 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=184F0400 ecx=00000000 esp=31E4FFC0 ebp=00000000
+[4200] guest thread 4200 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4200] guest thread 4200 FC3_ENTRY_DISPATCH object=184F0400 vtable=116DA804 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4200] guest thread 4200 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4200] guest thread 4200 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4200] guest thread 4200 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4200] guest thread 4200 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4200] guest thread 4200 FC3_WORKER_DISPATCH object=184F0400 vtable=116DA804 vslot18=11393B1E vslot30=1008ABE0 object_state30=00000002
+[4200] guest thread 4200 FC3_WORKER_METHOD addr=11393B1E module=FC3.dll base=10000000 rva=01393B1E bytes=55 8B EC 83 EC 10 56 8B F1 8B 86 CC 00 00 00 57 8D BE C4 00 00 00 50 8B CF E8 74 01 C8 FE 84 C0 0F 85 7D 01 00 00 88 86 D0 00 00 00 E8 28 0C D1 FE 83 4D F8 FF 8B CF 89 45 F0 89 55 F4 E8 E0 B3 C7 FE 84 C0 0F 85 59 01 00 00 53 A0 9C E3 7E 11 84 C0 0F 85 4A 01 00 00 E8 99 CC 1E FF 39 45 F8
+[4200] guest thread 4200 FC3_ENTRY_CTX +00=116DA804 +04=00000000 +08=00000000 +0C=00001068 +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=184F0438 +38=00000000 +3C=00000000
+[4200] thread 4200 named 'LoadingScreen'
+[4200] guest thread 4200 RETURN start=1004C3E0 code=0 eax=00000000 ecx=184F0400 edx=117E8D34 ebx=00000000 esi=00000000 edi=00000000 esp=31E4FFC0 ebp=00000000 cur=00000000
+[4200] guest thread 4200 exited with 0
+[4116] thread 4204 named 'CFcxGFOpRefreshAllCampaignGameFilePreviewData::Thread'
+[4136] [xaudio2] CreateSourceVoice -> 31640430 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7EA78 sends=1 d0=02223540)
+[4204] guest thread 4204 starts at 1004C3E0(18329BD0)
+[4204] guest thread 4204 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=18329BD0 ecx=00000000 esp=31F5FFC0 ebp=00000000
+[4204] guest thread 4204 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4136] [xaudio2] CreateSourceVoice -> 31640500 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7EA48 sends=1 d0=02223540)
+[4136] [xaudio2] CreateSourceVoice -> 31640520 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7EA18 sends=1 d0=02223540)
+[4136] [xaudio2] CreateSourceVoice -> 31640540 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7E9E8 sends=1 d0=02223540)
+[4204] guest thread 4204 FC3_ENTRY_DISPATCH object=18329BD0 vtable=115D4354 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4204] guest thread 4204 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4204] guest thread 4204 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4204] guest thread 4204 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4204] guest thread 4204 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4204] guest thread 4204 FC3_WORKER_DISPATCH object=18329BD0 vtable=115D4354 vslot18=10B2408D vslot30=1008ABE0 object_state30=00000002
+[4204] guest thread 4204 FC3_WORKER_METHOD addr=10B2408D module=FC3.dll base=10000000 rva=00B2408D bytes=55 8B EC 51 51 53 56 57 8B D9 E8 04 E1 C9 FF 8B 40 0C 89 45 FC 8B 83 C4 00 00 00 8B 70 04 8B 38 6B F6 38 03 F7 EB 5F 8B 45 FC 39 47 08 75 54 83 7F 30 00 75 4E 6A 00 6A 40 E8 07 56 56 FF 59 59 85 C0 74 09 8B C8 E8 1D F7 D3 FF EB 02 33 C0 50 8B CF E8 5B 88 A1 FF 8B 8B C8 00 00 00 8B 01 57
+[4204] guest thread 4204 FC3_ENTRY_CTX +00=115D4354 +04=00000000 +08=00000000 +0C=0000106C +10=00000000 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=18329C08 +38=00000000 +3C=00000000
+[4204] thread 4204 named 'CFcxGFOpRefreshAllCampaignGameFilePreviewData::Thread'
+[4204] guest thread 4204 RETURN start=1004C3E0 code=0 eax=00000000 ecx=18329BD0 edx=117E8D34 ebx=00000000 esi=00000000 edi=00000000 esp=31F5FFC0 ebp=00000000 cur=00000000
+[4204] guest thread 4204 exited with 0
+[4144] [xaudio2] SubmitSourceBuffer(v=31640430 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640430)
+[4144] [xaudio2] SubmitSourceBuffer(v=31640500 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640500)
+[4144] [xaudio2] SubmitSourceBuffer(v=31640520 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640520)
+[4144] [xaudio2] SubmitSourceBuffer(v=31640540 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640540)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4144] [xaudio2] SubmitSourceBuffer(v=2F3790C0 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=2F3790C0)
+[4144] [xaudio2] SubmitSourceBuffer(v=31640430 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640430)
+[4144] [xaudio2] SubmitSourceBuffer(v=31640500 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640500)
+[4144] [xaudio2] SubmitSourceBuffer(v=31640520 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640520)
+[0] DirectSound: 0 buffers playing, mix peak 1.066 (last 10 s)
+[4152] [xaudio2] last 10.0s: peak 1.066 (raw 1.000) voices=45/512 (dest=0) frames 365824 (36.6kHz) cbs 221 q 0..2144 now=2080 ur=0
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4144] [xaudio2] SubmitSourceBuffer(v=31640540 bytes=11520 flags=0x40 play=0+0 loop=0+2880 x255 ctx=31640540)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 59.2 fps, game+D3D 16.8 ms, Present 0.1 ms per frame
+[4112] buffer locks: 4 per frame (4 shadowed), copied in 0.0 KB, out 721.4 KB, 0.15 ms per frame
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4136] [xaudio2] CreateSourceVoice -> 31640560 (tag=0x1 2 ch 32000 Hz 16-bit pcm cb=30B7E9B8 sends=1 d0=02223540)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] thread 4208 named 'LoadingScreen'
+[4208] guest thread 4208 starts at 1004C3E0(184F0300)
+[4208] guest thread 4208 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=184F0300 ecx=00000000 esp=3218FFC0 ebp=00000000
+[4208] guest thread 4208 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4208] guest thread 4208 FC3_ENTRY_DISPATCH object=184F0300 vtable=116DA804 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4208] guest thread 4208 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4208] guest thread 4208 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4208] guest thread 4208 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4208] guest thread 4208 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4208] guest thread 4208 FC3_WORKER_DISPATCH object=184F0300 vtable=116DA804 vslot18=11393B1E vslot30=1008ABE0 object_state30=00000002
+[4208] guest thread 4208 FC3_WORKER_METHOD addr=11393B1E module=FC3.dll base=10000000 rva=01393B1E bytes=55 8B EC 83 EC 10 56 8B F1 8B 86 CC 00 00 00 57 8D BE C4 00 00 00 50 8B CF E8 74 01 C8 FE 84 C0 0F 85 7D 01 00 00 88 86 D0 00 00 00 E8 28 0C D1 FE 83 4D F8 FF 8B CF 89 45 F0 89 55 F4 E8 E0 B3 C7 FE 84 C0 0F 85 59 01 00 00 53 A0 9C E3 7E 11 84 C0 0F 85 4A 01 00 00 E8 99 CC 1E FF 39 45 F8
+[4208] guest thread 4208 FC3_ENTRY_CTX +00=116DA804 +04=00000000 +08=00000000 +0C=00001070 +10=184F0300 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=184F0338 +38=00000000 +3C=00000000
+[4208] thread 4208 named 'LoadingScreen'
+[4112] [D3D9] D3D9 COM kind=6 method=2
+[4112] [D3D9] D3D9 COM kind=7 method=2
+[4112] [D3D9] D3D9 COM kind=7 method=2
+[4112] [D3D9] D3D9 COM kind=7 method=2
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 57.8 fps, game+D3D 17.2 ms, Present 0.1 ms per frame
+[4112] buffer locks: 4 per frame (4 shadowed), copied in 0.0 KB, out 709.2 KB, 0.14 ms per frame
+[4196] guest thread 4196 RETURN start=1004C3E0 code=0 eax=00000000 ecx=28ACF3C8 edx=117E8D34 ebx=00000000 esi=00000000 edi=00000000 esp=31BCFFC0 ebp=00000000 cur=00000000
+[4196] guest thread 4196 exited with 0
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4188] guest thread 4188 RETURN start=180270F0 code=1 eax=00000001 ecx=00000009 edx=1802875C ebx=00000000 esi=00000000 edi=00000000 esp=314BFFC0 ebp=00000000 cur=00000000
+[4188] guest thread 4188 exited with 1
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.fat, acc 1, disp 3) -> 00000420
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.dat, acc 1, disp 3) -> 00000424
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.dat, acc 80000000, disp 3) -> 00000428
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_russian.fat, acc 1, disp 3) -> 0000042C
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_russian.dat, acc 1, disp 3) -> 00000430
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_russian.dat, acc 80000000, disp 3) -> 00000434
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_vistas.fat, acc 1, disp 3) -> 00000438
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_vistas.dat, acc 1, disp 3) -> 0000043C
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_vistas.dat, acc 80000000, disp 3) -> 00000440
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=2 method=25
+[4112] [D3D9] D3D9 CreateCubeTexture edge=128 levels=8 usage=00000000 format=827611204 nativeFormat=827611204 pool=1 status=00000000 output=2859fc40
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=5 method=13
+[4112] [D3D9] D3D9 COM kind=5 method=13
+[4112] [D3D9] D3D9 COM kind=5 method=14
+[4112] [D3D9] D3D9 COM kind=5 method=14
+[4112] [D3D9] D3D9 COM kind=5 method=13
+[4112] [D3D9] D3D9 COM kind=5 method=14
+[0] DirectSound: 0 buffers playing, mix peak 0.948 (last 10 s)
+[4152] [xaudio2] last 10.0s: peak 0.948 (raw 1.000) voices=46/512 (dest=0) frames 480256 (48.0kHz) cbs 473 q 1408..2144 now=2144 ur=0
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 27.9 fps, game+D3D 35.8 ms, Present 0.1 ms per frame
+[4112] buffer locks: 25 per frame (2 shadowed), copied in 192.7 KB, out 428.9 KB, 0.11 ms per frame
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4136] [xaudio2] CreateSourceVoice -> 317BB890 (tag=0x1 1 ch 24000 Hz 16-bit pcm cb=30B7E988 sends=1 d0=02223540)
+[4136] [xaudio2] CreateSourceVoice -> 317BB8B0 (tag=0x1 1 ch 24000 Hz 16-bit pcm cb=30B7E958 sends=1 d0=02223540)
+[4136] [xaudio2] CreateSourceVoice -> 317BB8D0 (tag=0x1 1 ch 22050 Hz 16-bit pcm cb=30B7E928 sends=1 d0=02223540)
+[4136] [xaudio2] CreateSourceVoice -> 317BF410 (tag=0x1 1 ch 24000 Hz 16-bit pcm cb=30B7E8F8 sends=1 d0=02223540)
+[4136] [xaudio2] CreateSourceVoice -> 317BF430 (tag=0x1 1 ch 24000 Hz 16-bit pcm cb=30B7E8C8 sends=1 d0=02223540)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=14 method=10
+[4112] [D3D9] D3D9 COM kind=14 method=2
+[4112] [D3D9] D3D9 COM kind=14 method=10
+[4112] [D3D9] D3D9 COM kind=14 method=2
+[4112] [D3D9] D3D9 COM kind=14 method=10
+[4112] [D3D9] D3D9 COM kind=14 method=2
+[4112] [D3D9] D3D9 COM kind=2 method=28
+[4112] [D3D9] D3D9 game vertex type SHORT4 (usage 0)
+[4112] [D3D9] D3D9 game vertex type UBYTE4 (usage 4)
+[4112] [D3D9] D3D9 game vertex type FLOAT4 (usage 1)
+[4112] [D3D9] D3D9 game vertex type FLOAT16_2 (usage 5)
+[4112] [D3D9] D3D9 game vertex type FLOAT16_4 (usage 5)
+[4112] [D3D9] D3D9 game vertex type SHORT2N (usage 5)
+[4112] [D3D9] D3D9 game vertex type SHORT4N (usage 0)
+[4112] [D3D9] D3D9 COM kind=2 method=28
+[4112] [D3D9] D3D9 COM kind=2 method=75
+[4112] [D3D9] D3D9 COM kind=2 method=75
+[4112] [D3D9] D3D9 COM kind=2 method=75
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 21.9 fps, game+D3D 45.5 ms, Present 0.1 ms per frame
+[4112] buffer locks: 25 per frame (11 shadowed), copied in 115.3 KB, out 1020.5 KB, 0.27 ms per frame
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.dat, acc 1, disp 3) -> 00000448
+[4116] DirectSoundCreate8/CoCreateInstance -> 317AAFB0
+[4116] DirectSoundCreate8/CoCreateInstance -> 317AAFB0
+[4116] DirectSound: primary format 48000 Hz, 2 ch, 16 bit
+[4116] CreateThread(start 180270F0, param 180282C0, flags 4) -> handle 00000450 tid 4212
+[4116] CreateThread(start 180270F0, param 18028718, flags 4) -> handle 0000045C tid 4216
+[4212] guest thread 4212 starts at 180270F0(180282C0)
+[4212] guest thread 4212 ENTER start=180270F0 module=binkw32.dll base=18000000 rva=000270F0 param=180282C0 ecx=00000000 esp=3759FFC0 ebp=00000000
+[4216] guest thread 4216 starts at 180270F0(18028718)
+[4216] guest thread 4216 ENTER start=180270F0 module=binkw32.dll base=18000000 rva=000270F0 param=18028718 ecx=00000000 esp=376AFFC0 ebp=00000000
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4208] guest thread 4208 RETURN start=1004C3E0 code=0 eax=00000000 ecx=184F0300 edx=117E8D34 ebx=00000000 esi=00000000 edi=00000000 esp=3218FFC0 ebp=00000000 cur=00000000
+[4208] guest thread 4208 exited with 0
+[4112] [D3D9] D3D9 COM kind=2 method=28
+[4116] CreateFile(C:\Users\Player\Documents\My Games\Far Cry 3\GamerProfile.xml, acc 2, disp 2) -> 00000464
+[4116] orbit: GetSavegameWriter(req=1002, prod=46, id=5) -> slot=0
+[4116] orbit: callback ENQUEUE slot=1 listener=2826333C nargs=3 args=000003EA,00000000,366CAA40,00000000,00000000
+[4116] orbit: Update dispatch batch count=2
+[4116] orbit: Update dispatch[0] listener=28263334 nargs=3 args=000003E9,02224480,00000002,00000000,00000000
+[4116] orbit: dispatch listener=28263334 vtable=11581C68 method0=107B7933 nargs=3 request=000003E9
+[4116] orbit: Update dispatch[1] listener=2826333C nargs=3 args=000003EA,00000000,366CAA40,00000000,00000000
+[4116] orbit: dispatch listener=2826333C vtable=11581C60 method0=107B79FB nargs=3 request=000003EA
+[4116] orbit: callback ENQUEUE slot=0 listener=28263344 nargs=2 args=000003EC,00005903,00000000,00000000,00000000
+[4116] orbit: Update dispatch batch count=1
+[4116] orbit: Update dispatch[0] listener=28263344 nargs=2 args=000003EC,00005903,00000000,00000000,00000000
+[4116] orbit: dispatch listener=28263344 vtable=11581C58 method0=107B7812 nargs=2 request=000003EC
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: SavegameWriter::Close OK prod=46 id=5 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46/5.sav bytes=22787
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: legacy saves index synchronized prod=46 changed=5 remove=0
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] thread 4220 named 'LoadingScreen'
+[4220] guest thread 4220 starts at 1004C3E0(184F0300)
+[4220] guest thread 4220 ENTER start=1004C3E0 module=FC3.dll base=10000000 rva=0004C3E0 param=184F0300 ecx=00000000 esp=377BFFC0 ebp=00000000
+[4220] guest thread 4220 FC3_ENTRY_BYTES rva=0004C3E0: 56 8B 74 24 08 8B 06 8B 50 34 8B CE FF D2 6A 00 8D 46 04 50 56 8B CE E8 44 FD FF FF 33 C0 5E C2 04 00 CC CC CC CC CC CC CC CC CC CC CC CC CC CC 55 8B EC 5D E9 E7 D7 FE FF CC CC CC CC CC CC CC
+[4220] guest thread 4220 FC3_ENTRY_DISPATCH object=184F0300 vtable=116DA804 vslot34=1008ABEE module=FC3.dll base=10000000 rva=0008ABEE second_call=1004C140 rel=FFFFFD44 call_module=FC3.dll call_base=10000000 call_rva=0004C140
+[4220] guest thread 4220 FC3_VMETHOD_BYTES addr=1008ABEE: E9 FD 44 F8 FF E8 18 B1 FB FF 8B 0D 38 C3 6F 11 8B 40 04 83 F9 FF 0F 45 C1 C3 E8 03 B1 FB FF 8B 48 04 83 C8 FF D3 E0 F7 D0 C3 55 8B EC 8B 45 08 85 C0 75 03 83 C8 FF 8B 11 50 FF 52 14 5D C2 04
+[4220] guest thread 4220 FC3_COMMON_CALL_BYTES addr=1004C140: 55 8B EC 8B 45 0C 53 56 57 8B F9 8B 4D 08 50 51 8B 0D 3C 60 7E 11 E8 C5 D2 FE FF 8B 97 A4 00 00 00 52 FF 15 F8 C2 49 11 8D 77 34 8B CE E8 4E 39 FD FF 8B 5F 30 85 F6 74 27 FF 15 D8 C0 49 11 8B
+[4220] guest thread 4220 FC3_VMETHOD_TARGET addr=1000F0F0 module=FC3.dll base=10000000 rva=0000F0F0
+[4220] guest thread 4220 FC3_VMETHOD_TARGET_BYTES addr=1000F0F0: 55 8B EC 6A FF 68 18 FD 6E 11 68 A4 4B E3 10 64 A1 00 00 00 00 50 64 89 25 00 00 00 00 83 EC 18 53 56 57 89 65 E8 83 3D B4 B2 6F 11 02 75 49 8D 41 64 33 D2 38 10 74 40 39 91 C0 00 00 00 74 38 C7 45 D8 00 10 00 00 89 45 DC 8B 41 0C 89 45 E0 89 55 E4 89 55 FC 8D 4D D8 51 6A 04 52 68 88 13
+[4220] guest thread 4220 FC3_WORKER_DISPATCH object=184F0300 vtable=116DA804 vslot18=11393B1E vslot30=1008ABE0 object_state30=00000002
+[4220] guest thread 4220 FC3_WORKER_METHOD addr=11393B1E module=FC3.dll base=10000000 rva=01393B1E bytes=55 8B EC 83 EC 10 56 8B F1 8B 86 CC 00 00 00 57 8D BE C4 00 00 00 50 8B CF E8 74 01 C8 FE 84 C0 0F 85 7D 01 00 00 88 86 D0 00 00 00 E8 28 0C D1 FE 83 4D F8 FF 8B CF 89 45 F0 89 55 F4 E8 E0 B3 C7 FE 84 C0 0F 85 59 01 00 00 53 A0 9C E3 7E 11 84 C0 0F 85 4A 01 00 00 E8 99 CC 1E FF 39 45 F8
+[4220] guest thread 4220 FC3_ENTRY_CTX +00=116DA804 +04=00000000 +08=00000000 +0C=0000107C +10=184F0300 +14=00000000 +18=00000000 +1C=00000000 +20=00000000 +24=00000000 +28=00000000 +2C=00000000 +30=00000002 +34=184F0338 +38=00000000 +3C=00000000
+[4220] thread 4220 named 'LoadingScreen'
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] [D3D9] D3D9 COM kind=12 method=2
+[4112] [D3D9] D3D9 COM kind=12 method=2
+[4112] [D3D9] D3D9 COM kind=12 method=2
+[4212] guest thread 4212 RETURN start=180270F0 code=1 eax=00000001 ecx=00000009 edx=180282FC ebx=00000000 esi=00000000 edi=00000000 esp=3759FFC0 ebp=00000000 cur=00000000
+[4212] guest thread 4212 exited with 1
+[4216] guest thread 4216 RETURN start=180270F0 code=1 eax=00000001 ecx=00000009 edx=1802875C ebx=00000000 esi=00000000 edi=00000000 esp=376AFFC0 ebp=00000000 cur=00000000
+[4216] guest thread 4216 exited with 1
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[0] DirectSound: 0 buffers playing, mix peak 0.426 (last 10 s)
+[4152] [xaudio2] last 10.0s: peak 0.329 (raw 0.981) voices=70/512 (dest=0) frames 480256 (48.0kHz) cbs 1199 q 1344..2144 now=2112 ur=0
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.fat, acc 1, disp 3) -> 0000046C
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.dat, acc 1, disp 3) -> 00000470
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.dat, acc 80000000, disp 3) -> 00000474
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_russian.fat, acc 1, disp 3) -> 00000478
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_russian.dat, acc 1, disp 3) -> 0000047C
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_russian.dat, acc 80000000, disp 3) -> 00000480
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_vistas.fat, acc 1, disp 3) -> 00000484
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_vistas.dat, acc 1, disp 3) -> 00000488
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main_vistas.dat, acc 80000000, disp 3) -> 0000048C
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 26.5 fps, game+D3D 37.6 ms, Present 0.1 ms per frame
+[4112] buffer locks: 10 per frame (8 shadowed), copied in 21.0 KB, out 699.3 KB, 0.19 ms per frame
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 25.6 fps, game+D3D 38.9 ms, Present 0.1 ms per frame
+[4112] buffer locks: 37 per frame (7 shadowed), copied in 235.2 KB, out 801.8 KB, 0.22 ms per frame
+[4220] guest thread 4220 RETURN start=1004C3E0 code=0 eax=00000000 ecx=184F0300 edx=117E8D34 ebx=00000000 esi=00000000 edi=00000000 esp=377BFFC0 ebp=00000000 cur=00000000
+[4220] guest thread 4220 exited with 0
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] CreateFile(C:\Users\Player\Documents\My Games\Far Cry 3\GamerProfile.xml, acc 2, disp 2) -> 00000490
+[4116] orbit: GetSavegameWriter(req=1002, prod=46, id=5) -> slot=0
+[4116] orbit: callback ENQUEUE slot=0 listener=2826333C nargs=3 args=000003EA,00000000,366CAA40,00000000,00000000
+[4116] orbit: Update dispatch batch count=1
+[4116] orbit: Update dispatch[0] listener=2826333C nargs=3 args=000003EA,00000000,366CAA40,00000000,00000000
+[4116] orbit: dispatch listener=2826333C vtable=11581C60 method0=107B79FB nargs=3 request=000003EA
+[4116] orbit: callback ENQUEUE slot=0 listener=28263344 nargs=2 args=000003EC,000058F6,00000000,00000000,00000000
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] orbit: Update dispatch batch count=1
+[4116] orbit: Update dispatch[0] listener=28263344 nargs=2 args=000003EC,000058F6,00000000,00000000,00000000
+[4116] orbit: dispatch listener=28263344 vtable=11581C58 method0=107B7812 nargs=2 request=000003EC
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: SavegameWriter::Close OK prod=46 id=5 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46/5.sav bytes=22774
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] orbit: legacy saves index synchronized prod=46 changed=5 remove=0
+[4116] orbit: saves directory prod=46 path=/storage/emulated/0/Android/data/ch.plum.fc3recomp/files/user/Users/Player/Documents/My Games/Far Cry 3/46
+[4116] CreateFile(c:\farcry3\data_win32\worlds\fc3_main\fc3_main.dat, acc 1, disp 3) -> 00000494
+[4116] DirectSoundCreate8/CoCreateInstance -> 2ACD4B70
+[4116] DirectSoundCreate8/CoCreateInstance -> 2ACD4B70
+[4116] DirectSound: primary format 48000 Hz, 2 ch, 16 bit
+[4116] CreateThread(start 180270F0, param 180282C0, flags 4) -> handle 0000049C tid 4224
+[4116] CreateThread(start 180270F0, param 18028718, flags 4) -> handle 000004A8 tid 4228
+[4224] guest thread 4224 starts at 180270F0(180282C0)
+[4224] guest thread 4224 ENTER start=180270F0 module=binkw32.dll base=18000000 rva=000270F0 param=180282C0 ecx=00000000 esp=378CFFC0 ebp=00000000
+[4228] guest thread 4228 starts at 180270F0(18028718)
+[4228] guest thread 4228 ENTER start=180270F0 module=binkw32.dll base=18000000 rva=000270F0 param=18028718 ecx=00000000 esp=379DFFC0 ebp=00000000
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4116] socket(udp) -> 100
+[4116] bind(100, 127.0.0.1:9000)
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[0] DirectSound: 1 buffers playing, mix peak 0.556 (last 10 s)
+[4152] [xaudio2] last 10.0s: peak 0.389 (raw 0.981) voices=70/512 (dest=0) frames 480000 (48.0kHz) cbs 1116 q 1664..2144 now=1920 ur=0
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4112] frames: 47.0 fps, game+D3D 21.2 ms, Present 0.1 ms per frame
+[4112] buffer locks: 9 per frame (7 shadowed), copied in 49.6 KB, out 792.4 KB, 0.16 ms per frame
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
+[4172] FC3_MOBILE_EVENT_WAIT handle=00000378 timeout=1000 result=00000102 caller=1000EE20 tid=4172
