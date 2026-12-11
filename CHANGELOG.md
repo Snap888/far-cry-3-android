@@ -1,4 +1,8 @@
 ## 2026-12-11
+- Added targeted diagnostics for the lifted systemdetection.dll: mapped image/entry/export addresses, explicit AOT skip reason when its dispatch table is absent, and caller RVA on dynamic LoadLibrary/GetProcAddress probes originating inside the module.
+- No runtime behavior or user-visible strings changed.
+
+## 2026-12-11
 
 - **FC3 Event Poll + Orbit Callback Diagnostics (`runtime/src/thread.c`, `runtime/src/fc3_uplay.c`):** Log the mobile event-poll worker's initial event/work fields (`+0xC4` / `+0xCC`) and state, plus Orbit callback enqueue, null-listener drops, request IDs, login-details requests, and callback dispatch batches. Diagnostic-only; no save paths, callback payloads, game behavior, or localization strings changed.
 
