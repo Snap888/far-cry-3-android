@@ -1,3 +1,9 @@
+## 2026-12-11 — FC3 legacy save discovery path
+
+- Corrected the compatibility mirror destination for the classic FC3 save-menu scanner. Numeric Orbit R2 saves remain authoritative under `Documents/My Games/Far Cry 3/<product>/<id>.sav`; the legacy `SaveNNN.sav` files and `saves.ini` are now published under the guest `C:\\ProgramData\\Orbit\\<product>` path, which maps to `g_user_dir/ProgramData/Orbit/<product>` on Android.
+- The mirror is written through a temporary file and atomic rename, and the index is regenerated from the legacy directory after save creation, enumeration, or removal.
+- No save payload is modified and no localization strings changed.
+
 - **Save-list display names (`runtime/src/fc3_uplay.c`):** Treat empty or zero-length `.name` metadata as missing, synthesize a deterministic `Save <id>` label, explicitly terminate UTF-16 strings, and log the returned name prefix. This prevents valid save slots from being discarded by menu code due to empty display names.
 
 - **Load-game menu save discovery (`runtime/src/fc3_uplay.c`):** When Orbit R2 enumerates numeric `<id>.sav` files, initialize the classic Orbit compatibility mirror (`SaveNNN.sav` plus `saves.ini`) for every discovered save before delivering the list callback. This makes saves created before the compatibility index existed discoverable by front-end code that scans the legacy layout. No save payload format or user-visible strings changed.
