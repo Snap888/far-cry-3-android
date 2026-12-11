@@ -65,3 +65,8 @@
 ## 2026-12-11
 - Fixed the Win32 UPLAY_USER_GetCredentials ABI used during Far Cry 3 startup: write the credentials string into the caller-provided output buffer and complete the supplied OVERLAPPED structure. The previous no-argument return-value shim left the game's output and completion result unset, preventing the startup state machine from reliably reaching Orbit save-list enumeration.
 - Corrected UPLAY overlapped polling/result semantics so incomplete operations remain pending and completed operations expose their result.
+
+## Save-menu callback delivery
+
+- Deliver the initial Orbit `GetSavegameList` listener callback immediately after the save entries are enumerated. The previous queued delivery could remain pending until the first in-game Orbit update (often triggered by a checkpoint save), leaving the load-game menu without its save list during startup.
+- Other Orbit operations retain their queued callback behavior; save file paths, IDs, and serialization are unchanged.
