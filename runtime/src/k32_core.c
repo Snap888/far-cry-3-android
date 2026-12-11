@@ -137,6 +137,15 @@ static void shim_GetModuleFileNameW(void) {
 
 /* LoadLibrary: only modules we implement exist. api-ms-win-* sets resolve to
  * kernel32 when we have shims for them (GetProcAddress decides per name). */
+static void log_systemdetection_loader_call(const char *api, const char *detail, uint32_t result) {
+    uint32_t base = tm_loaded_module_for_addr(g_cur_func);
+    const char *module = base ? tm_loaded_module_name(base) : NULL;
+    if (module && !strcasecmp(module, "systemdetection.dll")) {
+        TM_INFO("SYSTEMDETECTION_%s caller=%s+%08X %s -> %08X",
+                api, module, g_cur_func - base, detail ? detail : "", result);
+    }
+}
+
 static uint32_t load_library(const char *name) {
     if (!name) return 0;
     const char *base = name;
@@ -148,6 +157,7 @@ static uint32_t load_library(const char *name) {
     uint32_t h = hmodule_for(base);
     if (strcmp(low, "pbcl.dll") && strcmp(low, "pbsv.dll") && strcmp(low, "pbag.dll"))
         TM_INFO("LoadLibrary(%s) -> %08X", name, h);
+    log_systemdetection_loader_call("LOAD_LIBRARY", name, h);
     if (!h) tm_set_last_error(ERROR_MOD_NOT_FOUND);
     return h;
 }
@@ -166,6 +176,7 @@ static void shim_GetProcAddress(void) {
     if (!dll && h != g_image.image_base) dll = tm_module_name(h);
     uint32_t r = dll ? tm_proc_address(dll, nm) : 0;
     TM_INFO("GetProcAddress(%s, %s) -> %08X", dll ? dll : "?", nm, r);
+    log_systemdetection_loader_call("GET_PROC_ADDRESS", nm, r);
     if (!r) tm_set_last_error(ERROR_PROC_NOT_FOUND);
     RET(r, 2);
 }
