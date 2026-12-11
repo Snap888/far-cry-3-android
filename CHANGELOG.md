@@ -1,5 +1,9 @@
 ## 2026-12-11
 
+- **FC3 Event Poll + Orbit Callback Diagnostics (`runtime/src/thread.c`, `runtime/src/fc3_uplay.c`):** Log the mobile event-poll worker's initial event/work fields (`+0xC4` / `+0xCC`) and state, plus Orbit callback enqueue, null-listener drops, request IDs, login-details requests, and callback dispatch batches. Diagnostic-only; no save paths, callback payloads, game behavior, or localization strings changed.
+
+## 2026-12-11
+
 - **FC3 Worker Dispatch Diagnostics (`runtime/src/thread.c`):** Added per-thread logging of the worker object's `vtable+0x18` implementation, `vtable+0x30`, and object state at `+0x30`, including module/RVA and relative-JMP target bytes. This distinguishes the actual worker method from the event-tracing thunk at `vtable+0x34`; diagnostics only, no game behavior changes.
 
 - Extended FC3 worker diagnostics to decode an initial relative JMP in the virtual method and dump the resolved target's code bytes, plus a longer window of the common worker helper. This is diagnostic-only; no game behavior, save paths, or localization strings changed.
