@@ -501,15 +501,19 @@ static void shim_CreateSemaphoreW(void) { char n[256]; RET(create_named(ARG(3) ?
 static void shim_CreateSemaphoreExW(void) { char n[256]; RET(create_named(ARG(3) ? tm_w2u(ARG(3), n, sizeof n) : NULL, TMO_SEMAPHORE, 0, 0, (int)ARG(1), (int)ARG(2)), 6); }
 
 static void shim_SetEvent(void) {
-    tm_object *o = tm_handle_get(ARG(0), TMO_EVENT);
+    uint32_t h = ARG(0);
+    tm_object *o = tm_handle_get(h, TMO_EVENT);
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 1); }
     tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock();
+    if (h == 0x378u) TM_INFO("FC3_MOBILE_EVENT_SET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     RET(1, 1);
 }
 static void shim_ResetEvent(void) {
-    tm_object *o = tm_handle_get(ARG(0), TMO_EVENT);
+    uint32_t h = ARG(0);
+    tm_object *o = tm_handle_get(h, TMO_EVENT);
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 1); }
     tm_sync_lock(); o->signaled = 0; tm_sync_unlock();
+    if (h == 0x378u) TM_INFO("FC3_MOBILE_EVENT_RESET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     RET(1, 1);
 }
 static void shim_ReleaseSemaphore(void) {
@@ -603,8 +607,12 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
 }
 
 static void shim_WaitForSingleObject(void) {
-    uint32_t h = ARG(0);
-    RET(tm_wait_multiple(1, &h, 0, ARG(1)), 2);
+    uint32_t h = ARG(0), ms = ARG(1);
+    uint32_t result = tm_wait_multiple(1, &h, 0, ms);
+    if (h == 0x378u && (ms != 0 || result != WAIT_TIMEOUT))
+        TM_INFO("FC3_MOBILE_EVENT_WAIT handle=%08X timeout=%u result=%08X caller=%08X tid=%u",
+                h, ms, result, g_cur_func, tm_thread_id());
+    RET(result, 2);
 }
 static void shim_WaitForSingleObjectEx(void) {
     uint32_t h = ARG(0);
