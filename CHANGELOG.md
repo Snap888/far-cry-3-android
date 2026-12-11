@@ -1,3 +1,5 @@
+- **Orbit Save-List / Reader Diagnostics (`runtime/src/fc3_uplay.c`):** Trace each `SavegameInfo` accessor, UTF-16 save-name prefix, reader callback queue, byte-range read (offset/requested/copied/total), and reader close. This distinguishes list parsing, campaign-preview reads, and actual load-game data reads without changing save contents or callback payloads. No user-visible strings changed.
+
 ## 2026-12-11
 - Added targeted diagnostics for the lifted systemdetection.dll: mapped image/entry/export addresses, explicit AOT skip reason when its dispatch table is absent, and caller RVA on dynamic LoadLibrary/GetProcAddress probes originating inside the module, and resolution of both lifted exports.
 - Added the explicit strings.h declaration for the caller-module comparison used by the diagnostics.
