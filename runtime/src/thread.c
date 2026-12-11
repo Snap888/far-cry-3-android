@@ -232,6 +232,24 @@ static void *thread_main(void *arg) {
                 uint32_t worker_target = worker_method;
                 if (rd8(worker_method) == 0xE9)
                     worker_target = worker_method + 5u + (uint32_t)(int32_t)rd32(worker_method + 1);
+                /*
+                 * CMobileEventPollingThread (FC3.dll RVA 0x13A2970) polls
+                 * its work object at +0xCC and waits on the event at +0xC4.
+                 * Capture initial values before entering its long-running
+                 * worker loop; this is observational and does not touch them.
+                 */
+                uint32_t worker_base = tm_loaded_module_for_addr(worker_method);
+                if (worker_base && worker_target >= worker_base &&
+                    worker_target - worker_base == 0x13A2970u) {
+                    uint32_t event_va = rd32(t->param + 0xC4);
+                    uint32_t work_va = rd32(t->param + 0xCC);
+                    TM_INFO("guest thread %u FC3_MOBILE_POLL_INIT object=%08X state=%08X event_handle=%08X work_context=%08X event_words=%08X,%08X work_words=%08X,%08X,%08X,%08X",
+                            t->tid, t->param, rd32(t->param + 0x30),
+                            event_va, work_va,
+                            rd32(t->param + 0xC4), rd32(t->param + 0xC8),
+                            rd32(t->param + 0xCC), rd32(t->param + 0xD0),
+                            rd32(t->param + 0xD4), rd32(t->param + 0xD8));
+                }
                 const uint8_t *worker_code = (const uint8_t *)G2H(worker_method);
                 char worker_hex[3 * 96 + 1];
                 for (unsigned i = 0; i < 96; i++)
