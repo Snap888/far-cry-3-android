@@ -1,5 +1,6 @@
 ## 2026-12-11
 - Added targeted diagnostics for the lifted systemdetection.dll: mapped image/entry/export addresses, explicit AOT skip reason when its dispatch table is absent, and caller RVA on dynamic LoadLibrary/GetProcAddress probes originating inside the module.
+- Added the explicit strings.h declaration for the caller-module comparison used by the diagnostics.
 - No runtime behavior or user-visible strings changed.
 
 ## 2026-12-11
