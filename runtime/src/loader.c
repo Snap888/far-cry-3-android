@@ -226,6 +226,8 @@ uintptr_t tm_lookup_import_tagged(uint32_t va) {
     if (va >= TM_SHIM_BASE && va < TM_SHIM_BASE + g_nshims * TM_SHIM_STRIDE && (va - TM_SHIM_BASE) % TM_SHIM_STRIDE == 0) {
         shim_rec *r = &g_shims[(va - TM_SHIM_BASE) / TM_SHIM_STRIDE];
         if (r->lifted) {
+            if (!strncmp(r->key, "systemdetection.dll!", 20))
+                TM_INFO("SYSTEMDETECTION_EXPORT_RESOLVE name=%s from=%08X", r->key, g_cur_func);
             if (tm_log_level >= TM_LOG_TRACE) tm_log(TM_LOG_TRACE, "-> %s from %08X", r->key, g_cur_func);
             return (uintptr_t)r->lifted;
         }
@@ -245,9 +247,13 @@ int tm_lookup_import_jit(uint32_t va, tm_shim_fn *out_shim, uint32_t *out_export
     if (va >= TM_SHIM_BASE && va < TM_SHIM_BASE + g_nshims * TM_SHIM_STRIDE && (va - TM_SHIM_BASE) % TM_SHIM_STRIDE == 0) {
         shim_rec *r = &g_shims[(va - TM_SHIM_BASE) / TM_SHIM_STRIDE];
         if (r->lifted) {
+            uint32_t export_va = (uint32_t)((uintptr_t)r->lifted >> 1);
+            if (!strncmp(r->key, "systemdetection.dll!", 20))
+                TM_INFO("SYSTEMDETECTION_EXPORT_RESOLVE name=%s target=%08X from=%08X",
+                        r->key, export_va, g_cur_func);
             if (tm_log_level >= TM_LOG_TRACE) tm_log(TM_LOG_TRACE, "-> %s from %08X", r->key, g_cur_func);
             *out_shim = NULL;
-            *out_export_va = (uint32_t)((uintptr_t)r->lifted >> 1);
+            *out_export_va = export_va;
             return 2;
         }
         if (r->fn) {
