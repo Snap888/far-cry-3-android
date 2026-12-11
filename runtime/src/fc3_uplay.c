@@ -99,14 +99,20 @@ static void shim_UPLAY_GetLastError(void) {
 
 static void shim_UPLAY_HasOverlappedOperationCompleted(void) {
     uint32_t ov = ARG(0);
-    if (!ov) RETC(1);
-    RETC(rd32(ov + 4) ? 1u : 1u);
+    uint32_t completed = ov ? (rd32(ov + 4) ? 1u : 0u) : 1u;
+    TM_TRACE("UPLAY_HasOverlappedOperationCompleted(ov=%08X) -> %u", ov, completed);
+    RETC(completed);
 }
 
 static void shim_UPLAY_GetOverlappedOperationResult(void) {
     uint32_t ov = ARG(0), out_res = ARG(1);
-    uint32_t res = ov ? rd32(ov + 8) : 0u;
+    if (!ov || !rd32(ov + 4)) {
+        TM_TRACE("UPLAY_GetOverlappedOperationResult(ov=%08X) -> pending", ov);
+        RETC(0);
+    }
+    uint32_t res = rd32(ov + 8);
     if (out_res) wr32(out_res, res);
+    TM_INFO("UPLAY_GetOverlappedOperationResult(ov=%08X) -> %u", ov, res);
     RETC(1);
 }
 
@@ -374,12 +380,22 @@ static void shim_UPLAY_ACH_GetAchievements(void) {
     RETC(1);
 }
 static void shim_UPLAY_USER_GetCredentials(void) {
+    /*
+     * FC3.dll calls this as an asynchronous output API:
+     *   UPLAY_USER_GetCredentials(char **outCredentials, UPLAY_Overlapped *ov)
+     * The previous shim incorrectly treated it as a no-argument string
+     * getter and returned the pointer in EAX. FC3.dll instead consumes
+     * *outCredentials and polls ov at offsets +4/+8 before requesting
+     * OrbitClient::GetSavegameList.
+     */
+    uint32_t out_credentials = ARG(0), ov = ARG(1);
     static uint32_t cred_va = 0;
-    if (!cred_va) {
-        cred_va = tm_gstrdup("offline_player");
-        TM_INFO("UPLAY_USER_GetCredentials() -> 'offline_player'");
-    }
-    RETC(cred_va);
+    if (!cred_va) cred_va = tm_gstrdup("offline_player");
+    if (out_credentials) wr32(out_credentials, cred_va);
+    mark_overlapped(ov, 0);
+    TM_INFO("UPLAY_USER_GetCredentials(out=%08X, ov=%08X) -> '%s' (complete)",
+            out_credentials, ov, "offline_player");
+    RETC(1);
 }
 static void shim_UPLAY_USER_GetCdKeys(void) {
     /* UPLAY_USER_GetCdKeys(outList*, overlapped*) */
