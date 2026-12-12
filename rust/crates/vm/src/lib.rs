@@ -727,6 +727,17 @@ pub unsafe extern "C" fn fc3_rust_pe_map_image(
     {
         return -1;
     }
+    let file_start = file as usize;
+    let mapped_start = mapped as usize;
+    let Some(file_end) = file_start.checked_add(file_len) else {
+        return -1;
+    };
+    let Some(mapped_end) = mapped_start.checked_add(mapped_len) else {
+        return -1;
+    };
+    if file_start < mapped_end && mapped_start < file_end {
+        return -1;
+    }
     let source = unsafe { core::slice::from_raw_parts(file, file_len) };
     let destination = unsafe { core::slice::from_raw_parts_mut(mapped, mapped_len) };
     match fc3_pe_loader::map_pe32_image(source, destination) {
