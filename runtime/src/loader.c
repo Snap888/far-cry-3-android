@@ -29,6 +29,7 @@ typedef uint32_t (*tm_rust_import_callback)(
 extern int fc3_rust_pe_bind_mapped_imports(
     const uint8_t *, size_t, uint32_t, tm_rust_import_callback, void *);
 extern int fc3_rust_pe_apply_relocations(uint8_t *, size_t, uint32_t, uint32_t);
+extern int fc3_rust_pe_map_image(const uint8_t *, size_t, uint8_t *, size_t);
 #endif
 
 tm_image g_image;
@@ -419,6 +420,17 @@ int tm_load_image(const char *path) {
     uint32_t base = g_image.image_base;
     if (!tm_vm_alloc(base, g_image.size_of_image, 0x3000, 4)) { free(file); TM_ERR("image range %08X busy", base); return -1; }
     tm_vm_mark_image(base, g_image.size_of_image);
+#ifdef FC3_RUST_VM
+    int mapped_sections = fc3_rust_pe_map_image(
+        file, (size_t)fsz, (uint8_t *)G2H(base), g_image.size_of_image);
+    free(file);
+    if (mapped_sections < 0) {
+        tm_vm_free(base, 0, 0x8000);
+        TM_ERR("Rust PE mapper rejected image %s", path);
+        return -1;
+    }
+    TM_INFO("Rust PE mapper copied headers and %d sections", mapped_sections);
+#else
     memcpy(G2H(base), file, size_hdr);
     const uint8_t *sh = opt + optsz;
     for (int i = 0; i < nsec; i++, sh += 40) {
@@ -430,6 +442,7 @@ int tm_load_image(const char *path) {
         TM_INFO("section %-8s %08X vsize %08X raw %08X", nm, base + va, vsz, rsz);
     }
     free(file);
+#endif
     if (tls_rva) {
         uint32_t t = base + tls_rva;
         g_image.tls_dir = t;
@@ -590,6 +603,17 @@ static uint32_t load_module(const tm_lifted_module *m) {
     uint32_t base = m->base;
     if (!tm_vm_alloc(base, size, 0x3000, 4)) { free(file); TM_ERR("lifted module %s: range %08X busy", m->dll, base); return 0xFFFFFFFFu; }
     tm_vm_mark_image(base, size);
+#ifdef FC3_RUST_VM
+    int mapped_sections = fc3_rust_pe_map_image(
+        file, (size_t)fsz, (uint8_t *)G2H(base), size);
+    free(file);
+    if (mapped_sections < 0) {
+        TM_WARN("lifted module %s: Rust PE mapping failed", m->dll);
+        tm_vm_free(base, 0, 0x8000);
+        return 0xFFFFFFFFu;
+    }
+    TM_INFO("lifted module %s: Rust PE mapper copied %d sections", m->dll, mapped_sections);
+#else
     memcpy(G2H(base), file, size_hdr);
     const uint8_t *sh = opt + optsz;
     for (int i = 0; i < nsec; i++, sh += 40) {
@@ -599,6 +623,7 @@ static uint32_t load_module(const tm_lifted_module *m) {
         memcpy(G2H(base + va), file + roff, n);
     }
     free(file);
+#endif
     /* Base relocations: Rust validates and applies PE32 HIGHLOW entries in Rust mode. */
     uint32_t nrel = 0;
 #ifdef FC3_RUST_VM
