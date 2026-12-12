@@ -52,6 +52,7 @@ extern "C" int acBridgeLog(int priority, const char* tag, const char* format, ..
 /* Frame pacing and pause around Present (device method 17, swap chain method 3). */
 extern "C" void dxvkFrameGenGetStats(uint64_t*, uint64_t*, uint64_t*, uint64_t*, uint32_t*);
 extern "C" void dxvkFrameGenGetTiming(uint64_t*, uint64_t*, uint64_t*, uint64_t*, uint64_t*);
+extern "C" void dxvkFrameGenGetGpuTiming(uint64_t*, uint64_t*, uint64_t*, uint64_t*, uint64_t*);
 static std::atomic<uint32_t> g_presents{0};
 static std::atomic<int> g_max_fps{0};
 static std::mutex g_pause_mu;
@@ -158,6 +159,25 @@ static void after_present() {
                 }
                 lastMotionNs = motionNs; lastConsistencyNs = consistencyNs;
                 lastReconstructNs = reconstructNs; lastCopyNs = copyNs; lastTotalNs = totalNs;
+                uint64_t gpuMotionNs = 0, gpuConsistencyNs = 0, gpuReconstructNs = 0;
+                uint64_t gpuCopyNs = 0, gpuSamples = 0;
+                dxvkFrameGenGetGpuTiming(&gpuMotionNs, &gpuConsistencyNs, &gpuReconstructNs, &gpuCopyNs, &gpuSamples);
+                static uint64_t lastGpuMotionNs = 0, lastGpuConsistencyNs = 0;
+                static uint64_t lastGpuReconstructNs = 0, lastGpuCopyNs = 0, lastGpuSamples = 0;
+                const uint64_t gpuSampleDelta = gpuSamples - lastGpuSamples;
+                if (gpuSampleDelta > 0) {
+                    TM_INFO("FrameGen GPU-time us/frame (async): motion=%.1f consistency=%.1f reconstruct=%.1f history-copy=%.1f samples=%llu",
+                        double(gpuMotionNs - lastGpuMotionNs) / 1000.0 / gpuSampleDelta,
+                        double(gpuConsistencyNs - lastGpuConsistencyNs) / 1000.0 / gpuSampleDelta,
+                        double(gpuReconstructNs - lastGpuReconstructNs) / 1000.0 / gpuSampleDelta,
+                        double(gpuCopyNs - lastGpuCopyNs) / 1000.0 / gpuSampleDelta,
+                        (unsigned long long)gpuSampleDelta);
+                } else {
+                    TM_INFO("FrameGen GPU-time: waiting for asynchronous timestamp results");
+                }
+                lastGpuMotionNs = gpuMotionNs; lastGpuConsistencyNs = gpuConsistencyNs;
+                lastGpuReconstructNs = gpuReconstructNs; lastGpuCopyNs = gpuCopyNs;
+                lastGpuSamples = gpuSamples;
             } else {
                 TM_INFO("FrameGen: OFF");
             }
