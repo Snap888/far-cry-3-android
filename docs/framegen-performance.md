@@ -45,3 +45,15 @@ candidates entirely. This is a deliberate speed/accuracy tradeoff: two-sample
 coarse ranking can choose a different basin in repetitive textures, and the
 static shortcut is only appropriate for near-identical zero-motion tiles.
 Validate fast pans, foliage, thin geometry, and scene transitions on device.
+
+
+## Early static-tile rejection
+
+A four-sample zero-motion check now runs before the broad search. Tiles whose
+mean luma difference is below 0.0015 immediately emit a high-confidence zero
+vector and skip all 25 broad candidates plus both refinement passes. Moving or
+visually changing tiles continue through the existing coarse-to-fine search.
+This adds four luma samples to non-static tiles, so its benefit depends on the
+fraction of the frame that remains unchanged; camera pans and animated foliage
+may reduce the gain. The confidence shortcut is intentionally conservative
+and must be checked for ghosting around moving objects and lighting changes.
