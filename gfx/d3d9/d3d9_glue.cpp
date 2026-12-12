@@ -50,6 +50,7 @@ extern "C" int acBridgeLog(int priority, const char* tag, const char* format, ..
 }
 
 /* Frame pacing and pause around Present (device method 17, swap chain method 3). */
+extern "C" void dxvkFrameGenGetStats(uint64_t*, uint64_t*, uint64_t*, uint64_t*, uint32_t*);
 static std::atomic<uint32_t> g_presents{0};
 static std::atomic<int> g_max_fps{0};
 static std::mutex g_pause_mu;
@@ -126,7 +127,23 @@ static void after_present() {
         if (!ft_win_start) ft_win_start = end;
         if (on && end - ft_win_start >= 5000000000ull && ft_frames) {
             double s = (end - ft_win_start) / 1e9;
-            TM_INFO("frames: %.1f fps, game+D3D %.1f ms, Present %.1f ms per frame", ft_frames / s, ft_cpu / 1e6 / ft_frames, ft_present / 1e6 / ft_frames);
+            const double sourceFps = ft_frames / s;
+            TM_INFO("frames: %.1f fps, game+D3D %.1f ms, Present %.1f ms per frame", sourceFps, ft_cpu / 1e6 / ft_frames, ft_present / 1e6 / ft_frames);
+            if (const char* fg = getenv("FC3_FRAMEGEN"); fg && *fg == '1') {
+                uint64_t attempts = 0, generated = 0, primed = 0, unsupported = 0;
+                uint32_t state = 0;
+                dxvkFrameGenGetStats(&attempts, &generated, &primed, &unsupported, &state);
+                static uint64_t lastGenerated = 0;
+                const double generatedFps = (generated - lastGenerated) / s;
+                lastGenerated = generated;
+                const char* stateName = state == 3 ? "UNSUPPORTED" : state == 2 ? "ACTIVE" : state == 1 ? "PRIMING" : "IDLE";
+                TM_INFO("FrameGen: state=%s source=%.1f fps generated=%.1f fps estimated-output=%.1f fps totals generated=%llu attempts=%llu primed=%llu unsupported=%llu",
+                    stateName, sourceFps, generatedFps, sourceFps + generatedFps,
+                    (unsigned long long)generated, (unsigned long long)attempts,
+                    (unsigned long long)primed, (unsigned long long)unsupported);
+            } else {
+                TM_INFO("FrameGen: OFF");
+            }
             uint64_t lns, lin, lout; uint32_t lk, lsh;
             acBridgeLockStats(&lns, &lin, &lout, &lk, &lsh);
             TM_INFO("buffer locks: %.0f per frame (%.0f shadowed), copied in %.1f KB, out %.1f KB, %.2f ms per frame", double(lk) / ft_frames,
