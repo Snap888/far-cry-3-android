@@ -331,8 +331,6 @@ final class Launcher {
         statusText.setText(msg);
     }
 
-    void setStatusNotice(String msg) { statusText.setText(msg); }
-
     void showGraphicsSettings() {
         leave();
         page="graphics";
