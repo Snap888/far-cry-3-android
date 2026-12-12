@@ -534,6 +534,7 @@ mod tests {
 
         assert!(vm.free(&mut backend, base, 0, MEM_RELEASE).unwrap());
         assert_eq!(backend.releases, vec![(ALLOC_START, 0x3000)]);
+        assert_eq!(backend.zeroes.len(), 3);
         assert_eq!(vm.query(base).unwrap().state, VmState::Free);
     }
 
