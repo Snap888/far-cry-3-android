@@ -12,6 +12,7 @@ on:
       - "android/native/CMakeLists.txt"
       - "tools/check_cpu_abi.sh"
       - "tools/build_android_so.sh"
+      - "tools/check_rust_vm_link.sh"
       - ".github/workflows/rust-foundation.yml"
   pull_request:
     branches: [rust]
@@ -24,6 +25,7 @@ on:
       - "android/native/CMakeLists.txt"
       - "tools/check_cpu_abi.sh"
       - "tools/build_android_so.sh"
+      - "tools/check_rust_vm_link.sh"
       - ".github/workflows/rust-foundation.yml"
   workflow_dispatch:
 
@@ -84,6 +86,12 @@ jobs:
         run: cargo check --workspace --target aarch64-linux-android
       - name: Build Rust VM static archive for Android ARM64
         run: cargo build -p fc3-vm --release --target aarch64-linux-android
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android NDK for native link test
+        run: sdkmanager "ndk;27.3.13750724"
+      - name: Link Rust VM static archive with C host callbacks
+        run: bash tools/check_rust_vm_link.sh
       - name: Verify C and Rust CPU ABI layout
         run: bash tools/check_cpu_abi.sh
       - name: Lint Rust foundation crates
