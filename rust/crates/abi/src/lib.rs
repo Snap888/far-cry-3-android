@@ -95,13 +95,15 @@ impl GuestCallFrame {
 
     pub const fn argument_address(self, index: u32) -> Option<GuestAddr> {
         if index >= self.argument_count { return None; }
-        match index.checked_mul(Self::ARGUMENT_BYTES)
-            .and_then(|offset| offset.checked_add(Self::RETURN_ADDRESS_BYTES))
-            .and_then(|offset| self.stack.checked_add(offset))
-        {
-            Some(addr) => Some(addr),
-            None => None,
-        }
+        let arg_offset = match index.checked_mul(Self::ARGUMENT_BYTES) {
+            Some(value) => value,
+            None => return None,
+        };
+        let stack_offset = match arg_offset.checked_add(Self::RETURN_ADDRESS_BYTES) {
+            Some(value) => value,
+            None => return None,
+        };
+        self.stack.checked_add(stack_offset)
     }
 
     pub const fn stdcall_pop_bytes(self) -> Option<u32> {
