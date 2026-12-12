@@ -187,6 +187,9 @@ replace("src/dxvk/dxvk_graphics.cpp", '''    if (m_vkd->vkCreateGraphicsPipeline
         return m_vkd->vkCreateGraphicsPipelines(m_vkd->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);
       });
     } else {
+      // vkCreateGraphicsPipelines and the background cache writer both access
+      // the same VkPipelineCache; Vulkan requires external host synchronization.
+      std::lock_guard<std::mutex> cacheLock(m_pipeMgr->m_cache->accessMutex());
       createResult = m_vkd->vkCreateGraphicsPipelines(m_vkd->device(),
         m_pipeMgr->m_cache->handle(), 1, &info, nullptr, &pipeline);
     }
