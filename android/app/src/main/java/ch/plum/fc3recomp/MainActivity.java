@@ -320,7 +320,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             @Override public GamerProfile.Settings loadGraphicsSettings() { return GamerProfile.load(new File(savesDir(), "GamerProfile.xml"), MainActivity.this); }
             @Override public void saveGraphicsSettings(GamerProfile.Settings settings) throws Exception {
                 GamerProfile.save(new File(savesDir(), "GamerProfile.xml"), settings);
-                Log.i(TAG, "GRAPHICS_PROFILE_SAVED resolution="+settings.width+"x"+settings.height+" quality="+settings.quality);
+                Log.i(TAG, "GRAPHICS_PROFILE_SAVED internalResolution="+settings.width+"x"+settings.height+" settings="+settings.values);
             }
             @Override public String[] graphicsResolutions() { return GamerProfile.resolutions(MainActivity.this); }
             @Override public void quit() { finishAndRemoveTask(); android.os.Process.killProcess(android.os.Process.myPid()); }
