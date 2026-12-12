@@ -204,7 +204,12 @@ pub struct GuestRange {
 impl GuestRange {
     #[inline]
     pub const fn len(self) -> u32 {
-        self.end.0 - self.start.0
+        self.end.0.saturating_sub(self.start.0)
+    }
+
+    #[inline]
+    pub const fn is_empty(self) -> bool {
+        self.start.0 >= self.end.0
     }
 
     #[inline]
