@@ -363,6 +363,159 @@ impl Pe32Image {
     }
 }
 
+/// Parse import descriptors from an already-mapped PE32 image.
+///
+/// Unlike `Pe32Image::parse_imports`, all directory and thunk addresses are RVAs
+/// into the mapped image, so raw-file section translation is not performed.
+pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError> {
+    const IMPORT_DIRECTORY_INDEX: usize = 1;
+    const IMPORT_DESCRIPTOR_SIZE: u32 = 20;
+    const MAX_IMPORT_DESCRIPTORS: u32 = 4096;
+    const MAX_THUNKS_PER_MODULE: u32 = 65_536;
+    const ORDINAL_FLAG32: u32 = 0x8000_0000;
+
+    if image.len() < 0x40 || &image[..2] != DOS_MAGIC {
+        return Err(PeError::InvalidDosSignature);
+    }
+    let pe_offset = read_u32(image, DOS_E_LFANEW_OFFSET)? as usize;
+    let coff = pe_offset.checked_add(4).ok_or(PeError::IntegerOverflow)?;
+    if read_u32(image, pe_offset)? != PE_MAGIC {
+        return Err(PeError::InvalidPeSignature);
+    }
+    if read_u16(image, coff)? != IMAGE_FILE_MACHINE_I386 {
+        return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
+    }
+    let optional_size = read_u16(image, coff + 16)? as usize;
+    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    if optional_size < PE32_DATA_DIRECTORY_OFFSET + 16
+        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
+    {
+        return Err(PeError::Truncated("mapped PE32 optional header"));
+    }
+    let size_of_image = read_u32(image, optional + 56)?;
+    if size_of_image == 0 || size_of_image as usize > image.len() {
+        return Err(PeError::InvalidImageLayout);
+    }
+    let directory_count = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET - 4)? as usize;
+    if directory_count <= IMPORT_DIRECTORY_INDEX {
+        return Ok(Vec::new());
+    }
+    let import_rva = read_u32(
+        image,
+        optional + PE32_DATA_DIRECTORY_OFFSET + IMPORT_DIRECTORY_INDEX * 8,
+    )?;
+    let import_size = read_u32(
+        image,
+        optional + PE32_DATA_DIRECTORY_OFFSET + IMPORT_DIRECTORY_INDEX * 8 + 4,
+    )?;
+    if import_rva == 0 || import_size == 0 {
+        return Ok(Vec::new());
+    }
+    let import_end = import_rva.checked_add(import_size).ok_or(PeError::IntegerOverflow)?;
+    if import_end > size_of_image {
+        return Err(PeError::DirectoryOutOfImage(IMPORT_DIRECTORY_INDEX));
+    }
+    if import_size < IMPORT_DESCRIPTOR_SIZE {
+        return Err(PeError::InvalidImportDirectory);
+    }
+
+    let descriptor_count = (import_size / IMPORT_DESCRIPTOR_SIZE).min(MAX_IMPORT_DESCRIPTORS);
+    let mut modules = Vec::new();
+    let mut terminated = false;
+    for index in 0..descriptor_count {
+        let descriptor = import_rva
+            .checked_add(index.checked_mul(IMPORT_DESCRIPTOR_SIZE).ok_or(PeError::IntegerOverflow)?)
+            .ok_or(PeError::IntegerOverflow)?;
+        let original_first_thunk = mapped_u32(image, size_of_image, descriptor)?;
+        let timestamp = mapped_u32(image, size_of_image, descriptor + 4)?;
+        let forwarder_chain = mapped_u32(image, size_of_image, descriptor + 8)?;
+        let name_rva = mapped_u32(image, size_of_image, descriptor + 12)?;
+        let first_thunk = mapped_u32(image, size_of_image, descriptor + 16)?;
+        if original_first_thunk == 0 && timestamp == 0 && forwarder_chain == 0
+            && name_rva == 0 && first_thunk == 0
+        {
+            terminated = true;
+            break;
+        }
+        if name_rva == 0 || first_thunk == 0 {
+            return Err(PeError::InvalidImportDirectory);
+        }
+        let module_name = mapped_c_string(image, size_of_image, name_rva, 260)?.to_vec();
+        let thunk_rva = if original_first_thunk != 0 { original_first_thunk } else { first_thunk };
+        let mut symbols = Vec::new();
+        let mut thunk_terminated = false;
+        for thunk_index in 0..MAX_THUNKS_PER_MODULE {
+            let entry_rva = thunk_rva
+                .checked_add(thunk_index.checked_mul(4).ok_or(PeError::IntegerOverflow)?)
+                .ok_or(PeError::IntegerOverflow)?;
+            let value = mapped_u32(image, size_of_image, entry_rva)?;
+            if value == 0 {
+                thunk_terminated = true;
+                break;
+            }
+            if value & ORDINAL_FLAG32 != 0 {
+                symbols.push(PeImportSymbol::Ordinal((value & 0xffff) as u16));
+            } else {
+                let hint = mapped_u16(image, size_of_image, value)?;
+                let name_rva = value.checked_add(2).ok_or(PeError::IntegerOverflow)?;
+                let name = mapped_c_string(image, size_of_image, name_rva, 4096)?.to_vec();
+                symbols.push(PeImportSymbol::Name { hint, name });
+            }
+            first_thunk
+                .checked_add((thunk_index + 1).checked_mul(4).ok_or(PeError::IntegerOverflow)?)
+                .filter(|&end| end <= size_of_image)
+                .ok_or(PeError::InvalidImportDirectory)?;
+        }
+        if !thunk_terminated {
+            return Err(PeError::UnterminatedThunkTable(thunk_rva));
+        }
+        modules.push(PeImportModule {
+            name: module_name,
+            original_first_thunk,
+            timestamp,
+            forwarder_chain,
+            first_thunk,
+            symbols,
+        });
+    }
+    if !terminated {
+        return Err(PeError::UnterminatedImportDescriptors);
+    }
+    Ok(modules)
+}
+
+fn mapped_u16(image: &[u8], image_size: u32, rva: u32) -> Result<u16, PeError> {
+    let end = rva.checked_add(2).ok_or(PeError::IntegerOverflow)?;
+    if end > image_size {
+        return Err(PeError::RvaNotFileBacked(rva));
+    }
+    read_u16(image, rva as usize)
+}
+
+fn mapped_u32(image: &[u8], image_size: u32, rva: u32) -> Result<u32, PeError> {
+    let end = rva.checked_add(4).ok_or(PeError::IntegerOverflow)?;
+    if end > image_size {
+        return Err(PeError::RvaNotFileBacked(rva));
+    }
+    read_u32(image, rva as usize)
+}
+
+fn mapped_c_string<'a>(
+    image: &'a [u8],
+    image_size: u32,
+    rva: u32,
+    max_len: usize,
+) -> Result<&'a [u8], PeError> {
+    if rva >= image_size {
+        return Err(PeError::RvaNotFileBacked(rva));
+    }
+    let available = (image_size - rva) as usize;
+    let bytes = &image[rva as usize..rva as usize + available.min(max_len)];
+    let end = bytes.iter().position(|&byte| byte == 0).ok_or(PeError::UnterminatedString(rva))?;
+    Ok(&bytes[..end])
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PeImportSymbol {
     Name { hint: u16, name: Vec<u8> },
@@ -550,6 +703,45 @@ mod tests {
         assert_eq!(
             Pe32Image::parse(&file).unwrap_err(),
             PeError::DirectoryOutOfFile(4)
+        );
+    }
+
+    #[test]
+    fn parses_imports_from_a_mapped_image() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        put32(&mut image, 0x3c, 0x80);
+        put32(&mut image, 0x80, PE_MAGIC);
+        put16(&mut image, 0x84, IMAGE_FILE_MACHINE_I386);
+        put16(&mut image, 0x86, 1);
+        put16(&mut image, 0x94, 0xE0);
+        let opt = 0x98;
+        put16(&mut image, opt, PE32_OPTIONAL_MAGIC);
+        put32(&mut image, opt + 28, 0x0040_0000);
+        put32(&mut image, opt + 56, 0x3000);
+        put32(&mut image, opt + 92, 16);
+        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 8, 0x2000);
+        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 12, 40);
+
+        put32(&mut image, 0x2000, 0x2100);
+        put32(&mut image, 0x200C, 0x2080);
+        put32(&mut image, 0x2010, 0x2140);
+        image[0x2080..0x2088].copy_from_slice(b"FC3.dll\0");
+        put32(&mut image, 0x2100, 0x2160);
+        put32(&mut image, 0x2104, 0x8000_002A);
+        put16(&mut image, 0x2160, 9);
+        image[0x2162..0x216A].copy_from_slice(b"RunGame\0");
+
+        let modules = parse_mapped_imports(&image).unwrap();
+        assert_eq!(modules.len(), 1);
+        assert_eq!(modules[0].name, b"FC3.dll");
+        assert_eq!(modules[0].first_thunk, 0x2140);
+        assert_eq!(
+            modules[0].symbols,
+            vec![
+                PeImportSymbol::Name { hint: 9, name: b"RunGame".to_vec() },
+                PeImportSymbol::Ordinal(42),
+            ]
         );
     }
 
