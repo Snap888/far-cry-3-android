@@ -151,7 +151,7 @@ final class GamerProfile {
         if(length>8L*1024L*1024L) throw new java.io.IOException("GamerProfile.xml is unexpectedly large");
         byte[] raw=Files.readAllBytes(f.toPath());
         String xml=new String(raw,java.nio.charset.StandardCharsets.UTF_8);
-        if(java.util.regex.Pattern.compile("<!\\\\s*(?:DOCTYPE|ENTITY)\\\\b",java.util.regex.Pattern.CASE_INSENSITIVE)
+        if(java.util.regex.Pattern.compile("<!\\s*(?:DOCTYPE|ENTITY)\\b",java.util.regex.Pattern.CASE_INSENSITIVE)
                 .matcher(xml).find()) {
             throw new java.io.IOException("DTD/entity declarations are not allowed in GamerProfile.xml");
         }
