@@ -403,7 +403,8 @@ impl GuestVm {
     }
 
     fn mark_reserved(&mut self, address: u32, size: u32, protection: u8) {
-        let (first, end) = page_range::<core::convert::Infallible>(address, size).expect("validated guest VM reservation");
+        let (first, end) = page_range::<core::convert::Infallible>(address, size)
+            .expect("validated guest VM reservation");
         for page in &mut self.pages[first..end] {
             *page = PageMeta {
                 state: STATE_RESERVED,
