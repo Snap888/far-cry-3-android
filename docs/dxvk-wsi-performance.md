@@ -2,7 +2,7 @@
 
 ## Existing DXVK work retained
 
-The Android build uses the pinned DXVK Native 1.9.2b revision recorded in `gfx/dxvk9/prepare.py`. The Android preparation step also installs the persistent Vulkan pipeline cache (`DXVK_STATE_CACHE_PATH`), keyed by Vulkan vendor ID, device ID and pipeline-cache UUID. This reduces repeated pipeline compilation after the first run. Cache loading is guarded by a crash marker and invalid cache data is discarded.
+The Android build uses the pinned DXVK Native 1.9.2b revision recorded in `gfx/dxvk9/prepare.py`. The Android preparation step also installs the persistent Vulkan pipeline cache (`DXVK_STATE_CACHE_PATH`), keyed by Vulkan vendor ID, device ID and pipeline-cache UUID. This reduces repeated pipeline compilation after the first run. Cache loading is guarded by a crash marker and invalid cache data is discarded. Pipeline creation and background `vkGetPipelineCacheData` readback now share the cache mutex: Vulkan requires external host synchronization for access to the same `VkPipelineCache`, so this removes a host-side race that could otherwise cause driver instability while the cache is saved.
 
 The D3D9 swapchain also treats `VK_SUBOPTIMAL_KHR` as a usable present result. Android landscape surfaces can report this status even when presentation is functioning; treating it as fatal would recreate the swapchain and may cause a device-idle wait every frame.
 
