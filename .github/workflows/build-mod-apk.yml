@@ -97,6 +97,9 @@ jobs:
           APK="$(find verified-artifact -type f -name '*.apk' -print -quit)"
           test -n "$APK"
           test -s "$APK"
+          (cd verified-artifact && sha256sum -c SHA256SUMS.txt)
+          DOWNLOADED_SHA256="$(sha256sum "$APK" | cut -d' ' -f1)"
+          test "$DOWNLOADED_SHA256" = "$APK_SHA256"
           echo "## Test APK" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: 0.1.8 (versionCode 9)" >> "$GITHUB_STEP_SUMMARY"
           echo "- SHA-256: $APK_SHA256" >> "$GITHUB_STEP_SUMMARY"
