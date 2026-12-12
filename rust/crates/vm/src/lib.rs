@@ -1213,10 +1213,8 @@ mod ffi_tests {
         image[opt + 28..opt + 32].copy_from_slice(&0x0040_0000u32.to_le_bytes());
         image[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
         image[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
-        image[opt + 96 + 9 * 8..opt + 96 + 9 * 8 + 4]
-            .copy_from_slice(&0x2300u32.to_le_bytes());
-        image[opt + 96 + 9 * 8 + 4..opt + 96 + 9 * 8 + 8]
-            .copy_from_slice(&24u32.to_le_bytes());
+        image[opt + 96 + 9 * 8..opt + 96 + 9 * 8 + 4].copy_from_slice(&0x2300u32.to_le_bytes());
+        image[opt + 96 + 9 * 8 + 4..opt + 96 + 9 * 8 + 8].copy_from_slice(&24u32.to_le_bytes());
         image[0x2300..0x2304].copy_from_slice(&0x0040_2400u32.to_le_bytes());
         image[0x2304..0x2308].copy_from_slice(&0x0040_2408u32.to_le_bytes());
         image[0x2308..0x230C].copy_from_slice(&0x0040_2500u32.to_le_bytes());
