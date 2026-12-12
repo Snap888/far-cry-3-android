@@ -1239,7 +1239,7 @@ mod ffi_tests {
             )
         };
         assert_eq!(count, 2);
-        assert_eq!(callbacks, vec![0x0040_1100, 0x0040_1200]);
+        assert_eq!(callbacks, vec![0x0040_1100u32, 0x0040_1200u32]);
     }
 
     #[test]
