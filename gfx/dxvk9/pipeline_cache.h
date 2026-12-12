@@ -40,6 +40,9 @@ namespace dxvk {
       return m_handle;
     }
 
+    // Vulkan requires external synchronization for host access to VkPipelineCache.
+    std::mutex& accessMutex() { return m_mutex; }
+
   private:
 
     Rc<vk::DeviceFn>        m_vkd;
