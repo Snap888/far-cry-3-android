@@ -1,9 +1,9 @@
 #version 450
 
-// Clean-room FrameGen motion-estimation stage.
-// One invocation estimates motion for one 8x8 luma tile. This shader is deliberately
-// an isolated first stage: it is compiled and SPIR-V validated by shaders.py, but is
-// not dispatched by DXVK until the host-side resource/synchronization integration lands.
+// Coarse-to-fine clean-room FrameGen motion estimation.
+// One invocation estimates motion for one 8x8 luma tile. The search keeps the
+// full +/-16 px range but uses progressively denser neighborhoods around the
+// best candidate, reducing block comparisons versus a uniform 4 px grid.
 
 layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
@@ -32,9 +32,6 @@ float lumaAt(sampler2D image, ivec2 p) {
 float blockError(ivec2 origin, ivec2 candidate) {
     float error = 0.0;
     float samples = 0.0;
-    // Four distributed samples keep the search cost bounded at 1080p.
-    // Ignore samples outside either image instead of clamping them to an edge,
-    // which otherwise creates false high-confidence vectors at screen borders.
     const ivec2 offsets[4] = ivec2[4](ivec2(1, 1), ivec2(5, 1), ivec2(1, 5), ivec2(5, 5));
     for (int i = 0; i < 4; ++i) {
         ivec2 p0 = origin + offsets[i];
@@ -60,9 +57,9 @@ void main() {
     ivec2 bestMotion = ivec2(0);
     int radius = int(min(params.searchRadius, 16u));
 
-    // Coarse integer-pixel search.
-    for (int y = -radius; y <= radius; y += 4) {
-        for (int x = -radius; x <= radius; x += 4) {
+    // Stage 1: broad coverage of the complete search window (at most 25 tests).
+    for (int y = -radius; y <= radius; y += 8) {
+        for (int x = -radius; x <= radius; x += 8) {
             ivec2 motion = ivec2(x, y);
             float error = blockError(origin, motion);
             if (error < bestError) {
@@ -75,12 +72,10 @@ void main() {
         }
     }
 
-    // Local refinement around the best coarse candidate.
+    // Stage 2: refine the winner on a 2 px grid (skip the already-tested center).
     ivec2 coarse = bestMotion;
-    for (int y = -1; y <= 1; ++y) {
-        for (int x = -1; x <= 1; ++x) {
-            // The coarse winner is already represented in bestError. Counting it
-            // again would make bestError == secondBestError and force confidence to 0.
+    for (int y = -4; y <= 4; y += 2) {
+        for (int x = -4; x <= 4; x += 2) {
             if (x == 0 && y == 0)
                 continue;
             ivec2 motion = coarse + ivec2(x, y);
@@ -95,10 +90,24 @@ void main() {
         }
     }
 
-    // Reject unreliable vectors conservatively. A later bidirectional pass will
-    // additionally reject occlusions and inconsistent forward/backward motion.
-    // A flat/ambiguous block must not be treated as a reliable zero-motion vector.
-    // Require both a reasonable match error and separation from the second-best match.
+    // Stage 3: pixel-accurate local refinement (8 tests).
+    ivec2 refined = bestMotion;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            if (x == 0 && y == 0)
+                continue;
+            ivec2 motion = refined + ivec2(x, y);
+            float error = blockError(origin, motion);
+            if (error < bestError) {
+                secondBestError = bestError;
+                bestError = error;
+                bestMotion = motion;
+            } else if (error < secondBestError) {
+                secondBestError = error;
+            }
+        }
+    }
+
     float uniqueness = clamp((secondBestError - bestError) / max(secondBestError, 1.0e-3), 0.0, 1.0);
     float photometric = clamp(1.0 - bestError / 0.18, 0.0, 1.0);
     float confidence = uniqueness * photometric;
