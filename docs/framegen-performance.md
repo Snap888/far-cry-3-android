@@ -80,3 +80,20 @@ Compare GPU motion time as well as ghosting and vector stability. If the dense
 fallback triggers on most tiles, the optimization may provide little benefit; if
 it rarely triggers but produces artifacts, lower the uniqueness threshold or
 raise the photometric threshold to invoke dense search more often.
+
+
+## Verified exact-motion fast path
+
+After the 17-candidate sparse radial pass, a near-exact and unambiguous result
+(error below 0.0015, runner-up uniqueness above 0.20) is now checked with the
+full four-point block metric. If that independent validation also remains below
+0.0015, the vector is emitted immediately and both dense fallback and local
+refinement are skipped. Forward/backward consistency still runs afterward, so
+the fast path does not bypass temporal consistency validation.
+
+This path primarily targets exact sparse-ring motion vectors (8 px and 16 px at
+the current search radius). It does not help arbitrary subpixel or small motion,
+and the extra four-point verification is paid only by candidates that already
+look near-exact. Validate repetitive textures and thin moving geometry for
+false confident matches; the forward/backward check is an additional safeguard,
+not a substitute for visual testing.
