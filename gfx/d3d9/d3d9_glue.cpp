@@ -135,7 +135,8 @@ static void after_present() {
                 uint32_t state = 0;
                 dxvkFrameGenGetStats(&attempts, &generated, &primed, &unsupported, &state);
                 static uint64_t lastGenerated = 0;
-                const double generatedFps = (generated - lastGenerated) / s;
+                const uint64_t generatedDelta = generated - lastGenerated;
+                const double generatedFps = generatedDelta / s;
                 lastGenerated = generated;
                 const char* stateName = state == 3 ? "UNSUPPORTED" : state == 2 ? "ACTIVE" : state == 1 ? "PRIMING" : "IDLE";
                 TM_INFO("FrameGen: state=%s source=%.1f fps generated=%.1f fps estimated-output=%.1f fps totals generated=%llu attempts=%llu primed=%llu unsupported=%llu",
@@ -146,7 +147,6 @@ static void after_present() {
                 dxvkFrameGenGetTiming(&motionNs, &consistencyNs, &reconstructNs, &copyNs, &totalNs);
                 static uint64_t lastMotionNs = 0, lastConsistencyNs = 0;
                 static uint64_t lastReconstructNs = 0, lastCopyNs = 0, lastTotalNs = 0;
-                const uint64_t generatedDelta = generated - lastGenerated;
                 // Timings measure CPU time spent recording DXVK commands, not GPU execution.
                 if (generatedDelta > 0) {
                     TM_INFO("FrameGen CPU-submit us/frame: motion=%.1f consistency=%.1f reconstruct=%.1f history-copy=%.1f total=%.1f",
