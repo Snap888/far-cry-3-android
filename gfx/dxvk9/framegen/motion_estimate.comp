@@ -29,8 +29,9 @@ float lumaAt(sampler2D image, ivec2 p) {
     return dot(c, vec3(0.2126, 0.7152, 0.0722));
 }
 
-float blockErrorCoarse(ivec2 origin, ivec2 candidate) {
-    // Two diagonally distributed samples are sufficient to rank broad candidates.
+float blockErrorCoarse(ivec2 origin, ivec2 candidate, float reference0, float reference1) {
+    // Previous-frame luma is invariant across candidates. Cache the two reference
+    // samples once per tile instead of refetching them for every search position.
     const ivec2 offsets[2] = ivec2[2](ivec2(2, 2), ivec2(6, 6));
     float error = 0.0;
     float samples = 0.0;
@@ -40,7 +41,8 @@ float blockErrorCoarse(ivec2 origin, ivec2 candidate) {
         if (any(lessThan(p0, ivec2(0))) || any(greaterThanEqual(p0, params.frameSize)) ||
             any(lessThan(p1, ivec2(0))) || any(greaterThanEqual(p1, params.frameSize)))
             continue;
-        error += abs(lumaAt(previousFrame, p0) - lumaAt(currentFrame, p1));
+        float reference = i == 0 ? reference0 : reference1;
+        error += abs(reference - lumaAt(currentFrame, p1));
         samples += 1.0;
     }
     return samples > 0.0 ? error / samples : 1.0e20;
@@ -97,6 +99,17 @@ void main() {
         return;
     }
 
+    // These source-frame samples are shared by every coarse candidate. Fetch them
+    // once per tile; each candidate only needs to fetch its current-frame samples.
+    const ivec2 coarseOffset0 = origin + ivec2(2, 2);
+    const ivec2 coarseOffset1 = origin + ivec2(6, 6);
+    float reference0 = all(greaterThanEqual(coarseOffset0, ivec2(0))) &&
+                       all(lessThan(coarseOffset0, params.frameSize))
+        ? lumaAt(previousFrame, coarseOffset0) : 0.0;
+    float reference1 = all(greaterThanEqual(coarseOffset1, ivec2(0))) &&
+                       all(lessThan(coarseOffset1, params.frameSize))
+        ? lumaAt(previousFrame, coarseOffset1) : 0.0;
+
     // Stage 1: sample two sparse rings at quarter and half of the search radius.
     // With the current +/-16 px radius these cover 4 px and 8 px offsets,
     // which are more useful for ordinary camera/object motion than starting
@@ -109,7 +122,7 @@ void main() {
         ivec2(2, 2), ivec2(-2, 2), ivec2(2, -2), ivec2(-2, -2));
     for (int i = 0; i < 17; ++i) {
         ivec2 motion = radial[i] * (radius / 4);
-        float error = blockErrorCoarse(origin, motion);
+        float error = blockErrorCoarse(origin, motion, reference0, reference1);
         if (error < bestError) {
             secondBestError = bestError;
             bestError = error;
@@ -145,7 +158,7 @@ void main() {
         for (int y = -radius; y <= radius; y += 8) {
             for (int x = -radius; x <= radius; x += 8) {
                 ivec2 motion = ivec2(x, y);
-                float error = blockErrorCoarse(origin, motion);
+                float error = blockErrorCoarse(origin, motion, reference0, reference1);
                 if (error < bestError) {
                     secondBestError = bestError;
                     bestError = error;
