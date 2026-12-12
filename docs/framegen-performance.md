@@ -17,5 +17,14 @@ device testing must compare motion stability and visual artifacts during fast pa
 thin geometry, foliage, and scene transitions. If those cases regress, the next
 iteration should use a configurable search pattern or restore the previous shader.
 
-CPU-submit telemetry measures command recording only. GPU execution time and
-actual display scanout FPS remain separate measurements and are not inferred here.
+CPU-submit telemetry measures command recording only. On devices that advertise
+timestampComputeAndGraphics, FrameGen now also records Vulkan timestamp pairs around
+motion estimation, consistency, midpoint reconstruction, and history copy. Results
+are read from a four-frame ring with non-blocking query retrieval; if a result is not
+ready, that slot is skipped rather than waiting for the GPU. The log labels these
+values "GPU-time us/frame (async)" and reports only completed samples. Unsupported
+timestamp queries leave FrameGen operational and retain CPU-submit telemetry.
+
+GPU timestamps measure execution on the Vulkan queue, not compositor scanout or
+actual display refresh. The estimated output FPS remains a reconstruction-rate
+estimate and must not be presented as measured display FPS.
