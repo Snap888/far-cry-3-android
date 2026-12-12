@@ -1,32 +1,35 @@
 # Rust Migration Log
 
-## 2026-12-12 — Workspace, ABI and first runtime subsystem
+## 2026-12-12 — Workspace, ABI extraction and PE32 groundwork
 
-Branch: rust, based on mod_2.
+Branch: `rust`, based on `mod_2`.
 
 ### Added
-- Root Cargo workspace containing existing jit plus fc3-abi and fc3-runtime-core crates.
-- ABI primitives for checked 32-bit guest addresses/ranges, x86 call-frame calculations and stable internal runtime status codes.
-- Temporary reuse of the existing JIT RecompCpu structure as the authoritative CPU register layout, with size/alignment/offset regression assertions.
-- First Rust runtime subsystem: checked guest-memory reads/writes for 8/16/32/64-bit little-endian values, byte ranges and fills.
-- Bounds/overflow validation and unit tests for guest memory.
-- GitHub Actions workflow for Rust formatting, ABI tests, runtime-core tests, JIT compilation and ABI linting.
+- Root Cargo workspace containing the existing JIT and the Rust ABI/runtime crates.
+- `fc3-abi`: checked 32-bit guest addresses/ranges, x86 call-frame calculations, stable runtime status values and the shared `RecompCpu` C-ABI structure.
+- Extracted `RecompCpu` from the JIT crate into `fc3-abi`; `ac-jit` now depends on `fc3-abi`, removing the previous reverse dependency and making the ABI crate independent.
+- Compile-time CPU layout assertions: 5,440-byte size, 16-byte alignment and key offsets including GPRs, XMM, host pointers and x87 windows.
+- `fc3-runtime-core`: checked guest-memory access for little-endian scalar values, byte ranges and fills. It remains an isolated adapter, not yet connected to the live process mapping.
+- `fc3-pe-loader`: bounds-checked PE32/i386 file parser with section and data-directory validation, RVA-to-file mapping and bounded import-string reads.
+- Unit tests for guest addresses, call frames, CPU layout, memory access and PE32 parsing.
+- GitHub Actions expanded to workspace tests, formatting, Clippy and an Android ARM64 Rust target check.
 
-### Deliberately unchanged
-- Existing C runtime and its exported ABI; Rust memory code is not wired into live gameplay yet.
-- Android application, JNI and native build.
-- DXVK, D3D9 bridge, Vulkan/Turnip and audio backend.
-- Localization resources and user settings.
+### Compatibility boundary — intentionally unchanged
+- The live C runtime still owns guest address-space allocation, PE mapping, imports, TLS, threads and handles.
+- Rust guest memory and PE parsing are not yet used by live gameplay; C remains the active fallback.
+- Android launcher/JNI/Gradle/CMake, DXVK 1.9.2b, D3D9/Vulkan/Turnip, audio, controls, HUD and save handling remain unchanged.
+- Localization resources remain unchanged because this stage adds no user-visible strings.
 
-### Validation
-- First CI run exposed formatting differences in the ABI crate; corrected and pushed a follow-up.
-- The corrected CI run is in progress; results are not yet available.
-- APK has not been rebuilt in this stage.
-- No C/C++ runtime subsystem has been switched to Rust yet.
+### Validation status
+- The first CI attempt caught a crate-name mismatch caused by the JIT library's explicit Rust crate name (`acjit`); the ABI dependency was then inverted and the shared CPU structure extracted.
+- CI was expanded after that correction. The newest run is queued/pending; its result must be checked before treating the Rust foundation as green.
+- Local Cargo execution was unavailable in the current environment; no local test pass is claimed.
+- No APK was built in this stage.
 
-### Next
-1. Confirm CI passes for all workspace members.
-2. Extract RecompCpu into fc3-abi and invert the dependency so ac-jit depends on the ABI crate.
-3. Add C header layout probes and compare them with Rust in CI.
-4. Add FFI adapters for the existing C guest-memory mapping, retaining C as the fallback.
-5. Port allocator/VM operations, then loader and handles behind existing exported C ABI functions.
+### Next migration steps
+1. Get the full host and Android ARM64 CI matrix green; resolve any compiler/Clippy findings.
+2. Add C-side `sizeof`/`offsetof` probes against `recomp_cpu_t` and compare the results with Rust in CI.
+3. Build a narrow FFI adapter around the existing C guest-memory mapping, with machine-lock/synchronization guarantees and a C fallback.
+4. Port VM allocation/protection/query operations behind the existing `tm_vm_*` C ABI.
+5. Port PE mapping, import binding and TLS incrementally, preserving the existing import/shim behavior and the 75-import diagnostics.
+6. Only after parity tests, switch runtime call sites from C to Rust; then integrate Rust builds into Android Gradle/CMake and produce a test APK.
