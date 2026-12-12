@@ -232,8 +232,8 @@ impl GuestVm {
                 end += 1;
             }
             let length = ((end - first) as u32) * GUEST_PAGE_SIZE;
-            for index in first..end {
-                if self.pages[index].state == STATE_COMMITTED {
+            for (index, page) in self.pages.iter().enumerate().take(end).skip(first) {
+                if page.state == STATE_COMMITTED {
                     backend.zero(GuestAddr((index as u32) * GUEST_PAGE_SIZE), GUEST_PAGE_SIZE);
                 }
             }
@@ -663,8 +663,10 @@ pub struct Fc3VmMemoryBasicInformation {
     pub kind: u32,
 }
 
+/// # Safety
+/// If capacity is at least GUEST_PAGE_COUNT, output must point to that many writable bytes.
 #[no_mangle]
-pub extern "C" fn fc3_rust_vm_copy_committed_pages(output: *mut u8, capacity: usize) -> usize {
+pub unsafe extern "C" fn fc3_rust_vm_copy_committed_pages(output: *mut u8, capacity: usize) -> usize {
     if output.is_null() || capacity < GUEST_PAGE_COUNT {
         return 0;
     }
@@ -748,8 +750,10 @@ pub extern "C" fn fc3_rust_vm_query(address: u32, output: *mut Fc3VmMemoryBasicI
     1
 }
 
+/// # Safety
+/// old_protection must be null or point to a writable u32.
 #[no_mangle]
-pub extern "C" fn fc3_rust_vm_protect(
+pub unsafe extern "C" fn fc3_rust_vm_protect(
     address: u32,
     size: u32,
     protection: u32,
