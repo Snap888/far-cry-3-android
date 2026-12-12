@@ -21,6 +21,8 @@ shutil.copy2(args.source / "LICENSE", args.output / "LICENSE")
 # shaders.py then compiles it with the same Vulkan 1.1 target and SPIR-V validator.
 shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "motion_estimate.comp",
              args.output / "src/dxvk/shaders/framegen_motion_estimate.comp")
+shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "reconstruct_midpoint.comp",
+             args.output / "src/dxvk/shaders/framegen_reconstruct_midpoint.comp")
 for header in ("vulkan_android.h", "vulkan_xlib.h"):
     shutil.copy2(pathlib.Path(__file__).parent / "include" / header, args.output / "include/vulkan" / header)
 
