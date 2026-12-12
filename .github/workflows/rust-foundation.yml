@@ -8,6 +8,10 @@ on:
       - "Cargo.lock"
       - "jit/**"
       - "rust/**"
+      - "runtime/**"
+      - "android/native/CMakeLists.txt"
+      - "tools/check_cpu_abi.sh"
+      - "tools/build_android_so.sh"
       - ".github/workflows/rust-foundation.yml"
   pull_request:
     branches: [rust]
@@ -16,6 +20,10 @@ on:
       - "Cargo.lock"
       - "jit/**"
       - "rust/**"
+      - "runtime/**"
+      - "android/native/CMakeLists.txt"
+      - "tools/check_cpu_abi.sh"
+      - "tools/build_android_so.sh"
       - ".github/workflows/rust-foundation.yml"
   workflow_dispatch:
 
@@ -74,6 +82,8 @@ jobs:
         run: cargo check -p ac-jit --target aarch64-linux-android
       - name: Check Rust workspace for Android ARM64
         run: cargo check --workspace --target aarch64-linux-android
+      - name: Build Rust VM static archive for Android ARM64
+        run: cargo build -p fc3-vm --release --target aarch64-linux-android
       - name: Verify C and Rust CPU ABI layout
         run: bash tools/check_cpu_abi.sh
       - name: Lint Rust foundation crates
