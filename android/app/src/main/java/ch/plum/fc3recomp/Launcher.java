@@ -340,8 +340,8 @@ final class Launcher {
         info.setPadding(dp(4),0,dp(4),dp(8));panel.addView(info);
         addGraphicsChoice(R.string.graphics_resolution,"ResolutionX",act.graphicsResolutions(),null,true);
         addGraphicsSection(R.string.graphics_render_section);
-        addGraphicsChoice(R.string.graphics_msaa,"MSAALevel",new String[]{"0","2","4","8"},new String[]{"Off","2x","4x","8x"},false);
-        addGraphicsChoice(R.string.graphics_ssao,"SSAOLevel",new String[]{"0","1","2","3"},new String[]{"Off","Low","Medium","High"},false);
+        addGraphicsChoice(R.string.graphics_msaa,"MSAALevel",new String[]{"0","2","4","8"},S.list(R.string.graphics_msaa_levels),false);
+        addGraphicsChoice(R.string.graphics_ssao,"SSAOLevel",new String[]{"0","1","2","3"},S.list(R.string.graphics_ssao_levels),false);
         addGraphicsChoice(R.string.graphics_buffered_frames,"GPUMaxBufferedFrames",new String[]{"1","2","3"},null,false);
         addGraphicsToggle(R.string.graphics_alpha_to_coverage,"AlphaToCoverage");
         addGraphicsToggle(R.string.graphics_sds,"SDSM");
