@@ -665,6 +665,25 @@ pub struct Fc3VmMemoryBasicInformation {
 
 const _: [(); 28] = [(); core::mem::size_of::<Fc3VmMemoryBasicInformation>()];
 
+#[repr(C)]
+pub struct Fc3PeImageInfo {
+    pub image_base: u32,
+    pub entry_point: u32,
+    pub size_of_image: u32,
+    pub size_of_headers: u32,
+    pub import_rva: u32,
+    pub import_size: u32,
+    pub resource_rva: u32,
+    pub resource_size: u32,
+    pub tls_rva: u32,
+    pub tls_size: u32,
+    pub iat_rva: u32,
+    pub iat_size: u32,
+    pub section_count: u32,
+}
+
+const _: [(); 52] = [(); core::mem::size_of::<Fc3PeImageInfo>()];
+
 /// # Safety
 /// If capacity is at least GUEST_PAGE_COUNT, output must point to that many writable bytes.
 #[no_mangle]
@@ -686,6 +705,47 @@ pub unsafe extern "C" fn fc3_rust_vm_copy_committed_pages(
         }
     }
     GUEST_PAGE_COUNT
+}
+
+/// Validate an on-disk PE32/i386 image and return the fields needed by the C mapper.
+///
+/// # Safety
+/// file must reference file_len readable bytes; output must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_validate(
+    file: *const u8,
+    file_len: usize,
+    output: *mut Fc3PeImageInfo,
+) -> i32 {
+    if file.is_null() || output.is_null() || file_len == 0 || file_len > isize::MAX as usize {
+        return 0;
+    }
+    let bytes = unsafe { core::slice::from_raw_parts(file, file_len) };
+    let Ok(image) = fc3_pe_loader::Pe32Image::parse(bytes) else {
+        return 0;
+    };
+    let import = image.directories[1];
+    let resource = image.directories[2];
+    let tls = image.directories[9];
+    let iat = image.directories[12];
+    unsafe {
+        output.write(Fc3PeImageInfo {
+            image_base: image.image_base.0,
+            entry_point: image.entry_point.0,
+            size_of_image: image.size_of_image,
+            size_of_headers: image.size_of_headers,
+            import_rva: import.virtual_address,
+            import_size: import.size,
+            resource_rva: resource.virtual_address,
+            resource_size: resource.size,
+            tls_rva: tls.virtual_address,
+            tls_size: tls.size,
+            iat_rva: iat.virtual_address,
+            iat_size: iat.size,
+            section_count: image.sections.len() as u32,
+        });
+    }
+    1
 }
 
 #[no_mangle]
