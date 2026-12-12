@@ -114,11 +114,17 @@ impl<'a> GuestMemory<'a> {
     }
 
     pub fn read_bytes(&self, addr: GuestAddr, len: u32) -> Result<&[u8], MemoryError> {
+        if len == 0 {
+            return Ok(&[]);
+        }
         let ptr = self.checked_ptr(addr, len)?;
         Ok(unsafe { core::slice::from_raw_parts(ptr, len as usize) })
     }
 
     pub fn write_bytes(&mut self, addr: GuestAddr, data: &[u8]) -> Result<(), MemoryError> {
+        if data.is_empty() {
+            return Ok(());
+        }
         let len = u32::try_from(data.len()).map_err(|_| MemoryError::AddressOverflow)?;
         let ptr = self.checked_ptr(addr, len)?;
         unsafe { core::ptr::copy_nonoverlapping(data.as_ptr(), ptr, data.len()) };
@@ -126,6 +132,9 @@ impl<'a> GuestMemory<'a> {
     }
 
     pub fn fill(&mut self, addr: GuestAddr, len: u32, value: u8) -> Result<(), MemoryError> {
+        if len == 0 {
+            return Ok(());
+        }
         let ptr = self.checked_ptr(addr, len)?;
         unsafe { core::ptr::write_bytes(ptr, value, len as usize) };
         Ok(())
@@ -189,6 +198,18 @@ mod tests {
             mem.read_bytes(GuestAddr(4), 4).unwrap(),
             &[1, 2, 0xFF, 0xFF]
         );
+    }
+
+    #[test]
+    fn empty_byte_operations_are_noops() {
+        let mut storage = [0x5Au8; 8];
+        let mut mem = unsafe {
+            GuestMemory::from_raw_parts(storage.as_mut_ptr(), storage.len() as u64).unwrap()
+        };
+        assert_eq!(mem.read_bytes(GuestAddr(8), 0).unwrap(), &[]);
+        mem.write_bytes(GuestAddr(u32::MAX), &[]).unwrap();
+        mem.fill(GuestAddr(u32::MAX), 0, 0xFF).unwrap();
+        assert_eq!(storage, [0x5A; 8]);
     }
 
     #[test]
