@@ -1,0 +1,63 @@
+#version 450
+
+// Forward/backward consistency and coarse disocclusion rejection.
+// Run after motion_estimate in both directions (previous->current and current->previous).
+// The output keeps the forward vector but zeros confidence for inconsistent vectors.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+struct MotionTile {
+    vec4 motionConfidence; // dx, dy in pixels, confidence [0,1], mean absolute luma error
+};
+
+layout(std430, set = 0, binding = 0) readonly buffer ForwardMotion {
+    MotionTile forwardTiles[];
+};
+
+layout(std430, set = 0, binding = 1) readonly buffer BackwardMotion {
+    MotionTile backwardTiles[];
+};
+
+layout(std430, set = 0, binding = 2) writeonly buffer ConsistentMotion {
+    MotionTile outputTiles[];
+};
+
+layout(push_constant) uniform MotionParams {
+    uvec2 frameSize;
+    uint tilesPerRow;
+    uint tileRows;
+    float maximumRoundTripError;
+    float minimumConfidence;
+} params;
+
+void main() {
+    uvec2 tile = gl_GlobalInvocationID.xy;
+    if (tile.x >= params.tilesPerRow || tile.y >= params.tileRows)
+        return;
+
+    uint index = tile.y * params.tilesPerRow + tile.x;
+    vec4 forward = forwardTiles[index].motionConfidence;
+    vec2 motion = forward.xy;
+
+    // Map the forward destination to the nearest backward-flow tile.
+    vec2 destination = (vec2(tile) + vec2(0.5)) + motion / 8.0;
+    ivec2 reverseTile = ivec2(floor(destination));
+    bool inBounds = all(greaterThanEqual(reverseTile, ivec2(0))) &&
+                    all(lessThan(reverseTile, ivec2(params.tilesPerRow, params.tileRows)));
+
+    float confidence = forward.z;
+    if (!inBounds || confidence < params.minimumConfidence) {
+        confidence = 0.0;
+    } else {
+        uint reverseIndex = uint(reverseTile.y) * params.tilesPerRow + uint(reverseTile.x);
+        vec4 backward = backwardTiles[reverseIndex].motionConfidence;
+        float roundTripError = length(motion + backward.xy);
+        float reverseConfidence = backward.z;
+        float consistency = clamp(1.0 - roundTripError / max(params.maximumRoundTripError, 0.5), 0.0, 1.0);
+        confidence *= reverseConfidence * consistency;
+        if (roundTripError > params.maximumRoundTripError || reverseConfidence < params.minimumConfidence)
+            confidence = 0.0;
+    }
+
+    outputTiles[index].motionConfidence = vec4(motion, confidence, forward.w);
+}
