@@ -15,11 +15,11 @@ The D3D9 swapchain also treats `VK_SUBOPTIMAL_KHR` as a usable present result. A
 - Returning to native resolution restores the default BufferQueue geometry.
 - Failed geometry changes do not publish a false cached extent.
 
-This avoids unnecessary BufferQueue reconfiguration, which can trigger swapchain churn and compositor work. It does not change the selected Vulkan present mode, synchronization policy, or frame pacing.
+This avoids unnecessary BufferQueue reconfiguration, which can trigger swapchain churn and compositor work. It does not change the selected Vulkan present mode or frame pacing. The presenter's speculative next-image acquire now uses a zero timeout; if no image is ready, the normal blocking acquire is deferred until the application requests the next back buffer. This preserves the required acquire-before-render behavior while keeping speculative waiting out of the tail of the previous Present call.
 
 ## Interpreting the current telemetry
 
-The logged `Present ms/frame` is a CPU-side interval around the DXVK present path; it is not a pure measurement of compositor scanout or GPU execution. It can include acquire/present synchronization and waiting for prior work. FrameGen GPU timestamps remain the source for its compute-stage costs. The estimated FrameGen output rate is not a display-refresh measurement.
+The logged `Present ms/frame` is a CPU-side interval around the DXVK present path; it is not a pure measurement of compositor scanout or GPU execution. It can include acquire/present synchronization and waiting for prior work. The presenter now also reports rolling 120-frame averages for blocking acquire, queue-present call, speculative pre-acquire, and FPS-limiter delay (`DXVK WSI avg/120 frames`). These values help identify which CPU-side WSI call contributes to spikes; they do not measure compositor scanout or GPU completion. FrameGen GPU timestamps remain the source for its compute-stage costs. The estimated FrameGen output rate is not a display-refresh measurement.
 
 ## Device validation
 
