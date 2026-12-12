@@ -527,12 +527,12 @@ fn mapped_u32(image: &[u8], image_size: u32, rva: u32) -> Result<u32, PeError> {
     read_u32(image, rva as usize)
 }
 
-fn mapped_c_string<'a>(
-    image: &'a [u8],
+fn mapped_c_string(
+    image: &[u8],
     image_size: u32,
     rva: u32,
     max_len: usize,
-) -> Result<&'a [u8], PeError> {
+) -> Result<&[u8], PeError> {
     if rva >= image_size {
         return Err(PeError::RvaNotFileBacked(rva));
     }
