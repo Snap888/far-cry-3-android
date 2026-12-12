@@ -705,8 +705,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String envs = getIntent().getStringExtra("env");
         envs = envs == null ? "" : ";" + envs + ";";
         if (!envs.contains(";TM_MAX_FPS=")) nativeSetEnv("TM_MAX_FPS", Launcher.get(prefs, "fps"));
-        // AC_VSYNC defaults per Vulkan driver in vk_driver.cpp: MAILBOX (0) on Mesa Turnip
-        // (avoids FIFO half-rate quantization to 20/30 fps), FIFO (1) on stock Qualcomm driver.
+        // DXVK selects the requested Vulkan present mode when it creates the swapchain.
+        if (!envs.contains(";FC3_PRESENT_MODE="))
+            nativeSetEnv("FC3_PRESENT_MODE", Launcher.get(prefs, "present_mode").toUpperCase(java.util.Locale.ROOT));
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         String detectedLang = detectGameLanguage();
@@ -1018,7 +1019,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 + "App: " + ver + " (versionCode=" + code + ", mode=" + (nativeIsLazyJit() ? "Lazy JIT" : "AOT + Lazy JIT") + ")\n"
                 + "Device: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
                 + " (Android " + android.os.Build.VERSION.RELEASE + ", SDK " + android.os.Build.VERSION.SDK_INT + ", ABI " + abi + ")\n"
-                + "Settings: fps=" + Launcher.get(prefs, "fps") + " | lang=" + Launcher.get(prefs, "lang") + "\n"
+                + "Settings: fps=" + Launcher.get(prefs, "fps") + " | present=" + Launcher.get(prefs, "present_mode").toUpperCase(java.util.Locale.ROOT) + " | lang=" + Launcher.get(prefs, "lang") + "\n"
                 + "Vulkan Driver Config: " + drvMode + " | Custom: " + customInfo + "\n"
                 + "Vulkan Driver Native: " + (nativeDrv != null && !nativeDrv.isEmpty() ? nativeDrv : "(not started)") + "\n"
                 + "=============================\n";
