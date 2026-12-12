@@ -116,6 +116,8 @@ namespace dxvk {
 
 
   void DxvkPipelineCache::save() {
+    // Serialize vkGetPipelineCacheData against concurrent pipeline creation.
+    std::lock_guard<std::mutex> cacheLock(m_mutex);
     size_t size = 0;
     if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_handle, &size, nullptr) != VK_SUCCESS
      || size <= m_savedSize)
