@@ -18,13 +18,15 @@
 #define NPAGES (1u << 20)
 #define GRAN  0x10000u
 
+#ifndef FC3_RUST_VM
 enum { PS_FREE = 0, PS_RESERVED = 1, PS_COMMITTED = 2 };
 static uint8_t  *pg_state;
 static uint8_t  *pg_prot;     /* Windows PAGE_* low byte */
 static uint32_t *pg_base;     /* AllocationBase */
 static uint8_t  *pg_type;     /* 1 = private, 2 = image */
-static uintptr_t host_page;
 static pthread_mutex_t vm_mu = PTHREAD_MUTEX_INITIALIZER;
+#endif
+static uintptr_t host_page;
 
 int tm_mem_init(void) {
     /* Align the 4 GB guest arena to 2 MB and enable MADV_HUGEPAGE so large guest
@@ -40,11 +42,13 @@ int tm_mem_init(void) {
 #endif
     g_mem_base = (ptrdiff_t)aligned;
     host_page = (uintptr_t)sysconf(_SC_PAGESIZE);
+#ifndef FC3_RUST_VM
     pg_state = calloc(NPAGES, 1);
     pg_prot = calloc(NPAGES, 1);
     pg_type = calloc(NPAGES, 1);
     pg_base = calloc(NPAGES, 4);
     if (!pg_state || !pg_prot || !pg_base || !pg_type) return -1;
+#endif
     TM_INFO("guest space reserved at host %p (host page %lu)", p, (unsigned long)host_page);
     return 0;
 }
