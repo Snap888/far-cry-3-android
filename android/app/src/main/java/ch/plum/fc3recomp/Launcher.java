@@ -232,7 +232,7 @@ final class Launcher {
             "English|German|French|Italian|Spanish|Russian",
             "auto|turnip|system|custom",
             "60|30",
-            "fifo|mailbox",
+            "auto|fifo|mailbox",
             "0|1",
             "auto|on|off",
             "0|1",
