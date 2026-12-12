@@ -49,6 +49,32 @@ int tm_mem_init(void) {
     return 0;
 }
 
+#ifdef FC3_RUST_VM
+typedef struct {
+    uint32_t base_address, allocation_base, allocation_protect;
+    uint32_t region_size, state, protect, kind;
+} tm_rust_vm_mbi;
+
+extern uint32_t fc3_rust_vm_alloc(uint32_t, uint32_t, uint32_t, uint32_t);
+extern int fc3_rust_vm_free(uint32_t, uint32_t, uint32_t);
+extern int fc3_rust_vm_query(uint32_t, tm_rust_vm_mbi *);
+extern int fc3_rust_vm_protect(uint32_t, uint32_t, uint32_t, uint32_t *);
+extern void fc3_rust_vm_mark_image(uint32_t, uint32_t);
+
+/* Called by Rust while its VM mutex is held. These helpers must never re-enter tm_vm_*. */
+int tm_rust_vm_host_commit(uint32_t va, uint32_t size) {
+    return tm_mem_commit(va, size);
+}
+void tm_rust_vm_host_zero(uint32_t va, uint32_t size) {
+    if (size) memset(G2H(va), 0, size);
+}
+void tm_rust_vm_host_release(uint32_t va, uint32_t size) {
+    uintptr_t hs = ((uintptr_t)g_mem_base + va + host_page - 1) & ~(host_page - 1);
+    uintptr_t he = ((uintptr_t)g_mem_base + va + size) & ~(host_page - 1);
+    if (he > hs) madvise((void *)hs, he - hs, MADV_DONTNEED);
+}
+#endif
+
 /* Make host pages covering [va, va+size) readable+writable. */
 int tm_mem_commit(uint32_t va, uint32_t size) {
     if (!size) return 0;
