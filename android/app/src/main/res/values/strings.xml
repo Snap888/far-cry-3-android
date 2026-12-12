@@ -104,7 +104,7 @@
     <string name="overlay_exit_cancel">Cancel</string>
     <string name="overlay_exit_confirm">Exit</string>
     <string name="btn_graphics">GRAPHICS</string>
-    <string name="graphics_info">Set the game's internal render resolution and edit each graphics option independently. Changes are saved to GamerProfile.xml and take effect on the next game launch.</string>
+    <string name="graphics_info">Graphics options. Changes are saved and applied when the game is next started.</string>
     <string name="graphics_resolution">Internal render resolution</string>
     <string name="graphics_quality">Graphics quality</string>
     <string name="graphics_quality_levels">Low|Medium|High|Very high|Maximum</string>
