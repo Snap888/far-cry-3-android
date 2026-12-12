@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Annulla</string>
     <string name="overlay_exit_confirm">Esci</string>
     <string name="btn_graphics">GRAFICA</string>
-    <string name="graphics_info">Imposta la risoluzione interna di rendering e modifica ogni opzione grafica separatamente. Le modifiche vengono salvate in GamerProfile.xml e applicate al prossimo avvio del gioco.</string>
+    <string name="graphics_info">Opzioni grafiche. Le modifiche vengono salvate e applicate al prossimo avvio del gioco.</string>
     <string name="graphics_resolution">Risoluzione interna di rendering</string>
     <string name="graphics_quality">Qualità grafica</string>
     <string name="graphics_quality_levels">Bassa|Media|Alta|Molto alta|Massima</string>
