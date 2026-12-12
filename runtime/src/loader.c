@@ -14,6 +14,16 @@
 #include <ctype.h>
 #include <pthread.h>
 
+#ifdef FC3_RUST_VM
+typedef struct {
+    uint32_t image_base, entry_point, size_of_image, size_of_headers;
+    uint32_t import_rva, import_size, resource_rva, resource_size;
+    uint32_t tls_rva, tls_size, iat_rva, iat_size, section_count;
+} tm_rust_pe_image_info;
+_Static_assert(sizeof(tm_rust_pe_image_info) == 52, "Rust PE image info ABI size");
+extern int fc3_rust_pe_validate(const uint8_t *, size_t, tm_rust_pe_image_info *);
+#endif
+
 tm_image g_image;
 
 /* ------------------------------------------------ shim registry */
@@ -361,23 +371,43 @@ int tm_load_image(const char *path) {
     fseek(f, 0, SEEK_END);
     long fsz = ftell(f);
     fseek(f, 0, SEEK_SET);
+    if (fsz < 0x400) { fclose(f); TM_ERR("image file is too small"); return -1; }
     uint8_t *file = malloc((size_t)fsz);
     if (!file || fread(file, 1, (size_t)fsz, f) != (size_t)fsz) { fclose(f); free(file); TM_ERR("read failed"); return -1; }
     fclose(f);
-    if (fsz < 0x400 || file[0] != 'M' || file[1] != 'Z') { free(file); TM_ERR("not an MZ image"); return -1; }
+#ifdef FC3_RUST_VM
+    tm_rust_pe_image_info peinfo;
+    if (!fc3_rust_pe_validate(file, (size_t)fsz, &peinfo)) {
+        free(file); TM_ERR("Rust PE32 validation rejected %s", path); return -1;
+    }
+#endif
+    if (file[0] != 'M' || file[1] != 'Z') { free(file); TM_ERR("not an MZ image"); return -1; }
     uint32_t pe = le32(file + 0x3C);
     if (le32(file + pe) != 0x00004550u || le16(file + pe + 4) != 0x14C) { free(file); TM_ERR("not a PE32 x86 image"); return -1; }
     uint16_t nsec = le16(file + pe + 6), optsz = le16(file + pe + 20);
     const uint8_t *opt = file + pe + 24;
     if (le16(opt) != 0x10B) { free(file); TM_ERR("not PE32"); return -1; }
-    g_image.entry = le32(opt + 16);
-    g_image.image_base = le32(opt + 28);
-    g_image.size_of_image = le32(opt + 56);
+    uint32_t entry_rva = le32(opt + 16);
+    uint32_t image_base = le32(opt + 28);
+    uint32_t image_size = le32(opt + 56);
     uint32_t size_hdr = le32(opt + 60);
     const uint8_t *dd = opt + 96;
     uint32_t imp_rva = le32(dd + 8), rsrc_rva = le32(dd + 16), rsrc_sz = le32(dd + 20);
     uint32_t tls_rva = le32(dd + 9 * 8), iat_rva = le32(dd + 12 * 8), iat_sz = le32(dd + 12 * 8 + 4);
-    g_image.entry += g_image.image_base;
+#ifdef FC3_RUST_VM
+    g_image.entry = peinfo.entry_point;
+    g_image.image_base = peinfo.image_base;
+    g_image.size_of_image = peinfo.size_of_image;
+    size_hdr = peinfo.size_of_headers;
+    imp_rva = peinfo.import_rva;
+    rsrc_rva = peinfo.resource_rva; rsrc_sz = peinfo.resource_size;
+    tls_rva = peinfo.tls_rva;
+    iat_rva = peinfo.iat_rva; iat_sz = peinfo.iat_size;
+#else
+    g_image.entry = entry_rva + image_base;
+    g_image.image_base = image_base;
+    g_image.size_of_image = image_size;
+#endif
     uint32_t base = g_image.image_base;
     if (!tm_vm_alloc(base, g_image.size_of_image, 0x3000, 4)) { free(file); TM_ERR("image range %08X busy", base); return -1; }
     tm_vm_mark_image(base, g_image.size_of_image);
