@@ -187,8 +187,7 @@ impl GuestVm {
 
             let first = (start / GUEST_PAGE_SIZE) as usize;
             let count = ((end - start) / GUEST_PAGE_SIZE) as usize;
-            for index in first..first + count {
-                let page = &mut self.pages[index];
+            for (index, page) in self.pages.iter_mut().enumerate().skip(first).take(count) {
                 if page.state != STATE_COMMITTED {
                     if page.state == STATE_RESERVED && page.kind == TYPE_DECOMMITTED {
                         backend.zero(GuestAddr((index as u32) * GUEST_PAGE_SIZE), GUEST_PAGE_SIZE);
