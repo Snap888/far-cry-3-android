@@ -399,7 +399,7 @@ mod tests {
         put32(&mut file, 0x254, 0x8000_002A); // ordinal 42
         // Null thunk terminator is already zero at 0x258.
         put16(&mut file, 0x260, 7); // hint
-        file[0x262..0x269].copy_from_slice(b"RunGame\0");
+        file[0x262..0x26A].copy_from_slice(b"RunGame\0");
 
         let image = Pe32Image::parse(&file).unwrap();
         let imports = image.parse_imports(&file).unwrap();
