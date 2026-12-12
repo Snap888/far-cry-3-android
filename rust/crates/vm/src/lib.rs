@@ -791,7 +791,6 @@ pub extern "C" fn fc3_rust_vm_mark_image(address: u32, size: u32) {
     let _ = vm.mark_image(GuestAddr(address), size);
 }
 
-
 #[cfg(test)]
 mod ffi_tests {
     use super::*;
@@ -824,9 +823,7 @@ mod ffi_tests {
 
         let mut committed = vec![0u8; GUEST_PAGE_COUNT];
         assert_eq!(
-            unsafe {
-                fc3_rust_vm_copy_committed_pages(committed.as_mut_ptr(), committed.len())
-            },
+            unsafe { fc3_rust_vm_copy_committed_pages(committed.as_mut_ptr(), committed.len()) },
             GUEST_PAGE_COUNT
         );
         assert_eq!(committed[(base / GUEST_PAGE_SIZE) as usize], 1);
@@ -834,9 +831,7 @@ mod ffi_tests {
 
         assert_eq!(fc3_rust_vm_free(base, 0, MEM_RELEASE), 1);
         assert_eq!(
-            unsafe {
-                fc3_rust_vm_copy_committed_pages(committed.as_mut_ptr(), committed.len())
-            },
+            unsafe { fc3_rust_vm_copy_committed_pages(committed.as_mut_ptr(), committed.len()) },
             GUEST_PAGE_COUNT
         );
         assert_eq!(committed[(base / GUEST_PAGE_SIZE) as usize], 0);
