@@ -118,3 +118,16 @@ immediately available. The presenter uses `VK_NOT_READY` internally as its
 retry sentinel; normalize `VK_TIMEOUT` to that sentinel so the next normal
 application acquire performs the required blocking wait. This avoids
 mistaking an expected non-blocking miss for a swapchain acquisition failure.
+
+
+## Reuse coarse reference samples
+
+The coarse estimator now fetches its two previous-frame reference luma values
+once per tile and reuses them across radial and dense candidate evaluation.
+Candidate positions still fetch the corresponding current-frame samples, and
+the same two-point error metric and bounds checks are retained. This removes
+repeated reads of identical source texels as the candidate count grows, without
+reducing the search radius, sample count, confidence thresholds, or fallback
+behavior. The expected benefit is lower texture-read pressure in the motion
+search; the actual gain depends on the GPU cache and the number of candidates
+visited and must be measured on the Adreno device.
