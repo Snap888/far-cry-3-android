@@ -49,6 +49,7 @@ void main() {
 
     ivec2 origin = ivec2(tile * 8u);
     float bestError = 1.0e20;
+    float secondBestError = 1.0e20;
     ivec2 bestMotion = ivec2(0);
     int radius = int(min(params.searchRadius, 32u));
 
@@ -58,8 +59,11 @@ void main() {
             ivec2 motion = ivec2(x, y);
             float error = blockError(origin, motion);
             if (error < bestError) {
+                secondBestError = bestError;
                 bestError = error;
                 bestMotion = motion;
+            } else if (error < secondBestError) {
+                secondBestError = error;
             }
         }
     }
@@ -71,16 +75,23 @@ void main() {
             ivec2 motion = coarse + ivec2(x, y);
             float error = blockError(origin, motion);
             if (error < bestError) {
+                secondBestError = bestError;
                 bestError = error;
                 bestMotion = motion;
+            } else if (error < secondBestError) {
+                secondBestError = error;
             }
         }
     }
 
     // Reject unreliable vectors conservatively. A later bidirectional pass will
     // additionally reject occlusions and inconsistent forward/backward motion.
-    float confidence = clamp(1.0 - bestError * 8.0, 0.0, 1.0);
-    if (bestError > 0.18)
+    // A flat/ambiguous block must not be treated as a reliable zero-motion vector.
+    // Require both a reasonable match error and separation from the second-best match.
+    float uniqueness = clamp((secondBestError - bestError) / max(secondBestError, 1.0e-3), 0.0, 1.0);
+    float photometric = clamp(1.0 - bestError / 0.18, 0.0, 1.0);
+    float confidence = uniqueness * photometric;
+    if (bestError > 0.18 || uniqueness < 0.04)
         confidence = 0.0;
 
     uint index = tile.y * params.tilesPerRow + tile.x;
