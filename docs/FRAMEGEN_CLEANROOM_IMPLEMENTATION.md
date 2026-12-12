@@ -20,9 +20,10 @@ This is the only appropriate presentation integration point in the current pinne
 
 ## Implemented foundation (not a runtime feature)
 - `gfx/dxvk9/framegen/motion_estimate.comp` estimates 8x8 tile motion using coarse integer search, local refinement, photometric error, and best-vs-second-best uniqueness. Ambiguous/flat blocks are rejected.
-- `gfx/dxvk9/framegen/reconstruct_midpoint.comp` is a conservative midpoint reconstruction stage. It uses the motion field to warp both source frames and falls back to the current real frame in low-confidence regions.
-- `gfx/dxvk9/prepare.py` copies both shaders into the pinned DXVK shader tree. The existing `shaders.py` step compiles them for Vulkan 1.1 and validates their SPIR-V alongside DXVK shaders.
-- Both stages are currently compile-validation inputs only. They are not instantiated or dispatched by `DxvkContext`; the host-side resources, image-format capability checks, bidirectional motion/disocclusion pass, presentation scheduling, menu setting, and HUD telemetry remain unimplemented.
+- `gfx/dxvk9/framegen/motion_consistency.comp` compares forward and backward tile vectors, rejects out-of-bounds destinations and low-confidence reverse matches, and suppresses vectors that fail a round-trip consistency threshold.
+- `gfx/dxvk9/framegen/reconstruct_midpoint.comp` is a conservative midpoint reconstruction stage. It uses the filtered motion field to warp both source frames and falls back to the current real frame in low-confidence regions.
+- `gfx/dxvk9/prepare.py` copies all three shaders into the pinned DXVK shader tree. The existing `shaders.py` step compiles them for Vulkan 1.1 and validates their SPIR-V alongside DXVK shaders.
+- All three stages are currently compile-validation inputs only. They are not instantiated or dispatched by `DxvkContext`; host-side resource creation, image-format capability checks, scene-cut detection, presentation scheduling, menu setting, and HUD telemetry remain unimplemented.
 
 ## Required backend design
 - Keep all Vulkan ownership with DXVK. Backend resources must use the same `DxvkDevice`, queue, allocator, and command stream.
