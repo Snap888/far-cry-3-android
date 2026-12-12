@@ -51,6 +51,7 @@ extern "C" int acBridgeLog(int priority, const char* tag, const char* format, ..
 
 /* Frame pacing and pause around Present (device method 17, swap chain method 3). */
 extern "C" void dxvkFrameGenGetStats(uint64_t*, uint64_t*, uint64_t*, uint64_t*, uint32_t*);
+extern "C" void dxvkFrameGenGetTiming(uint64_t*, uint64_t*, uint64_t*, uint64_t*, uint64_t*);
 static std::atomic<uint32_t> g_presents{0};
 static std::atomic<int> g_max_fps{0};
 static std::mutex g_pause_mu;
@@ -141,6 +142,22 @@ static void after_present() {
                     stateName, sourceFps, generatedFps, sourceFps + generatedFps,
                     (unsigned long long)generated, (unsigned long long)attempts,
                     (unsigned long long)primed, (unsigned long long)unsupported);
+                uint64_t motionNs = 0, consistencyNs = 0, reconstructNs = 0, copyNs = 0, totalNs = 0;
+                dxvkFrameGenGetTiming(&motionNs, &consistencyNs, &reconstructNs, &copyNs, &totalNs);
+                static uint64_t lastMotionNs = 0, lastConsistencyNs = 0;
+                static uint64_t lastReconstructNs = 0, lastCopyNs = 0, lastTotalNs = 0;
+                const uint64_t generatedDelta = generated - lastGenerated;
+                // Timings measure CPU time spent recording DXVK commands, not GPU execution.
+                if (generatedDelta > 0) {
+                    TM_INFO("FrameGen CPU-submit us/frame: motion=%.1f consistency=%.1f reconstruct=%.1f history-copy=%.1f total=%.1f",
+                        double(motionNs - lastMotionNs) / 1000.0 / generatedDelta,
+                        double(consistencyNs - lastConsistencyNs) / 1000.0 / generatedDelta,
+                        double(reconstructNs - lastReconstructNs) / 1000.0 / generatedDelta,
+                        double(copyNs - lastCopyNs) / 1000.0 / generatedDelta,
+                        double(totalNs - lastTotalNs) / 1000.0 / generatedDelta);
+                }
+                lastMotionNs = motionNs; lastConsistencyNs = consistencyNs;
+                lastReconstructNs = reconstructNs; lastCopyNs = copyNs; lastTotalNs = totalNs;
             } else {
                 TM_INFO("FrameGen: OFF");
             }
