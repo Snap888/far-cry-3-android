@@ -232,6 +232,11 @@ impl GuestVm {
                 end += 1;
             }
             let length = ((end - first) as u32) * GUEST_PAGE_SIZE;
+            for index in first..end {
+                if self.pages[index].state == STATE_COMMITTED {
+                    backend.zero(GuestAddr((index as u32) * GUEST_PAGE_SIZE), GUEST_PAGE_SIZE);
+                }
+            }
             backend.release_pages(address, length);
             self.pages[first..end].fill(PageMeta::default());
             if address.0 < self.allocation_hint {
@@ -334,7 +339,7 @@ impl GuestVm {
             _ => VmState::Committed,
         };
         let kind = match page.kind {
-            TYPE_PRIVATE => VmType::Private,
+            TYPE_PRIVATE | TYPE_DECOMMITTED => VmType::Private,
             TYPE_IMAGE => VmType::Image,
             _ => VmType::None,
         };
