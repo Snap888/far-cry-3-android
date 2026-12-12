@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Annulla</string>
     <string name="overlay_exit_confirm">Esci</string>
     <string name="set_present_mode">Modalità di presentazione</string>
-    <string name="set_present_mode_vals">FIFO (sincronizzato)|MAILBOX (fotogramma più recente)</string>
+    <string name="set_present_mode_vals">Auto (predefinito del driver)|FIFO (sincronizzato)|MAILBOX (fotogramma più recente)</string>
     <string name="set_framegen">Generazione fotogrammi</string>
     <string name="set_framegen_vals">Disattivata|2× (sperimentale)</string>
 </resources>
