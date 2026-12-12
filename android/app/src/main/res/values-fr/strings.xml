@@ -105,9 +105,11 @@
     <string name="graphics_info">Options graphiques. Les modifications sont enregistrées et appliquées au prochain lancement du jeu.</string>
     <string name="graphics_resolution">Résolution de rendu interne</string>
     <string name="graphics_quality">Qualité graphique</string>
-    <string name="graphics_quality_levels">Faible|Moyenne|Élevée|Très élevée|Maximum</string>
+    <string name="graphics_quality_levels">Faible|Moyenne|Élevée|Très élevée|Maximum|Personnalisé</string>
     <string name="graphics_vsync">Synchronisation verticale</string>
     <string name="graphics_fullscreen">Plein écran</string>
+    <string name="graphics_window_mode">Mode fenêtre</string>
+    <string name="graphics_window_mode_levels">Plein écran|Fenêtré|Sans bordure</string>
     <string name="graphics_show_fps">Afficher les FPS en jeu</string>
     <string name="graphics_on">Activé</string>
     <string name="graphics_off">Désactivé</string>
@@ -134,6 +136,7 @@
     <string name="quality_depth">Qualité du passage de profondeur</string>
     <string name="quality_vegetation">Qualité de la végétation</string>
     <string name="quality_terrain">Qualité du terrain</string>
+    <string name="quality_surface">Qualité de surface</string>
     <string name="quality_geometry">Qualité de la géométrie</string>
     <string name="quality_ambient">Éclairage ambiant</string>
     <string name="quality_deferred_ambient">Éclairage ambiant différé</string>
