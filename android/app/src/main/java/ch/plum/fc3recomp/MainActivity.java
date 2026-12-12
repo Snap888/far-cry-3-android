@@ -738,6 +738,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
         assignPads();
+        // Launcher preference controls the experimental 2x present path. An explicit
+        // FC3_FRAMEGEN value supplied through the launch intent always takes precedence.
+        if (!envs.contains(";FC3_FRAMEGEN="))
+            nativeSetEnv("FC3_FRAMEGEN", "1".equals(Launcher.get(prefs, "framegen")) ? "1" : "0");
         nativeStart(new File(gameDir(), "bin/farcry3.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
