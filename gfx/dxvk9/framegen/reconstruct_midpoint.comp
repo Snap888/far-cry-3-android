@@ -1,0 +1,57 @@
+#version 450
+
+// Clean-room midpoint reconstruction stage.
+// Uses the forward tile motion field produced by framegen_motion_estimate.comp.
+// Low-confidence regions conservatively use the current real frame to avoid ghosting.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D previousFrame;
+layout(set = 0, binding = 1) uniform sampler2D currentFrame;
+
+struct MotionTile {
+    vec4 motionConfidence; // dx, dy in pixels, confidence [0,1], mean absolute luma error
+};
+
+layout(std430, set = 0, binding = 2) readonly buffer MotionTiles {
+    MotionTile tiles[];
+};
+
+layout(rgba8, set = 0, binding = 3) uniform writeonly image2D midpointFrame;
+
+layout(push_constant) uniform MotionParams {
+    ivec2 frameSize;
+    uint tilesPerRow;
+    float minimumConfidence;
+} params;
+
+void main() {
+    ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+    if (any(greaterThanEqual(p, params.frameSize)))
+        return;
+
+    uvec2 tile = uvec2(p) / 8u;
+    uint index = tile.y * params.tilesPerRow + tile.x;
+    vec4 field = tiles[index].motionConfidence;
+    vec2 motion = field.xy;
+    float confidence = field.z;
+
+    vec2 uv = (vec2(p) + vec2(0.5)) / vec2(params.frameSize);
+    if (confidence < params.minimumConfidence) {
+        // Avoid synthesizing uncertain motion around occlusions, flat regions,
+        // scene cuts and disocclusions. The output remains a valid frame.
+        imageStore(midpointFrame, p, texelFetch(currentFrame, p, 0));
+        return;
+    }
+
+    vec2 halfMotionUv = (0.5 * motion) / vec2(params.frameSize);
+    vec2 previousUv = clamp(uv - halfMotionUv, vec2(0.0), vec2(1.0));
+    vec2 currentUv = clamp(uv + halfMotionUv, vec2(0.0), vec2(1.0));
+
+    vec4 a = texture(previousFrame, previousUv);
+    vec4 b = texture(currentFrame, currentUv);
+    // Confidence-weighted midpoint. A future bidirectional pass will replace
+    // this forward-field approximation and explicitly detect disocclusion.
+    float blendWeight = clamp(0.5 + (confidence - 0.5) * 0.15, 0.4, 0.6);
+    imageStore(midpointFrame, p, mix(a, b, blendWeight));
+}
