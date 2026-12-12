@@ -38,7 +38,7 @@ using Fc3PeImportCallback = std::uint32_t (*)(const char *, const char *, std::u
 extern "C" int fc3_rust_pe_bind_mapped_imports(
     const std::uint8_t *, std::size_t, std::uint32_t, Fc3PeImportCallback, void *);
 
-static std::uint32_t noop_import_callback(
+extern "C" std::uint32_t noop_import_callback(
     const char *, const char *, std::uint16_t, std::uint32_t, std::uint32_t, void *) {
     return 1;
 }
