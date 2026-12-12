@@ -868,6 +868,49 @@ mod ffi_tests {
     extern "C" fn tm_rust_vm_host_release(_address: u32, _size: u32) {}
 
     #[test]
+    fn ffi_pe_validation_returns_checked_image_metadata() {
+        let mut file = vec![0u8; 0x400];
+        file[0..2].copy_from_slice(b"MZ");
+        file[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        file[0x80..0x84].copy_from_slice(&0x0000_4550u32.to_le_bytes());
+        file[0x84..0x86].copy_from_slice(&0x014cu16.to_le_bytes());
+        file[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+        file[0x94..0x96].copy_from_slice(&0xE0u16.to_le_bytes());
+        let opt = 0x98;
+        file[opt..opt + 2].copy_from_slice(&0x10Bu16.to_le_bytes());
+        file[opt + 16..opt + 20].copy_from_slice(&0x1000u32.to_le_bytes());
+        file[opt + 28..opt + 32].copy_from_slice(&0x0040_0000u32.to_le_bytes());
+        file[opt + 32..opt + 36].copy_from_slice(&0x1000u32.to_le_bytes());
+        file[opt + 36..opt + 40].copy_from_slice(&0x200u32.to_le_bytes());
+        file[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
+        file[opt + 60..opt + 64].copy_from_slice(&0x200u32.to_le_bytes());
+        file[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
+        let section = opt + 0xE0;
+        file[section..section + 8].copy_from_slice(b".text\0\0\0");
+        file[section + 8..section + 12].copy_from_slice(&0x100u32.to_le_bytes());
+        file[section + 12..section + 16].copy_from_slice(&0x1000u32.to_le_bytes());
+        file[section + 16..section + 20].copy_from_slice(&0x200u32.to_le_bytes());
+        file[section + 20..section + 24].copy_from_slice(&0x200u32.to_le_bytes());
+
+        let mut info = MaybeUninit::<Fc3PeImageInfo>::uninit();
+        assert_eq!(
+            unsafe { fc3_rust_pe_validate(file.as_ptr(), file.len(), info.as_mut_ptr()) },
+            1
+        );
+        let info = unsafe { info.assume_init() };
+        assert_eq!(info.image_base, 0x0040_0000);
+        assert_eq!(info.entry_point, 0x0040_1000);
+        assert_eq!(info.size_of_image, 0x3000);
+        assert_eq!(info.size_of_headers, 0x200);
+        assert_eq!(info.section_count, 1);
+
+        assert_eq!(
+            unsafe { fc3_rust_pe_validate(file.as_ptr(), 2, info as *const _ as *mut _) },
+            0
+        );
+    }
+
+    #[test]
     fn ffi_alloc_query_snapshot_and_release_round_trip() {
         let base = fc3_rust_vm_alloc(0, 0x2000, MEM_RESERVE | MEM_COMMIT, 4);
         assert_eq!(base, ALLOC_START);
