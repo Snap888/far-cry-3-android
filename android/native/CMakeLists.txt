@@ -144,3 +144,17 @@ if(EXISTS ${AC_ROOT}/config/hot_order.txt)
 endif()
 set_target_properties(fc3recomp PROPERTIES LINKER_LANGUAGE CXX)
 endif()
+
+# Optional Rust VirtualAlloc backend. The default remains the tested C implementation.
+# The static archive is produced by tools/build_android_so.sh when RUST_VM=1.
+option(FC3_RUST_VM "Use the Rust guest VM backend instead of the legacy C backend" OFF)
+if(FC3_RUST_VM)
+  set(FC3_RUST_VM_ARCHIVE "${AC_ROOT}/target/aarch64-linux-android/release/libfc3_vm.a")
+  if(NOT EXISTS "${FC3_RUST_VM_ARCHIVE}")
+    message(FATAL_ERROR "FC3_RUST_VM=ON but Rust VM archive is missing: ${FC3_RUST_VM_ARCHIVE}")
+  endif()
+  add_library(fc3_vm_rust STATIC IMPORTED GLOBAL)
+  set_target_properties(fc3_vm_rust PROPERTIES IMPORTED_LOCATION "${FC3_RUST_VM_ARCHIVE}")
+  target_compile_definitions(fc3recomp PRIVATE FC3_RUST_VM=1)
+  target_link_libraries(fc3recomp PRIVATE fc3_vm_rust)
+endif()
