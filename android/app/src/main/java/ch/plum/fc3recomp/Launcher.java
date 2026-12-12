@@ -39,6 +39,9 @@ final class Launcher {
         void copyLog();
         void exportLog();
         void configureTouchControls();
+        GamerProfile.Settings loadGraphicsSettings();
+        void saveGraphicsSettings(GamerProfile.Settings settings) throws Exception;
+        String[] graphicsResolutions();
         void quit();
     }
 
@@ -55,6 +58,7 @@ final class Launcher {
     private final ProgressBar bar;
     private boolean ready, importing;
     private String page = "main";
+    private GamerProfile.Settings graphicsDraft;
 
     Launcher(Activity a, SharedPreferences prefs, Actions act) {
         this.a = a; this.prefs = prefs; this.act = act;
@@ -193,7 +197,11 @@ final class Launcher {
         return false;
     }
 
-    private void leave() { }
+    private void leave() {
+        if (!"graphics".equals(page) || graphicsDraft == null) return;
+        try { act.saveGraphicsSettings(graphicsDraft); graphicsDraft=null; setStatusNotice(S.t(R.string.graphics_saved)); }
+        catch(Exception e){ setStatusNotice(S.f(R.string.graphics_save_failed,String.valueOf(e.getMessage()))); }
+    }
 
     // ------------------------------------------------------------------ pages
     void showMain() {
@@ -205,6 +213,7 @@ final class Launcher {
         play.setAlpha(ready ? 1f : 0.35f);
         panel.addView(play);
         panel.addView(button(S.t(ready ? R.string.btn_reimport : R.string.btn_import), !ready, x -> showImport()));
+        panel.addView(button(S.t(R.string.btn_graphics), false, x -> showGraphicsSettings()));
         panel.addView(button(S.t(R.string.btn_settings), false, x -> showSettings()));
         panel.addView(button(S.t(R.string.btn_quit), false, x -> act.quit()));
         panel.getChildAt(ready ? 0 : 1).requestFocus();
@@ -251,6 +260,7 @@ final class Launcher {
         switch (page) {
             case "settings": showSettings(); break;
             case "import": showImport(); break;
+            case "graphics": showGraphicsSettings(); break;
             default: showMain();
         }
     }
@@ -319,6 +329,53 @@ final class Launcher {
 
     void setStatusNotice(String msg) {
         statusText.setText(msg);
+    }
+
+    void setStatusNotice(String msg) { statusText.setText(msg); }
+
+    void showGraphicsSettings() {
+        leave();
+        page="graphics";
+        graphicsDraft=act.loadGraphicsSettings();
+        panel.removeAllViews();
+        TextView info=text(S.t(R.string.graphics_info),13,DIM,false);
+        info.setPadding(dp(4),0,dp(4),dp(8)); panel.addView(info);
+        addGraphicsChoice(R.string.graphics_resolution,act.graphicsResolutions(),true);
+        addGraphicsChoice(R.string.graphics_quality,S.list(R.string.graphics_quality_levels),false);
+        addGraphicsToggle(R.string.graphics_vsync,0);
+        addGraphicsToggle(R.string.graphics_fullscreen,1);
+        addGraphicsToggle(R.string.graphics_show_fps,2);
+        panel.addView(button(S.t(R.string.graphics_save),true,v->{
+            try { act.saveGraphicsSettings(graphicsDraft); graphicsDraft=null; setStatusNotice(S.t(R.string.graphics_saved)); showMain(); }
+            catch(Exception e){setStatusNotice(S.f(R.string.graphics_save_failed,String.valueOf(e.getMessage())));}
+        }));
+        panel.addView(button(S.t(R.string.btn_back),false,v->showMain()));
+        if(panel.getChildCount()>1)panel.getChildAt(1).requestFocus();
+    }
+    private void addGraphicsChoice(int label,String[] values,boolean resolution) {
+        TextView caption=text(S.t(label),14,DIM,true);caption.setPadding(dp(4),dp(8),dp(4),dp(3));panel.addView(caption);
+        android.widget.Spinner sp=new android.widget.Spinner(a);
+        android.widget.ArrayAdapter<String> ad=new android.widget.ArrayAdapter<>(a,android.R.layout.simple_spinner_item,values);
+        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);sp.setAdapter(ad);
+        String current=resolution?graphicsDraft.width+"x"+graphicsDraft.height:S.list(R.string.graphics_quality_levels)[Math.max(0,Math.min(4,graphicsDraft.quality))];
+        int idx=java.util.Arrays.asList(values).indexOf(current);sp.setSelection(Math.max(0,idx));
+        sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            boolean initial=true;
+            @Override public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
+                if(initial){initial=false;return;}
+                if(resolution){String[] wh=values[pos].split("x");graphicsDraft.width=Integer.parseInt(wh[0]);graphicsDraft.height=Integer.parseInt(wh[1]);}
+                else graphicsDraft.quality=pos;
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> p){}
+        });
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));panel.addView(sp,lp);
+    }
+    private void addGraphicsToggle(int label,int which) {
+        TextView item=(TextView)button("",false,null);
+        Runnable refresh=()->{boolean v=which==0?graphicsDraft.vsync:which==1?graphicsDraft.fullscreen:graphicsDraft.showFps;
+            item.setText(S.f(R.string.setting_line,S.t(label),S.t(v?R.string.graphics_on:R.string.graphics_off)));};
+        refresh.run();item.setOnClickListener(v->{if(which==0)graphicsDraft.vsync=!graphicsDraft.vsync;else if(which==1)graphicsDraft.fullscreen=!graphicsDraft.fullscreen;else graphicsDraft.showFps=!graphicsDraft.showFps;refresh.run();});
+        panel.addView(item);
     }
 
     // ------------------------------------------------------------------ widgets
