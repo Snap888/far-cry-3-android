@@ -762,7 +762,9 @@ pub unsafe extern "C" fn fc3_rust_pe_bind_mapped_imports(
                 }
                 fc3_pe_loader::PeImportSymbol::Ordinal(ordinal) => (None, ordinal, 1),
             };
-            let name_ptr = name.as_ref().map_or(core::ptr::null(), |value| value.as_ptr());
+            let name_ptr = name
+                .as_ref()
+                .map_or(core::ptr::null(), |value| value.as_ptr());
             if callback(dll.as_ptr(), name_ptr, ordinal, kind, iat_va, context) == 0 {
                 return -1;
             }
