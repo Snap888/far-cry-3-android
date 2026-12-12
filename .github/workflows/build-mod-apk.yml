@@ -55,12 +55,51 @@ jobs:
           test -n "$(find out -maxdepth 1 -type f -name '*.apk' -print -quit)"
           ls -lh out/*.apk
 
+      - name: Verify APK output and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find out -maxdepth 1 -type f -name 'FarCry3-Android-*-lazy.apk' -print -quit)"
+          test -n "$APK"
+          test -s "$APK"
+          test -s out/SHA256SUMS.txt
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          echo "APK_PATH=$APK" >> "$GITHUB_ENV"
+          echo "APK_SHA256=$(sha256sum "$APK" | cut -d' ' -f1)" >> "$GITHUB_ENV"
+          echo "Verified APK: $APK ($(stat -c%s "$APK") bytes)"
+
       - name: Upload test APK
+        id: upload_apk
         uses: actions/upload-artifact@v4
         with:
           name: far-cry-3-android-mod-test-${{ github.run_number }}
           path: |
-            out/*.apk
+            ${{ env.APK_PATH }}
             out/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Verify published APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: far-cry-3-android-mod-test-${{ github.run_number }}
+          path: verified-artifact
+
+      - name: Verify downloaded artifact and publish link
+        shell: bash
+        env:
+          ARTIFACT_ID: ${{ steps.upload_apk.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.upload_apk.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          test -n "$ARTIFACT_ID"
+          test -n "$ARTIFACT_URL"
+          APK="$(find verified-artifact -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          test -s "$APK"
+          echo "## Test APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version: 0.1.8 (versionCode 9)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- SHA-256: $APK_SHA256" >> "$GITHUB_STEP_SUMMARY"
+          echo "- [Download APK artifact]($ARTIFACT_URL)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Artifact ID: $ARTIFACT_ID"
+          echo "APK verified after artifact download: $APK"
