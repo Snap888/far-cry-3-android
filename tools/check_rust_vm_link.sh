@@ -34,6 +34,14 @@ struct Fc3PeImageInfo {
     std::uint32_t tls_rva, tls_size, iat_rva, iat_size, section_count;
 };
 extern "C" int fc3_rust_pe_validate(const std::uint8_t *, std::size_t, Fc3PeImageInfo *);
+using Fc3PeImportCallback = std::uint32_t (*)(const char *, const char *, std::uint16_t, std::uint32_t, std::uint32_t, void *);
+extern "C" int fc3_rust_pe_bind_mapped_imports(
+    const std::uint8_t *, std::size_t, std::uint32_t, Fc3PeImportCallback, void *);
+
+static std::uint32_t noop_import_callback(
+    const char *, const char *, std::uint16_t, std::uint32_t, std::uint32_t, void *) {
+    return 1;
+}
 
 extern "C" __attribute__((visibility("default")))
 std::uint32_t fc3_rust_vm_link_probe() {
@@ -43,6 +51,10 @@ extern "C" __attribute__((visibility("default")))
 int fc3_rust_pe_link_probe() {
     Fc3PeImageInfo info{};
     return fc3_rust_pe_validate(nullptr, 0, &info);
+}
+extern "C" __attribute__((visibility("default")))
+int fc3_rust_pe_import_link_probe() {
+    return fc3_rust_pe_bind_mapped_imports(nullptr, 0, 0, noop_import_callback, nullptr);
 }
 EOF
 
