@@ -668,10 +668,14 @@ pub extern "C" fn fc3_rust_vm_copy_committed_pages(output: *mut u8, capacity: us
     if output.is_null() || capacity < GUEST_PAGE_COUNT {
         return 0;
     }
-    let vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let vm = live_vm()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     for (index, page) in vm.pages.iter().enumerate() {
         unsafe {
-            output.add(index).write(u8::from(page.state == STATE_COMMITTED));
+            output
+                .add(index)
+                .write(u8::from(page.state == STATE_COMMITTED));
         }
     }
     GUEST_PAGE_COUNT
