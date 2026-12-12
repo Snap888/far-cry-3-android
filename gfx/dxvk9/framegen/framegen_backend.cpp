@@ -65,7 +65,8 @@ Rc<DxvkShader> DxvkFrameGenBackend::createMidpointReconstruction(DxvkDevice* dev
     { 0, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_IMAGE_VIEW_TYPE_2D, VK_ACCESS_SHADER_READ_BIT },
     { 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, VK_IMAGE_VIEW_TYPE_2D, VK_ACCESS_SHADER_READ_BIT },
     { 2, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_IMAGE_VIEW_TYPE_MAX_ENUM, VK_ACCESS_SHADER_READ_BIT },
-    { 3, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_IMAGE_VIEW_TYPE_2D, VK_ACCESS_SHADER_WRITE_BIT },
+    { 3, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, VK_IMAGE_VIEW_TYPE_MAX_ENUM, VK_ACCESS_SHADER_READ_BIT },
+    { 4, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, VK_IMAGE_VIEW_TYPE_2D, VK_ACCESS_SHADER_WRITE_BIT },
   };
   return createComputeShader(
     device, slots, sizeof(DxvkFrameGenReconstructParams),
@@ -134,12 +135,14 @@ void DxvkFrameGenBackend::dispatchMidpointReconstruction(
     const Rc<DxvkImageView>& previousFrame,
     const Rc<DxvkImageView>& currentFrame,
     const Rc<DxvkSampler>& sampler,
-    const Rc<DxvkBuffer>& consistentMotion,
+    const Rc<DxvkBuffer>& consistentForwardMotion,
+    const Rc<DxvkBuffer>& backwardMotion,
     const Rc<DxvkImageView>& midpointOutput,
     const DxvkFrameGenReconstructParams& params) {
   if (context == nullptr || shader == nullptr
    || previousFrame == nullptr || currentFrame == nullptr
-   || sampler == nullptr || consistentMotion == nullptr || midpointOutput == nullptr
+   || sampler == nullptr || consistentForwardMotion == nullptr
+   || backwardMotion == nullptr || midpointOutput == nullptr
    || params.frameWidth <= 0 || params.frameHeight <= 0
    || params.tilesPerRow == 0)
     return;
@@ -149,8 +152,9 @@ void DxvkFrameGenBackend::dispatchMidpointReconstruction(
   context->bindResourceSampler(0, sampler);
   context->bindResourceView(1, currentFrame, nullptr);
   context->bindResourceSampler(1, sampler);
-  context->bindResourceBuffer(2, DxvkBufferSlice(consistentMotion));
-  context->bindResourceView(3, midpointOutput, nullptr);
+  context->bindResourceBuffer(2, DxvkBufferSlice(consistentForwardMotion));
+  context->bindResourceBuffer(3, DxvkBufferSlice(backwardMotion));
+  context->bindResourceView(4, midpointOutput, nullptr);
   context->pushConstants(0, sizeof(params), &params);
   context->dispatch(
     (uint32_t(params.frameWidth) + 7u) / 8u,
