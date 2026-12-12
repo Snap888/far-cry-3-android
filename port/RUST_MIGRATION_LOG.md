@@ -49,6 +49,7 @@ Branch: `rust`, based on `mod_2`.
 - Added C/Rust compile-time size checks for the 28-byte `MEMORY_BASIC_INFORMATION` bridge structure.
 - Added CI compilation of the Android ARM64 Rust VM static archive and C syntax-checking of the Rust-enabled `mem.c` path against the exact patched pcrecomp headers.
 - Added `RUST_VM=1 tools/build_android_so.sh` as the opt-in native build path. Corrected the script output filename to `libfc3recomp.so`, matching `System.loadLibrary("fc3recomp")`.
+- Added `tools/check_rust_vm_link.sh`: links the Android ARM64 Rust static archive into a shared object with C host callbacks using the NDK linker and `--no-undefined`.
 
 ### Compatibility and safety boundary
 - Rust VM is experimental and opt-in; default runtime behavior remains C.
@@ -59,13 +60,12 @@ Branch: `rust`, based on `mod_2`.
 - No user-facing strings were added; localization packages did not need changes.
 
 ### Validation
-- CI run [#48986926066](https://github.com/Snap888/far-cry-3-android/actions/runs/48986926066) passed: workspace tests, JIT and all Rust crates for Android ARM64, Rust VM static archive build, exact patched C/Rust CPU ABI probe, C syntax check of the Rust VM dispatch path, and strict Clippy.
-- A subsequent compile-time assertion for the 28-byte VM query structure and native library output-name correction are awaiting the next CI run.
-- The opt-in CMake shared-library link with the Rust static archive and an APK/device smoke test remain pending.
+- CI run [#48987503820](https://github.com/Snap888/far-cry-3-android/actions/runs/48987503820) passed: workspace tests, JIT and all Rust crates for Android ARM64, Rust VM static archive build, Android NDK shared-object link probe with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, C syntax check of the Rust VM dispatch path, and strict Clippy.
+- The CMake integration and full `libfc3recomp.so` build with `FC3_RUST_VM=ON` have not yet been run because they require the full DXVK/game recomp build inputs.
+- An APK build and on-device gameplay smoke test remain pending.
 
 ### Next steps
-1. Confirm CI after the latest MBI ABI assertion and native output-name correction.
-2. Run the full Android CMake/Ninja shared-library link with `RUST_VM=1`; resolve any Rust standard-library or NDK linker dependencies.
-3. Build an APK with the Rust VM opt-in and test fixed-address image allocation, heap allocations, decommit/recommit zeroing, query/protect, release/reuse, and concurrent guest threads on device.
-4. Keep the C fallback until those tests pass; then decide whether to enable Rust VM by default.
-5. Continue the next Rust subsystem with PE image mapping/import binding and TLS, preserving the existing missing-import diagnostics.
+1. Run the full Android CMake/Ninja build with `RUST_VM=1` and verify the final `libfc3recomp.so` links into the app package.
+2. Build an APK with the Rust VM opt-in and test fixed-address image allocation, heap allocations, decommit/recommit zeroing, query/protect, release/reuse, and concurrent guest threads on device.
+3. Keep the C fallback until those tests pass; then decide whether to enable Rust VM by default.
+4. Continue the next Rust subsystem with PE image mapping/import binding and TLS, preserving the existing missing-import diagnostics.
