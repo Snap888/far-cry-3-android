@@ -36,6 +36,7 @@ jobs:
           set -euo pipefail
           grep -F 'framegen/motion_estimate.comp' gfx/dxvk9/prepare.py
           grep -F 'framegen/reconstruct_midpoint.comp' gfx/dxvk9/prepare.py
+          grep -F 'framegen/motion_consistency.comp' gfx/dxvk9/prepare.py
           grep -F '"src/dxvk/shaders"' gfx/dxvk9/shaders.py
 
       - name: Compile and validate FrameGen compute shaders
