@@ -97,10 +97,10 @@ void main() {
         return;
     }
 
-    // Stage 1: two sparse radial rings (half-radius and full-radius), plus
-    // zero motion. The inner ring lets the later +/-4 px refinement converge
-    // around medium-speed motion instead of jumping directly from 0 to 16 px.
-    // Ambiguous matches still fall back to the complete 8 px grid below.
+    // Stage 1: sample two sparse rings at quarter and half of the search radius.
+    // With the current +/-16 px radius these cover 4 px and 8 px offsets,
+    // which are more useful for ordinary camera/object motion than starting
+    // at 8 px. Large or ambiguous motion still falls back to the dense grid.
     const ivec2 radial[17] = ivec2[17](
         ivec2(0, 0),
         ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1),
@@ -108,7 +108,7 @@ void main() {
         ivec2(2, 0), ivec2(-2, 0), ivec2(0, 2), ivec2(0, -2),
         ivec2(2, 2), ivec2(-2, 2), ivec2(2, -2), ivec2(-2, -2));
     for (int i = 0; i < 17; ++i) {
-        ivec2 motion = radial[i] * (radius / 2);
+        ivec2 motion = radial[i] * (radius / 4);
         float error = blockErrorCoarse(origin, motion);
         if (error < bestError) {
             secondBestError = bestError;
@@ -128,7 +128,7 @@ void main() {
     // Fast path for an unambiguous, near-exact sparse match. Verify it with
     // the full four-point metric before accepting; forward/backward consistency
     // still rejects a locally plausible but temporally inconsistent vector.
-    // This avoids dense fallback and refinement for exact 8/16 px motion.
+    // This avoids dense fallback and refinement for exact 4/8 px motion.
     if (bestError < 0.0015 && radialUniqueness > 0.20) {
         float verifiedError = blockError(origin, bestMotion);
         if (verifiedError < 0.0015) {
