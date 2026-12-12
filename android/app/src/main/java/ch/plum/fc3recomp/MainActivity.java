@@ -1014,7 +1014,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                 ? (customDrivers.getName() + " (" + customDrivers.getPath() + ")")
                 : "none";
         String nativeDrv = "";
-        try { nativeDrv = nativeVulkanDriverSummary(); } catch (Throwable ignored) { }
+        // The guest process is intentionally terminated after its entry returns.
+        // When logs are exported after relaunch, the JNI library has not loaded the
+        // selected driver again; its static summary is only the default initializer.
+        // Do not report that stale value as the driver used by the previous run.
+        if (started) {
+            try { nativeDrv = nativeVulkanDriverSummary(); } catch (Throwable ignored) { }
+        } else {
+            nativeDrv = "(not started in this process; see fc3recomp.log for the last run)";
+        }
         String abi = android.os.Build.SUPPORTED_ABIS.length > 0 ? android.os.Build.SUPPORTED_ABIS[0] : "?";
         return "=== FC3Recomp Diagnostics ===\n"
                 + "App: " + ver + " (versionCode=" + code + ", mode=" + (nativeIsLazyJit() ? "Lazy JIT" : "AOT + Lazy JIT") + ")\n"
