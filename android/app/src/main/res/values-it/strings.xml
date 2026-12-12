@@ -106,6 +106,8 @@
     <string name="graphics_resolution">Risoluzione interna di rendering</string>
     <string name="graphics_quality">Qualità grafica</string>
     <string name="graphics_quality_levels">Bassa|Media|Alta|Molto alta|Massima|Personalizzata</string>
+    <string name="graphics_quality_levels_basic">Bassa|Media|Alta|Molto alta|Massima</string>
+    <string name="graphics_quality_levels_overall">Bassa|Media|Alta|Molto alta|Massima|Personalizzata</string>
     <string name="graphics_vsync">Sincronizzazione verticale</string>
     <string name="graphics_fullscreen">Schermo intero</string>
     <string name="graphics_window_mode">Modalità finestra</string>
