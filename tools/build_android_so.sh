@@ -17,7 +17,8 @@ if [ "${RUST_VM:-0}" = "1" ]; then
     echo "Android Rust linker not found: $RUST_LINKER" >&2
     exit 1
   fi
-  rustup target add aarch64-linux-android\n  (cd "$ROOT" && CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$RUST_LINKER" cargo build --release --target aarch64-linux-android -p fc3-vm)
+  rustup target add aarch64-linux-android
+  (cd "$ROOT" && CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$RUST_LINKER" cargo build --release --target aarch64-linux-android -p fc3-vm)
   RUST_VM_CMAKE=ON
 fi
 $CMAKE -S $ROOT/android/native -B $BD -G Ninja -DCMAKE_MAKE_PROGRAM=$SDK/cmake/3.31.6/bin/ninja \
