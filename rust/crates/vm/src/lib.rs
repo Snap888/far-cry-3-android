@@ -790,3 +790,55 @@ pub extern "C" fn fc3_rust_vm_mark_image(address: u32, size: u32) {
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     let _ = vm.mark_image(GuestAddr(address), size);
 }
+
+
+#[cfg(test)]
+mod ffi_tests {
+    use super::*;
+    use core::mem::MaybeUninit;
+
+    #[no_mangle]
+    extern "C" fn tm_rust_vm_host_commit(_address: u32, _size: u32) -> i32 {
+        0
+    }
+
+    #[no_mangle]
+    extern "C" fn tm_rust_vm_host_zero(_address: u32, _size: u32) {}
+
+    #[no_mangle]
+    extern "C" fn tm_rust_vm_host_release(_address: u32, _size: u32) {}
+
+    #[test]
+    fn ffi_alloc_query_snapshot_and_release_round_trip() {
+        let base = fc3_rust_vm_alloc(0, 0x2000, MEM_RESERVE | MEM_COMMIT, 4);
+        assert_eq!(base, ALLOC_START);
+
+        let mut output = MaybeUninit::<Fc3VmMemoryBasicInformation>::uninit();
+        assert_eq!(unsafe { fc3_rust_vm_query(base, output.as_mut_ptr()) }, 1);
+        let info = unsafe { output.assume_init() };
+        assert_eq!(info.base_address, base);
+        assert_eq!(info.allocation_base, base);
+        assert_eq!(info.region_size, 0x2000);
+        assert_eq!(info.state, MEM_COMMIT);
+        assert_eq!(info.kind, 0x20000);
+
+        let mut committed = vec![0u8; GUEST_PAGE_COUNT];
+        assert_eq!(
+            unsafe {
+                fc3_rust_vm_copy_committed_pages(committed.as_mut_ptr(), committed.len())
+            },
+            GUEST_PAGE_COUNT
+        );
+        assert_eq!(committed[(base / GUEST_PAGE_SIZE) as usize], 1);
+        assert_eq!(committed[(base / GUEST_PAGE_SIZE) as usize + 1], 1);
+
+        assert_eq!(fc3_rust_vm_free(base, 0, MEM_RELEASE), 1);
+        assert_eq!(
+            unsafe {
+                fc3_rust_vm_copy_committed_pages(committed.as_mut_ptr(), committed.len())
+            },
+            GUEST_PAGE_COUNT
+        );
+        assert_eq!(committed[(base / GUEST_PAGE_SIZE) as usize], 0);
+    }
+}
