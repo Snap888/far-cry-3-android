@@ -40,15 +40,17 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+      - name: Install Android Rust target
+        run: rustup target add aarch64-linux-android
       - name: Cache Cargo
         uses: Swatinem/rust-cache@v2
       - name: Format ABI crate
-        run: cargo fmt --manifest-path rust/crates/abi/Cargo.toml -- --check
-      - name: Test ABI crate
-        run: cargo test -p fc3-abi
+        run: cargo fmt --all -- --check
+      - name: Test workspace
+        run: cargo test --workspace
       - name: Test runtime core
         run: cargo test -p fc3-runtime-core
-      - name: Check existing JIT
-        run: cargo check -p ac-jit
-      - name: Lint ABI crate
-        run: cargo clippy -p fc3-abi --all-targets -- -D warnings
+      - name: Check JIT for Android ARM64
+        run: cargo check -p ac-jit --target aarch64-linux-android
+      - name: Lint Rust workspace
+        run: cargo clippy --workspace --all-targets -- -D warnings
