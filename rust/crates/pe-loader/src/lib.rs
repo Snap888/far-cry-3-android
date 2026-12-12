@@ -386,9 +386,18 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
         return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
     }
     let optional_size = read_u16(image, coff + 16)? as usize;
-    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    let optional = coff
+        .checked_add(COFF_HEADER_SIZE)
+        .ok_or(PeError::IntegerOverflow)?;
     if optional_size < PE32_DATA_DIRECTORY_OFFSET + 16
-        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || image
+            .get(
+                optional
+                    ..optional
+                        .checked_add(optional_size)
+                        .ok_or(PeError::IntegerOverflow)?,
+            )
+            .is_none()
         || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
     {
         return Err(PeError::Truncated("mapped PE32 optional header"));
@@ -412,7 +421,9 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
     if import_rva == 0 || import_size == 0 {
         return Ok(Vec::new());
     }
-    let import_end = import_rva.checked_add(import_size).ok_or(PeError::IntegerOverflow)?;
+    let import_end = import_rva
+        .checked_add(import_size)
+        .ok_or(PeError::IntegerOverflow)?;
     if import_end > size_of_image {
         return Err(PeError::DirectoryOutOfImage(IMPORT_DIRECTORY_INDEX));
     }
@@ -425,15 +436,22 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
     let mut terminated = false;
     for index in 0..descriptor_count {
         let descriptor = import_rva
-            .checked_add(index.checked_mul(IMPORT_DESCRIPTOR_SIZE).ok_or(PeError::IntegerOverflow)?)
+            .checked_add(
+                index
+                    .checked_mul(IMPORT_DESCRIPTOR_SIZE)
+                    .ok_or(PeError::IntegerOverflow)?,
+            )
             .ok_or(PeError::IntegerOverflow)?;
         let original_first_thunk = mapped_u32(image, size_of_image, descriptor)?;
         let timestamp = mapped_u32(image, size_of_image, descriptor + 4)?;
         let forwarder_chain = mapped_u32(image, size_of_image, descriptor + 8)?;
         let name_rva = mapped_u32(image, size_of_image, descriptor + 12)?;
         let first_thunk = mapped_u32(image, size_of_image, descriptor + 16)?;
-        if original_first_thunk == 0 && timestamp == 0 && forwarder_chain == 0
-            && name_rva == 0 && first_thunk == 0
+        if original_first_thunk == 0
+            && timestamp == 0
+            && forwarder_chain == 0
+            && name_rva == 0
+            && first_thunk == 0
         {
             terminated = true;
             break;
@@ -442,7 +460,11 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
             return Err(PeError::InvalidImportDirectory);
         }
         let module_name = mapped_c_string(image, size_of_image, name_rva, 260)?.to_vec();
-        let thunk_rva = if original_first_thunk != 0 { original_first_thunk } else { first_thunk };
+        let thunk_rva = if original_first_thunk != 0 {
+            original_first_thunk
+        } else {
+            first_thunk
+        };
         let mut symbols = Vec::new();
         let mut thunk_terminated = false;
         for thunk_index in 0..MAX_THUNKS_PER_MODULE {
@@ -463,7 +485,11 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
                 symbols.push(PeImportSymbol::Name { hint, name });
             }
             first_thunk
-                .checked_add((thunk_index + 1).checked_mul(4).ok_or(PeError::IntegerOverflow)?)
+                .checked_add(
+                    (thunk_index + 1)
+                        .checked_mul(4)
+                        .ok_or(PeError::IntegerOverflow)?,
+                )
                 .filter(|&end| end <= size_of_image)
                 .ok_or(PeError::InvalidImportDirectory)?;
         }
@@ -512,7 +538,10 @@ fn mapped_c_string<'a>(
     }
     let available = (image_size - rva) as usize;
     let bytes = &image[rva as usize..rva as usize + available.min(max_len)];
-    let end = bytes.iter().position(|&byte| byte == 0).ok_or(PeError::UnterminatedString(rva))?;
+    let end = bytes
+        .iter()
+        .position(|&byte| byte == 0)
+        .ok_or(PeError::UnterminatedString(rva))?;
     Ok(&bytes[..end])
 }
 
@@ -739,7 +768,10 @@ mod tests {
         assert_eq!(
             modules[0].symbols,
             vec![
-                PeImportSymbol::Name { hint: 9, name: b"RunGame".to_vec() },
+                PeImportSymbol::Name {
+                    hint: 9,
+                    name: b"RunGame".to_vec()
+                },
                 PeImportSymbol::Ordinal(42),
             ]
         );
