@@ -65,8 +65,14 @@ final class GamerProfile {
         if(root==null){root=d.createElement("GamerProfile");d.appendChild(root);}
         Element r=child(root,"RenderProfile");if(r==null){r=d.createElement("RenderProfile");root.appendChild(r);}
         attr(r,"ResolutionX",s.width);attr(r,"ResolutionY",s.height);
-        attr(r,"Quality","custom");attr(r,"Fullscreen",s.fullscreen?1:0);attr(r,"Borderless",0);
-        attr(r,"VSync",s.vsync?1:0);attr(r,"RefreshRate",60);attr(r,"ShowFPS",s.showFps?1:0);
+        attr(r,"Quality","custom");attr(r,"QualityEditor","editor_ps3");
+        attr(r,"MSAALevel",0);attr(r,"AlphaToCoverage",0);attr(r,"SSAOLevel",s.quality>=3?2:s.quality>=2?1:0);attr(r,"SDSM",0);
+        attr(r,"Fullscreen",s.fullscreen?1:0);attr(r,"Borderless",0);
+        attr(r,"UseD3D11",0);attr(r,"D3D11MultithreadedRendering",0);
+        attr(r,"WidescreenLetterbox",0);attr(r,"UseWidescreenFOV",1);attr(r,"FOVScaleFactor",1);
+        attr(r,"EnableSubResolution",0);attr(r,"SubResolutionX",Math.max(640,(s.width*3)/4));attr(r,"SubResolutionY",Math.max(360,(s.height*3)/4));
+        attr(r,"VSync",s.vsync?1:0);attr(r,"RefreshRate",60);attr(r,"GPUMaxBufferedFrames",1);attr(r,"ShowFPS",s.showFps?1:0);
+        attr(r,"Brightness",1);attr(r,"Contrast",1);attr(r,"GammaRamp",1);attr(r,"AllowAsynchShaderLoading",1);
         Element c=child(r,"CustomQuality");if(c==null){c=d.createElement("CustomQuality");r.appendChild(c);}
         Element q=null;org.w3c.dom.NodeList nodes=c.getElementsByTagName("quality");
         for(int i=0;i<nodes.getLength();i++){Element e=(Element)nodes.item(i);if("custom".equals(e.getAttribute("id"))){q=e;break;}}
@@ -76,6 +82,7 @@ final class GamerProfile {
         String[] names={"EnvironmentQuality","AntiPortalQuality","PortalQuality","PostFxQuality","TextureQuality","TextureResolutionQuality","WaterQuality","DepthPassQuality","VegetationQuality","TerrainQuality","GeometryQuality","AmbientQuality","DeferredAmbientQuality","ShadowQuality"};
         for(int i=0;i<names.length;i++)attr(q,names[i],level[i]);
         attr(q,"Hdr",s.quality>=3?1:0);attr(q,"HdrFP32",s.quality>=4?1:0);attr(q,"ReflectionHdr",s.quality>=4?1:0);
+        attr(q,"EditorQuality","");attr(q,"EnableVertexBinding",1);
         File parent=file.getAbsoluteFile().getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())throw new java.io.IOException("Cannot create "+parent);
         File tmp=new File(parent,file.getName()+".tmp");
         try(FileOutputStream out=new FileOutputStream(tmp)){
