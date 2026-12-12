@@ -869,7 +869,7 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
         return Err(PeError::InvalidImageLayout);
     }
     let directory_count = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET - 4)? as usize;
-    if directory_count <= EXPORT_DIRECTORY_INDEX {
+    if directory_count == 0 {
         return Ok(Vec::new());
     }
     let export_rva = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET)?;
