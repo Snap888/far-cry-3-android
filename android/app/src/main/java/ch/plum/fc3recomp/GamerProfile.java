@@ -22,11 +22,11 @@ import org.w3c.dom.Element;
 final class GamerProfile {
     static final String[] QUALITY_VALUES={"low","medium","high","veryhigh","ultra"};
     static final class Settings {
-        int width=1280,height=720;
+        int width=640,height=360;
         final Map<String,String> values=new LinkedHashMap<>();
         Settings(){
             for(String item:RENDER_DEFAULTS){int eq=item.indexOf('=');values.put(item.substring(0,eq),item.substring(eq+1));}
-            for(String key:QUALITY_FIELDS)values.put(key,"medium");
+            for(String key:QUALITY_FIELDS)values.put(key,"low");
             values.put("Hdr","1");values.put("HdrFP32","0");values.put("ReflectionHdr","0");
         }
         String get(String key,String fallback){return values.containsKey(key)?values.get(key):fallback;}
@@ -38,7 +38,7 @@ final class GamerProfile {
     private static final String[] RENDER_DEFAULTS={
         "MSAALevel=0","AlphaToCoverage=0","SSAOLevel=1","SDSM=0","Fullscreen=1","Borderless=0",
         "UseD3D11=0","D3D11MultithreadedRendering=0","WidescreenLetterbox=0","UseWidescreenFOV=1","FOVScaleFactor=1",
-        "EnableSubResolution=0","SubResolutionX=960","SubResolutionY=540","VSync=0","RefreshRate=60",
+        "EnableSubResolution=0","SubResolutionX=480","SubResolutionY=270","VSync=0","RefreshRate=60",
         "DisableMip0Loading=0","GPUMaxBufferedFrames=1","ShowFPS=0","Brightness=1","Contrast=1","GammaRamp=1","AllowAsynchShaderLoading=1"
     };
     private GamerProfile(){}
@@ -54,11 +54,11 @@ final class GamerProfile {
         Settings s=new Settings();if(!file.isFile())return s;
         try{
             Document d=parse(file);Element r=child(d.getDocumentElement(),"RenderProfile");if(r==null)return s;
-            s.width=integer(r,"ResolutionX",1280);s.height=integer(r,"ResolutionY",720);
+            s.width=integer(r,"ResolutionX",640);s.height=integer(r,"ResolutionY",360);
             for(String item:RENDER_DEFAULTS){int eq=item.indexOf('=');String k=item.substring(0,eq);s.put(k,r.hasAttribute(k)?r.getAttribute(k):item.substring(eq+1));}
             Element c=child(r,"CustomQuality");
             if(c!=null){Element q=null;org.w3c.dom.NodeList ns=c.getElementsByTagName("quality");for(int i=0;i<ns.getLength();i++){Element x=(Element)ns.item(i);if("custom".equalsIgnoreCase(x.getAttribute("id"))){q=x;break;}}if(q==null&&ns.getLength()>0)q=(Element)ns.item(0);
-                if(q!=null){for(String k:QUALITY_FIELDS)s.put(k,q.hasAttribute(k)?q.getAttribute(k):"medium");s.put("Hdr",q.getAttribute("Hdr").isEmpty()?"1":q.getAttribute("Hdr"));s.put("HdrFP32",q.getAttribute("HdrFP32").isEmpty()?"0":q.getAttribute("HdrFP32"));s.put("ReflectionHdr",q.getAttribute("ReflectionHdr").isEmpty()?"0":q.getAttribute("ReflectionHdr"));}
+                if(q!=null){for(String k:QUALITY_FIELDS)s.put(k,q.hasAttribute(k)?q.getAttribute(k):"low");s.put("Hdr",q.getAttribute("Hdr").isEmpty()?"1":q.getAttribute("Hdr"));s.put("HdrFP32",q.getAttribute("HdrFP32").isEmpty()?"0":q.getAttribute("HdrFP32"));s.put("ReflectionHdr",q.getAttribute("ReflectionHdr").isEmpty()?"0":q.getAttribute("ReflectionHdr"));}
             }
             String[] wh=normalize(s.width,s.height,resolutions(a)).split("x");s.width=Integer.parseInt(wh[0]);s.height=Integer.parseInt(wh[1]);
         }catch(Exception e){android.util.Log.e("FC3Recomp","GAMERPROFILE_LOAD_FAILED",e);}
