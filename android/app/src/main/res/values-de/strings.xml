@@ -106,6 +106,8 @@
     <string name="graphics_resolution">Interne Renderauflösung</string>
     <string name="graphics_quality">Grafikqualität</string>
     <string name="graphics_quality_levels">Niedrig|Mittel|Hoch|Sehr hoch|Maximum|Benutzerdefiniert</string>
+    <string name="graphics_quality_levels_basic">Niedrig|Mittel|Hoch|Sehr hoch|Maximum</string>
+    <string name="graphics_quality_levels_overall">Niedrig|Mittel|Hoch|Sehr hoch|Maximum|Benutzerdefiniert</string>
     <string name="graphics_vsync">Vertikale Synchronisierung</string>
     <string name="graphics_fullscreen">Vollbild</string>
     <string name="graphics_window_mode">Fenstermodus</string>
