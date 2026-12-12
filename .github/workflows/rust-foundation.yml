@@ -1,0 +1,52 @@
+name: Rust foundation
+
+on:
+  push:
+    branches: [rust]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "jit/**"
+      - "rust/**"
+      - ".github/workflows/rust-foundation.yml"
+  pull_request:
+    branches: [rust]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "jit/**"
+      - "rust/**"
+      - ".github/workflows/rust-foundation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-foundation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  host:
+    name: Host Rust checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+      - name: Format ABI crate
+        run: cargo fmt --manifest-path rust/crates/abi/Cargo.toml -- --check
+      - name: Test ABI crate
+        run: cargo test -p fc3-abi
+      - name: Check existing JIT
+        run: cargo check -p ac-jit
+      - name: Lint ABI crate
+        run: cargo clippy -p fc3-abi --all-targets -- -D warnings
