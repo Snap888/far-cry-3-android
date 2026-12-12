@@ -2,10 +2,30 @@
 #include "../util/log/log.h"
 
 #include <algorithm>
+#include <atomic>
 
 namespace dxvk {
 
+namespace {
+std::atomic<uint64_t> g_frameGenAttempts{0};
+std::atomic<uint64_t> g_frameGenGenerated{0};
+std::atomic<uint64_t> g_frameGenPrimed{0};
+std::atomic<uint64_t> g_frameGenUnsupported{0};
+std::atomic<uint32_t> g_frameGenState{0}; // 0 idle/off, 1 priming, 2 active, 3 unsupported
+}
+
+extern "C" void dxvkFrameGenGetStats(
+    uint64_t* attempts, uint64_t* generated, uint64_t* primed,
+    uint64_t* unsupported, uint32_t* state) {
+  if (attempts) *attempts = g_frameGenAttempts.load(std::memory_order_relaxed);
+  if (generated) *generated = g_frameGenGenerated.load(std::memory_order_relaxed);
+  if (primed) *primed = g_frameGenPrimed.load(std::memory_order_relaxed);
+  if (unsupported) *unsupported = g_frameGenUnsupported.load(std::memory_order_relaxed);
+  if (state) *state = g_frameGenState.load(std::memory_order_relaxed);
+}
+
 void DxvkFrameGenRuntime::reset() {
+  g_frameGenState.store(0, std::memory_order_relaxed);
   m_historyValid = false;
   m_unavailable = false;
   m_device = nullptr;
@@ -193,6 +213,8 @@ bool DxvkFrameGenRuntime::prepareFrame(
   if (context == nullptr || device == nullptr || currentImage == nullptr || currentView == nullptr)
     return false;
 
+  g_frameGenAttempts.fetch_add(1, std::memory_order_relaxed);
+
   const DxvkImageCreateInfo& source = currentImage->info();
   const bool matches = m_device == device
     && m_extent.width == source.extent.width
@@ -218,6 +240,8 @@ bool DxvkFrameGenRuntime::prepareFrame(
         m_extent = source.extent;
         m_sourceFormat = source.format;
         m_unavailable = true;
+        g_frameGenUnsupported.fetch_add(1, std::memory_order_relaxed);
+        g_frameGenState.store(3, std::memory_order_relaxed);
         Logger::warn("FC3 FrameGen: unsupported image/device configuration; partial resources released, disabled until swap-chain reset");
         return false;
       }
@@ -228,6 +252,8 @@ bool DxvkFrameGenRuntime::prepareFrame(
       m_extent = source.extent;
       m_sourceFormat = source.format;
       m_unavailable = true;
+      g_frameGenUnsupported.fetch_add(1, std::memory_order_relaxed);
+      g_frameGenState.store(3, std::memory_order_relaxed);
       return false;
     } catch (...) {
       Logger::warn("FC3 FrameGen: resource creation failed with an unknown error");
@@ -236,6 +262,8 @@ bool DxvkFrameGenRuntime::prepareFrame(
       m_extent = source.extent;
       m_sourceFormat = source.format;
       m_unavailable = true;
+      g_frameGenUnsupported.fetch_add(1, std::memory_order_relaxed);
+      g_frameGenState.store(3, std::memory_order_relaxed);
       return false;
     }
   }
@@ -246,6 +274,8 @@ bool DxvkFrameGenRuntime::prepareFrame(
     context->copyImage(m_historyImage, subresource, offset,
                        currentImage, subresource, offset, source.extent);
     m_historyValid = true;
+    g_frameGenPrimed.fetch_add(1, std::memory_order_relaxed);
+    g_frameGenState.store(1, std::memory_order_relaxed);
     return false;
   }
 
@@ -275,6 +305,8 @@ bool DxvkFrameGenRuntime::prepareFrame(
   // Keep history in the same DXVK command stream, after all reads of the old frame.
   context->copyImage(m_historyImage, subresource, offset,
                      currentImage, subresource, offset, source.extent);
+  g_frameGenGenerated.fetch_add(1, std::memory_order_relaxed);
+  g_frameGenState.store(2, std::memory_order_relaxed);
   return true;
 }
 
