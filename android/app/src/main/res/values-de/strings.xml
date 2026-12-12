@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Abbrechen</string>
     <string name="overlay_exit_confirm">Beenden</string>
     <string name="btn_graphics">GRAFIK</string>
-    <string name="graphics_info">Legen Sie die interne Renderauflösung fest und bearbeiten Sie jede Grafikoption einzeln. Änderungen werden in GamerProfile.xml gespeichert und beim nächsten Spielstart übernommen.</string>
+    <string name="graphics_info">Grafikoptionen. Änderungen werden gespeichert und beim nächsten Spielstart übernommen.</string>
     <string name="graphics_resolution">Interne Renderauflösung</string>
     <string name="graphics_quality">Grafikqualität</string>
     <string name="graphics_quality_levels">Niedrig|Mittel|Hoch|Sehr hoch|Maximum</string>
