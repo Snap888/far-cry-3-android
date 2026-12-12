@@ -57,17 +57,22 @@ Branch: `rust`, based on `mod_2`.
 - Added a mapped-image import parser to `fc3-pe-loader` with bounded descriptor/thunk traversal, bounded DLL/symbol strings, name and ordinal decoding, and IAT range validation.
 - Added `fc3_rust_pe_bind_mapped_imports` FFI. Rust enumerates import symbols and IAT addresses; the existing C resolver still resolves shim addresses, reports missing implementations, and writes the IAT.
 - In Rust VM opt-in builds, both the main executable and lifted DLLs now use the Rust mapped-image import parser; the legacy C import walker remains the default-build fallback.
+- Added a Rust PE32 image mapper that zeroes image gaps/virtual tails and copies headers plus raw-backed section data with checked file and image bounds. Both the main EXE and lifted DLLs use it in Rust VM mode; C mapping remains the default-build fallback.
+- Added bounded PE32 HIGHLOW relocation processing and routed lifted DLL relocation application through Rust in Rust VM mode.
+- Added TLS directory parsing with checked template/index/callback addresses, a 256-callback limit and required terminator. Rust supplies TLS metadata to C and enumerates callbacks through a C callback after releasing the mapped-image borrow.
+- Hardened TLS block allocation against reversed template ranges, integer overflow and zero-length memory operations.
+- Fixed a literal escaped newline in `tools/build_android_so.sh` that prevented the opt-in Android Rust build path from running correctly. Added `sh -n` validation to CI.
 
 ### Compatibility and safety boundary
-- Rust VM is experimental and opt-in; default runtime behavior remains C.
+- Rust VM and Rust PE loader are experimental and opt-in; default runtime behavior remains C.
 - The C guest arena remains the source of the actual 4 GiB host mapping. Rust callbacks must not re-enter `tm_vm_*`; the Rust VM mutex serializes VM metadata operations.
 - The C host commit/zero/release callbacks run under the Rust VM lock. They do not acquire a second VM lock.
-- No Android APK was built and no on-device game session has exercised the Rust VM backend. Static archive compilation and C syntax/ABI checks do not prove the final shared-library link or gameplay parity.
-- C heap, PE loader, import binding, TLS, threads, handles and Win32/FC3 shims remain on their existing C implementations.
+- No Android APK was built and no on-device game session has exercised the Rust VM backend. CI links the Rust static archive into a probe shared object and compiles the Rust-enabled C loader paths, but the full DXVK/recomp shared library and APK have not yet been built.
+- C heap, import symbol resolution/shim registry, TLS block allocation, threads, handles and Win32/FC3 shims remain on their existing C implementations. Rust now validates and maps PE images, applies lifted-DLL base relocations, enumerates imports and validates TLS metadata/callback arrays.
 - No user-facing strings were added; localization packages did not need changes.
 
 ### Validation
-- CI run [#48989487801](https://github.com/Snap888/far-cry-3-android/actions/runs/48989487801) passed: workspace tests (including VM allocation/query/release and mapped PE import callback tests), JIT and all Rust crates for Android ARM64, Rust VM/PE static archive build, Android NDK shared-object link probe referencing VM, PE validation and mapped-import FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, C syntax checks of `mem.c` and `loader.c` Rust paths, and strict Clippy.
+- CI run [#49017236040](https://github.com/Snap888/far-cry-3-android/actions/runs/49017236040) passed: workspace tests (including mapped PE section mapping, relocations, TLS metadata and callback traversal, plus VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c`, Android build-script shell syntax validation, and strict Clippy.
 - The CMake integration and full `libfc3recomp.so` build with `FC3_RUST_VM=ON` have not yet been run because they require the full DXVK/game recomp build inputs.
 - An APK build and on-device gameplay smoke test remain pending.
 
@@ -75,4 +80,4 @@ Branch: `rust`, based on `mod_2`.
 1. Run the full Android CMake/Ninja build with `RUST_VM=1` and verify the final `libfc3recomp.so` links into the app package.
 2. Build an APK with the Rust VM opt-in and test fixed-address image allocation, heap allocations, decommit/recommit zeroing, query/protect, release/reuse, and concurrent guest threads on device.
 3. Keep the C fallback until those tests pass; then decide whether to enable Rust VM by default.
-4. Port PE image mapping/relocations and TLS into Rust while preserving the C shim resolver and missing-import diagnostics.
+4. Port PE export enumeration/forwarder handling and TLS per-thread block allocation into Rust while preserving the C shim resolver and missing-import diagnostics.
