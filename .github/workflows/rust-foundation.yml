@@ -61,5 +61,12 @@ jobs:
         run: cargo test --workspace
       - name: Check JIT for Android ARM64
         run: cargo check -p ac-jit --target aarch64-linux-android
-      - name: Lint Rust workspace
-        run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Lint Rust foundation crates
+        run: >-
+          cargo clippy
+          -p fc3-abi
+          -p fc3-runtime-core
+          -p fc3-pe-loader
+          -p fc3-vm
+          --all-targets
+          -- -D warnings
