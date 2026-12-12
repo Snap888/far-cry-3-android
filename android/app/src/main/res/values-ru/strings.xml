@@ -101,4 +101,6 @@
     <string name="overlay_exit_confirm_message">Игра и приложение будут закрыты. Продолжить?</string>
     <string name="overlay_exit_cancel">Отмена</string>
     <string name="overlay_exit_confirm">Выйти</string>
+    <string name="set_framegen">Генерация кадров</string>
+    <string name="set_framegen_vals">Выкл.|2× (экспериментально)</string>
 </resources>
