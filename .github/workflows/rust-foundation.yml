@@ -88,8 +88,14 @@ jobs:
         run: cargo build -p fc3-vm --release --target aarch64-linux-android
       - name: Install Android NDK for native link test
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "ndk;27.3.13750724"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/16.0/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -path '*/bin/sdkmanager' -type f | sort -V | tail -n 1)"
+          fi
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses
+          "$SDKMANAGER" "ndk;27.3.13750724"
       - name: Link Rust VM static archive with C host callbacks
         run: bash tools/check_rust_vm_link.sh
       - name: Verify C and Rust CPU ABI layout
