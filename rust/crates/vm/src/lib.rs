@@ -904,8 +904,9 @@ mod ffi_tests {
         assert_eq!(info.size_of_headers, 0x200);
         assert_eq!(info.section_count, 1);
 
+        let mut invalid_info = MaybeUninit::<Fc3PeImageInfo>::uninit();
         assert_eq!(
-            unsafe { fc3_rust_pe_validate(file.as_ptr(), 2, info as *const _ as *mut _) },
+            unsafe { fc3_rust_pe_validate(file.as_ptr(), 2, invalid_info.as_mut_ptr()) },
             0
         );
     }
