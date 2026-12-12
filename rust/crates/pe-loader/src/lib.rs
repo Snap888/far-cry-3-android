@@ -50,11 +50,19 @@ pub fn map_pe32_image(file: &[u8], mapped: &mut [u8]) -> Result<Pe32Image, PeErr
             section.raw_size.min(section.virtual_size)
         };
         let raw_start = section.raw_offset as usize;
-        let raw_end = raw_start.checked_add(copy_size as usize).ok_or(PeError::IntegerOverflow)?;
+        let raw_end = raw_start
+            .checked_add(copy_size as usize)
+            .ok_or(PeError::IntegerOverflow)?;
         let image_start = section.virtual_address as usize;
-        let image_end = image_start.checked_add(copy_size as usize).ok_or(PeError::IntegerOverflow)?;
-        let source = file.get(raw_start..raw_end).ok_or(PeError::RvaNotFileBacked(section.virtual_address))?;
-        let destination = mapped.get_mut(image_start..image_end).ok_or(PeError::InvalidImageLayout)?;
+        let image_end = image_start
+            .checked_add(copy_size as usize)
+            .ok_or(PeError::IntegerOverflow)?;
+        let source = file
+            .get(raw_start..raw_end)
+            .ok_or(PeError::RvaNotFileBacked(section.virtual_address))?;
+        let destination = mapped
+            .get_mut(image_start..image_end)
+            .ok_or(PeError::InvalidImageLayout)?;
         destination.copy_from_slice(source);
     }
     Ok(image)
@@ -784,7 +792,10 @@ mod tests {
         assert_eq!(&mapped[..2], b"MZ");
         assert_eq!(&mapped[0x1000..0x1004], b"CODE");
         assert_eq!(&mapped[0x1004..0x1010], &[0; 12]);
-        assert_eq!(map_pe32_image(&file, &mut vec![0u8; 0x1000]).unwrap_err(), PeError::InvalidImageLayout);
+        assert_eq!(
+            map_pe32_image(&file, &mut vec![0u8; 0x1000]).unwrap_err(),
+            PeError::InvalidImageLayout
+        );
     }
 
     #[test]

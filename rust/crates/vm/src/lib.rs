@@ -718,8 +718,12 @@ pub unsafe extern "C" fn fc3_rust_pe_map_image(
     mapped: *mut u8,
     mapped_len: usize,
 ) -> i32 {
-    if file.is_null() || mapped.is_null() || file_len == 0 || mapped_len == 0
-        || file_len > isize::MAX as usize || mapped_len > isize::MAX as usize
+    if file.is_null()
+        || mapped.is_null()
+        || file_len == 0
+        || mapped_len == 0
+        || file_len > isize::MAX as usize
+        || mapped_len > isize::MAX as usize
     {
         return -1;
     }
