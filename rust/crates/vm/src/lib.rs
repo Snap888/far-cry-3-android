@@ -793,6 +793,70 @@ pub unsafe extern "C" fn fc3_rust_pe_for_each_export(
     count
 }
 
+/// Initialize a guest TLS block using the shared Rust guest-memory facade.
+///
+/// # Safety
+/// image must reference image_len readable bytes; guest_mapping must be the stable
+/// writable base of the complete guest mapping. The caller must serialize guest access.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_initialize_tls_block(
+    image: *const u8,
+    image_len: usize,
+    guest_mapping: *mut u8,
+    mapped_len: u64,
+    block_address: u32,
+) -> i32 {
+    if image.is_null()
+        || guest_mapping.is_null()
+        || image_len == 0
+        || image_len > isize::MAX as usize
+    {
+        return -1;
+    }
+    let tls = {
+        let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
+        match fc3_pe_loader::parse_mapped_tls(bytes) {
+            Ok(Some(info)) => info,
+            Ok(None) => return 0,
+            Err(_) => return -1,
+        }
+    };
+    let Some(template_size) = tls.template_end.checked_sub(tls.template_start) else {
+        return -1;
+    };
+    let Some(total_size) = template_size.checked_add(tls.zero_fill) else {
+        return -1;
+    };
+    if block_address.checked_add(total_size).is_none() {
+        return -1;
+    }
+    let Ok(mut memory) = (unsafe {
+        fc3_runtime_core::GuestMemory::from_raw_parts(guest_mapping, mapped_len)
+    }) else {
+        return -1;
+    };
+    let template = if template_size == 0 {
+        Vec::new()
+    } else {
+        let Ok(bytes) = memory.read_bytes(GuestAddr(tls.template_start), template_size) else {
+            return -1;
+        };
+        bytes.to_vec()
+    };
+    if memory
+        .write_bytes(GuestAddr(block_address), &template)
+        .is_err()
+        || memory
+            .fill(GuestAddr(block_address.wrapping_add(template_size)), tls.zero_fill, 0)
+            .is_err()
+        || (tls.index_address != 0
+            && memory.write_u32(GuestAddr(tls.index_address), 0).is_err())
+    {
+        return -1;
+    }
+    1
+}
+
 /// Read and validate TLS metadata from an already-mapped PE32 image.
 ///
 /// # Safety
