@@ -58,6 +58,7 @@ typedef struct {
     uint32_t base_address, allocation_base, allocation_protect;
     uint32_t region_size, state, protect, kind;
 } tm_rust_vm_mbi;
+_Static_assert(sizeof(tm_rust_vm_mbi) == 28, "Rust VM MBI ABI size");
 
 extern uint32_t fc3_rust_vm_alloc(uint32_t, uint32_t, uint32_t, uint32_t);
 extern int fc3_rust_vm_free(uint32_t, uint32_t, uint32_t);
