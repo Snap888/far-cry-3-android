@@ -71,6 +71,10 @@ void main() {
     ivec2 coarse = bestMotion;
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
+            // The coarse winner is already represented in bestError. Counting it
+            // again would make bestError == secondBestError and force confidence to 0.
+            if (x == 0 && y == 0)
+                continue;
             ivec2 motion = coarse + ivec2(x, y);
             float error = blockError(origin, motion);
             if (error < bestError) {
