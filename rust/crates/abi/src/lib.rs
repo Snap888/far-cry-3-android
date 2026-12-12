@@ -25,7 +25,9 @@ impl GuestAddr {
     pub const SHIM_START: u32 = 0xFFE0_0000;
 
     #[inline]
-    pub const fn is_null(self) -> bool { self.0 == 0 }
+    pub const fn is_null(self) -> bool {
+        self.0 == 0
+    }
 
     #[inline]
     pub const fn checked_add(self, bytes: u32) -> Option<Self> {
@@ -37,9 +39,14 @@ impl GuestAddr {
 
     #[inline]
     pub const fn checked_range(self, len: u32) -> Option<GuestRange> {
-        if len == 0 { return None; }
+        if len == 0 {
+            return None;
+        }
         match self.0.checked_add(len) {
-            Some(end) => Some(GuestRange { start: self, end: Self(end) }),
+            Some(end) => Some(GuestRange {
+                start: self,
+                end: Self(end),
+            }),
             None => None,
         }
     }
@@ -55,7 +62,9 @@ pub struct GuestRange {
 
 impl GuestRange {
     #[inline]
-    pub const fn len(self) -> u32 { self.end.0 - self.start.0 }
+    pub const fn len(self) -> u32 {
+        self.end.0 - self.start.0
+    }
 
     #[inline]
     pub const fn contains(self, addr: GuestAddr) -> bool {
@@ -94,7 +103,9 @@ impl GuestCallFrame {
     pub const ARGUMENT_BYTES: u32 = 4;
 
     pub const fn argument_address(self, index: u32) -> Option<GuestAddr> {
-        if index >= self.argument_count { return None; }
+        if index >= self.argument_count {
+            return None;
+        }
         let arg_offset = match index.checked_mul(Self::ARGUMENT_BYTES) {
             Some(value) => value,
             None => return None,
@@ -137,7 +148,10 @@ mod tests {
 
     #[test]
     fn call_frame_uses_x86_dword_arguments() {
-        let frame = GuestCallFrame { stack: GuestAddr(0x8000), argument_count: 3 };
+        let frame = GuestCallFrame {
+            stack: GuestAddr(0x8000),
+            argument_count: 3,
+        };
         assert_eq!(frame.argument_address(0), Some(GuestAddr(0x8004)));
         assert_eq!(frame.argument_address(2), Some(GuestAddr(0x800C)));
         assert_eq!(frame.argument_address(3), None);
@@ -146,7 +160,10 @@ mod tests {
 
     #[test]
     fn call_frame_detects_stack_overflow() {
-        let frame = GuestCallFrame { stack: GuestAddr(u32::MAX - 2), argument_count: 1 };
+        let frame = GuestCallFrame {
+            stack: GuestAddr(u32::MAX - 2),
+            argument_count: 1,
+        };
         assert_eq!(frame.argument_address(0), None);
         assert_eq!(frame.stdcall_pop_bytes(), Some(8));
     }
