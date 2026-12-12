@@ -910,15 +910,20 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
     table_range(names_rva, name_count, 4)?;
     table_range(ordinals_rva, name_count, 2)?;
 
-    let mut names = vec![None; function_count as usize];
+    if (function_count != 0 && functions_rva == 0)
+        || (name_count != 0 && (names_rva == 0 || ordinals_rva == 0))
+    {
+        return Err(PeError::InvalidExportDirectory);
+    }
+    let mut names = vec![Vec::<Vec<u8>>::new(); function_count as usize];
     for index in 0..name_count {
         let name_rva = mapped_u32(image, size_of_image, names_rva + index * 4)?;
         let function_index = mapped_u16(image, size_of_image, ordinals_rva + index * 2)? as u32;
-        if function_index >= function_count || names[function_index as usize].is_some() {
+        if function_index >= function_count {
             return Err(PeError::InvalidExportDirectory);
         }
-        names[function_index as usize] =
-            Some(mapped_c_string(image, size_of_image, name_rva, 4096)?.to_vec());
+        names[function_index as usize]
+            .push(mapped_c_string(image, size_of_image, name_rva, 4096)?.to_vec());
     }
 
     let mut exports = Vec::new();
@@ -930,6 +935,9 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
         let ordinal = base_ordinal
             .checked_add(index)
             .ok_or(PeError::IntegerOverflow)?;
+        if ordinal > u16::MAX as u32 {
+            return Err(PeError::InvalidExportDirectory);
+        }
         let forwarder = if address_rva >= export_rva && address_rva < export_end {
             let remaining = (export_end - address_rva) as usize;
             let forwarder =
@@ -941,12 +949,24 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
             }
             None
         };
-        exports.push(PeExportSymbol {
-            ordinal,
-            name: names[index as usize].take(),
-            address_rva,
-            forwarder,
-        });
+        let mut aliases = std::mem::take(&mut names[index as usize]);
+        if aliases.is_empty() {
+            exports.push(PeExportSymbol {
+                ordinal,
+                name: None,
+                address_rva,
+                forwarder,
+            });
+        } else {
+            for name in aliases.drain(..) {
+                exports.push(PeExportSymbol {
+                    ordinal,
+                    name: Some(name),
+                    address_rva,
+                    forwarder: forwarder.clone(),
+                });
+            }
+        }
     }
     Ok(exports)
 }
