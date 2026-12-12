@@ -28,8 +28,9 @@ static AOT_BUNDLE_PTR: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
 static AOT_BUNDLE_LEN: AtomicUsize = AtomicUsize::new(0);
 
 /* Low-overhead per-thread Lazy-JIT sampler. One guest dispatch in 256 is timed with
- * CLOCK_THREAD_CPUTIME_ID; samples are grouped by guest function VA. */
-const JIT_PROFILE_SLOTS: usize = 64;
+ * CLOCK_THREAD_CPUTIME_ID; samples are grouped by guest function VA. Timings are
+ * inclusive: a guest function's measured interval includes nested guest calls. */
+const JIT_PROFILE_SLOTS: usize = 256;
 const JIT_PROFILE_MASK: u64 = 255;
 
 #[derive(Clone, Copy)]
@@ -60,20 +61,28 @@ fn jit_profile_enabled() -> bool {
 fn jit_profile_record(va: u32, elapsed_ns: u64) {
     JIT_PROFILE_STATE.with(|state| {
         let mut state = state.borrow_mut();
-        let start = (va.wrapping_mul(0x9E37_79B1) >> 26) as usize;
+        let start = (va.wrapping_mul(0x9E37_79B1) >> 24) as usize;
+        let mut empty = None;
+        let mut least = 0usize;
         for probe in 0..JIT_PROFILE_SLOTS {
-            let slot = &mut state.slots[(start + probe) & (JIT_PROFILE_SLOTS - 1)];
+            let index = (start + probe) & (JIT_PROFILE_SLOTS - 1);
+            let slot = &mut state.slots[index];
             if slot.va == va {
                 slot.samples = slot.samples.saturating_add(1);
                 slot.total_ns = slot.total_ns.saturating_add(elapsed_ns);
                 return;
             }
             if slot.va == 0 {
-                slot.va = va;
-                slot.samples = 1;
-                slot.total_ns = elapsed_ns;
-                return;
+                empty = Some(index);
+                break;
             }
+            if state.slots[index].total_ns < state.slots[least].total_ns {
+                least = index;
+            }
+        }
+        let index = empty.unwrap_or(least);
+        if empty.is_some() || elapsed_ns > state.slots[index].total_ns {
+            state.slots[index] = JitProfileSlot { va, samples: 1, total_ns: elapsed_ns };
         }
     });
 }

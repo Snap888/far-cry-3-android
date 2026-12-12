@@ -163,7 +163,7 @@ static void after_present() {
                 if (count == 0) {
                     TM_INFO("Lazy JIT profile: no samples on the Present thread");
                 } else {
-                    TM_INFO("Lazy JIT hot guest functions (sample rate 1/256 dispatches):");
+                    TM_INFO("Lazy JIT hot guest functions (1/256 dispatches, inclusive thread CPU time):");
                     for (size_t i = 0; i < count; ++i) {
                         const double sampledMs = double(hot[i].total_ns) / 1e6;
                         const double averageUs = hot[i].samples ? double(hot[i].total_ns) / 1000.0 / hot[i].samples : 0.0;
