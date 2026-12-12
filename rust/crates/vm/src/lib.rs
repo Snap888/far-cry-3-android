@@ -461,10 +461,7 @@ impl GuestVm {
     }
 }
 
-fn page_range(
-    address: u32,
-    size: u32,
-) -> Result<(usize, usize), VmError<core::convert::Infallible>> {
+fn page_range<E>(address: u32, size: u32) -> Result<(usize, usize), VmError<E>> {
     if size == 0 {
         return Err(VmError::OutOfRange);
     }
