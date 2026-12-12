@@ -830,9 +830,9 @@ pub unsafe extern "C" fn fc3_rust_pe_initialize_tls_block(
     if block_address.checked_add(total_size).is_none() {
         return -1;
     }
-    let Ok(mut memory) = (unsafe {
-        fc3_runtime_core::GuestMemory::from_raw_parts(guest_mapping, mapped_len)
-    }) else {
+    let Ok(mut memory) =
+        (unsafe { fc3_runtime_core::GuestMemory::from_raw_parts(guest_mapping, mapped_len) })
+    else {
         return -1;
     };
     let template = if template_size == 0 {
@@ -847,10 +847,13 @@ pub unsafe extern "C" fn fc3_rust_pe_initialize_tls_block(
         .write_bytes(GuestAddr(block_address), &template)
         .is_err()
         || memory
-            .fill(GuestAddr(block_address.wrapping_add(template_size)), tls.zero_fill, 0)
+            .fill(
+                GuestAddr(block_address.wrapping_add(template_size)),
+                tls.zero_fill,
+                0,
+            )
             .is_err()
-        || (tls.index_address != 0
-            && memory.write_u32(GuestAddr(tls.index_address), 0).is_err())
+        || (tls.index_address != 0 && memory.write_u32(GuestAddr(tls.index_address), 0).is_err())
     {
         return -1;
     }
