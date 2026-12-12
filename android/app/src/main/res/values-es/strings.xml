@@ -155,4 +155,5 @@
     <string name="graphics_subresolution">Activar renderizado a menor resolución</string>
     <string name="graphics_subresolution_scale">Escala de resolución interna</string>
     <string name="graphics_fov_scale">Escala del campo de visión panorámico</string>
+    <string name="graphics_quality_levels_default">Predeterminado|Bajo|Medio|Alto|Muy alto|Ultra</string>
 </resources>
