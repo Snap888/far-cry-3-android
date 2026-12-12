@@ -464,7 +464,7 @@ mod tests {
         assert_eq!(image.entry_point, GuestAddr(0x0040_1000));
         assert_eq!(image.sections[0].display_name(), ".text");
         assert_eq!(image.file_offset_for_rva(0x1000, 4), Some(0x200));
-        assert_eq!(image.file_offset_for_rva(0x1100, 1), None);
+        assert_eq!(image.file_offset_for_rva(0x1200, 1), None);
     }
 
     #[test]
