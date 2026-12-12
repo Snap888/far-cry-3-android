@@ -1,10 +1,7 @@
 //! Exact C-ABI layout matching `recomp_cpu_t` in `third_party/pcrecomp/runtime/recomp32/recomp_types.h`
 //! when built with `RECOMP_CPU_STRUCT` and `RECOMP_X87_WINDOW`. Zero copyrighted game bytes.
 
-use core::ffi::c_void;
-
 pub const RECOMP_X87_SLOTS: usize = 256;
-pub const ICALL_TRACE_SIZE: usize = 128;
 
 // Standard x86 EFLAGS bit positions (stored in `RecompCpu.c_flag_k` in Lazy JIT mode).
 pub const FLAG_CF: u32 = 1 << 0;
@@ -28,42 +25,9 @@ pub type AcJitFn = unsafe extern "C" fn(cpu: *mut RecompCpu, mem_base: usize) ->
 ///   0: eax, 1: ecx, 2: edx, 3: esp, 4: ebx, 5: esi, 6: edi, 7: ebp
 /// (NOT the standard x86 ModRM order eax,ecx,edx,ebx,esp,ebp,esi,edi!).
 /// We store GPR offsets via `GPR_OFFSETS[x86_idx]` so ModRM index 0..7 maps cleanly.
-#[repr(C, align(16))]
-pub struct RecompCpu {
-    pub c_eax: u32,
-    pub c_ecx: u32,
-    pub c_edx: u32,
-    pub c_esp: u32,
-    pub c_ebx: u32,
-    pub c_esi: u32,
-    pub c_edi: u32,
-    pub c_ebp: u32,
-    /// In Lazy JIT mode: packed x86 EFLAGS (`CF|PF|AF|ZF|SF|DF|OF`).
-    pub c_flag_k: u32,
-    /// In Lazy JIT mode: x87 FPU status word (`C0..C3`, TOP bits overlaid on read).
-    pub c_flag_a: u32,
-    pub c_flag_b: u32,
-    pub c_flag_cf: u32,
-    pub c_cur_func: u32,
-    pub c_fs_base: u32,
-    pub c_gs_base: u32,
-    pub c_mxcsr: u32,
-    pub c_icall_trace_idx: u32,
-    pub c_icall_count: u32,
-    pub c_backedges: u32,
-    pub c_fp_sp: i32,
-    pub c_fp_top: i32,
-    pub c_fpu_cw: u16,
-    pub _pad0: u16,
-    pub c_mm: [u64; 8],
-    pub _pad1: u64,
-    pub c_xmm: [[u8; 16]; 8],
-    pub c_icall_trace: [u32; ICALL_TRACE_SIZE],
-    pub c_icall_from: [u32; ICALL_TRACE_SIZE],
-    pub c_host: [*mut c_void; 4],
-    pub c_st_win: [f64; RECOMP_X87_SLOTS],
-    pub c_st_i64_win: [i64; RECOMP_X87_SLOTS],
-}
+pub use fc3_abi::RecompCpu;
+
+pub const RECOMP_X87_SLOTS: usize = 256;
 
 /// Byte offsets of the 8 x86 GPRs in standard ModRM index order:
 /// 0=EAX, 1=ECX, 2=EDX, 3=EBX, 4=ESP, 5=EBP, 6=ESI, 7=EDI.
