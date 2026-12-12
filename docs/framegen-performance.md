@@ -57,3 +57,22 @@ This adds four luma samples to non-static tiles, so its benefit depends on the
 fraction of the frame that remains unchanged; camera pans and animated foliage
 may reduce the gain. The confidence shortcut is intentionally conservative
 and must be checked for ghosting around moving objects and lighting changes.
+
+## Confidence-gated sparse motion search
+
+The broad motion-search pass now starts with nine radial candidates: zero motion,
+four cardinal offsets, and four diagonal offsets at the configured search radius.
+This reduces the common broad pass from 25 two-sample candidates to nine.
+The estimator computes a runner-up separation score and falls back to the original
+full 8 px grid whenever the sparse result has mean luma error above 0.035 or
+uniqueness below 0.12. Refinement and final confidence rejection remain unchanged.
+
+This is deliberately adaptive rather than a fixed quality reduction: clear matches
+use the sparse path, while ambiguous, high-error, or repetitive regions pay for the
+dense search. The thresholds are initial conservative tuning values, not universal
+optima. Validate on device with static scenes, slow and fast pans, foliage, thin
+geometry, repetitive textures, animated objects, and abrupt lighting changes.
+Compare GPU motion time as well as ghosting and vector stability. If the dense
+fallback triggers on most tiles, the optimization may provide little benefit; if
+it rarely triggers but produces artifacts, lower the uniqueness threshold or
+raise the photometric threshold to invoke dense search more often.
