@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Отмена</string>
     <string name="overlay_exit_confirm">Выйти</string>
     <string name="btn_graphics">ГРАФИКА</string>
-    <string name="graphics_info">Настройте внутреннее разрешение рендеринга игры и каждый графический параметр отдельно. Изменения сохраняются в GamerProfile.xml и применяются при следующем запуске игры.</string>
+    <string name="graphics_info">Параметры графики. Изменения сохраняются и применяются при следующем запуске игры.</string>
     <string name="graphics_resolution">Внутреннее разрешение рендеринга</string>
     <string name="graphics_quality">Качество графики</string>
     <string name="graphics_quality_levels">Низкие|Средние|Высокие|Очень высокие|Максимальные</string>
