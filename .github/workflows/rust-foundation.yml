@@ -45,6 +45,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+      - name: Validate Android build script syntax
+        run: sh -n tools/build_android_so.sh
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
