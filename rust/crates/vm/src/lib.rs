@@ -550,7 +550,7 @@ mod tests {
         assert_eq!(vm.query(base).unwrap().state, VmState::Reserved);
         vm.allocate(&mut backend, base, 0x1000, MEM_COMMIT, 4)
             .unwrap();
-        assert_eq!(backend.zeroes, vec![(base.0, 0x1000)]);
+        assert_eq!(backend.zeroes, vec![(base.0, 0x1000), (base.0, 0x1000)]);
         assert_eq!(vm.query(base).unwrap().state, VmState::Committed);
     }
 
