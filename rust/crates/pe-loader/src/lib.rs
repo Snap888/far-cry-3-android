@@ -645,7 +645,7 @@ pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
     if callbacks_address != 0 {
         let callbacks_rva = callbacks_address - image_base;
         let mut terminated = false;
-        for index in 0..MAX_TLS_CALLBACKS {
+        for index in 0..=MAX_TLS_CALLBACKS {
             let entry_rva = callbacks_rva
                 .checked_add(index.checked_mul(4).ok_or(PeError::IntegerOverflow)?)
                 .ok_or(PeError::IntegerOverflow)?;
@@ -653,6 +653,9 @@ pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
             if callback == 0 {
                 terminated = true;
                 break;
+            }
+            if index == MAX_TLS_CALLBACKS {
+                return Err(PeError::UnterminatedTlsCallbacks);
             }
             if callback < image_base || callback >= image_end {
                 return Err(PeError::InvalidTlsDirectory);
