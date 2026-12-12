@@ -393,8 +393,14 @@ final class Launcher {
             boolean initial=true;
             @Override public void onItemSelected(android.widget.AdapterView<?> parent,View view,int pos,long id){
                 if(initial){initial=false;return;}
-                if(key.equals("ResolutionX")){String[] wh=values[pos].split("x");graphicsDraft.width=Integer.parseInt(wh[0]);graphicsDraft.height=Integer.parseInt(wh[1]);}
-                else graphicsDraft.put(key,values[pos]);
+                if(key.equals("ResolutionX")){
+                    int oldW=graphicsDraft.width,oldH=graphicsDraft.height;
+                    int sx=graphicsDraft.number("SubResolutionX",oldW*3/4),sy=graphicsDraft.number("SubResolutionY",oldH*3/4);
+                    int scale=oldW>0?Math.max(50,Math.min(100,Math.round(100f*sx/oldW))):75;
+                    String[] wh=values[pos].split("x");graphicsDraft.width=Integer.parseInt(wh[0]);graphicsDraft.height=Integer.parseInt(wh[1]);
+                    graphicsDraft.put("SubResolutionX",String.valueOf(graphicsDraft.width*scale/100));
+                    graphicsDraft.put("SubResolutionY",String.valueOf(graphicsDraft.height*scale/100));
+                } else graphicsDraft.put(key,values[pos]);
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
         });
