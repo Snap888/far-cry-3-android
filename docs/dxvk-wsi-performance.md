@@ -41,3 +41,14 @@ On the Adreno 740 / Turnip Gen8 V37 device, compare before and after using the s
 4. Check for swapchain recreation loops, black frames, tearing, and pacing spikes.
 
 Expected code-level result: redundant buffer-geometry calls are eliminated. Actual FPS or latency gains require measurements on the device; this change does not claim a fixed performance improvement.
+
+
+## Non-blocking acquire timeout handling
+
+The speculative zero-timeout `vkAcquireNextImageKHR` after Present may legally
+return `VK_TIMEOUT` when no image is immediately available. DXVK's presenter
+uses `VK_NOT_READY` as its internal sentinel for "acquire on demand"; the
+Android patch now normalizes the expected timeout to that sentinel. The next
+application acquire then performs the regular blocking wait with its acquire
+semaphore. This is a correctness fix for the non-blocking pre-acquire path,
+not a forced frame drop or a change to FIFO/MAILBOX selection.
