@@ -46,9 +46,26 @@ final class GamerProfile {
         Point p=new Point();Display d=a.getWindowManager().getDefaultDisplay();d.getRealSize(p);
         int maxW=Math.max(p.x,p.y),maxH=Math.min(p.x,p.y),nativeW=Math.min(maxW,(maxH*16)/9);
         nativeW=(nativeW/2)*2;
-        java.util.TreeSet<String> out=new java.util.TreeSet<>((x,y)->Integer.compare(Integer.parseInt(x.split("x")[0]),Integer.parseInt(y.split("x")[0])));
-        for(int w=640;w<=nativeW;w+=160){int h=w*9/16;if(h>=360&&h<=maxH)out.add(w+"x"+h);}
-        out.add(nativeW+"x"+(nativeW*9/16));return out.toArray(new String[0]);
+        java.util.TreeSet<String> out=new java.util.TreeSet<>((x,y)->{
+            String[] a1=x.split("x"),a2=y.split("x");
+            int c=Integer.compare(Integer.parseInt(a1[0]),Integer.parseInt(a2[0]));
+            return c!=0?c:Integer.compare(Integer.parseInt(a1[1]),Integer.parseInt(a2[1]));
+        });
+        // Keep common PC aspect ratios. Far Cry 3 stores both dimensions in
+        // RenderProfile, so do not silently coerce a 4:3 profile (e.g. 800x600)
+        // into a 16:9 mode when opening or saving the graphics page.
+        int[][] ratios={{16,9},{16,10},{4,3}};
+        for(int[] ratio:ratios){
+            int limitW=Math.min(maxW,(maxH*ratio[0])/ratio[1]);
+            for(int w=640;w<=limitW;w+=160){
+                int h=w*ratio[1]/ratio[0];
+                if(h>=360&&h<=maxH)out.add(w+"x"+h);
+            }
+            int fitW=(limitW/ratio[0])*ratio[0];
+            int fitH=fitW*ratio[1]/ratio[0];
+            if(fitW>=640&&fitH>=360&&fitH<=maxH)out.add(fitW+"x"+fitH);
+        }
+        return out.toArray(new String[0]);
     }
     static Settings load(File file,Activity a){
         Settings s=new Settings();if(!file.isFile())return s;
@@ -65,7 +82,7 @@ final class GamerProfile {
         return s;
     }
     static void save(File file,Settings s)throws Exception{
-        if(s.width<640||s.height<360||s.width*9!=s.height*16)throw new java.io.IOException("Internal resolution must be 16:9 and at least 640x360");
+        if(s.width<640||s.height<360||!(s.width*9==s.height*16||s.width*10==s.height*16||s.width*3==s.height*4))throw new java.io.IOException("Internal resolution must use 16:9, 16:10 or 4:3 aspect ratio and be at least 640x360");
         Document d=file.isFile()?parse(file):DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
         Element root=d.getDocumentElement();
         if(root==null){
