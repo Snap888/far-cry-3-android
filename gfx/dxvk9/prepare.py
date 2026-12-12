@@ -48,7 +48,7 @@ replace("src/d3d9/d3d9_swapchain.h",
         '    Rc<DxvkContext>           m_context;\n',
         '    Rc<DxvkContext>           m_context;\n    DxvkFrameGenRuntime      m_frameGen;\n')
 replace("src/d3d9/d3d9_swapchain.cpp",
-        '  // Bump our frame id.\n  ++m_frameId;\n  for (uint32_t i = 0; i < SyncInterval || i < 1; i++) {',
+        '    // Bump our frame id.\n    ++m_frameId;\n\n    for (uint32_t i = 0; i < SyncInterval || i < 1; i++) {',
         '  const bool frameGenRequested = env::getEnvVar("FC3_FRAMEGEN") == "1" && SyncInterval <= 1;\n'
         '  const bool frameGenHasHistory = frameGenRequested && m_frameGen.hasHistoryFor(swapImage);\n'
         '  const uint32_t presentCount = frameGenHasHistory ? 2u : (SyncInterval > 0 ? SyncInterval : 1u);\n'
@@ -66,10 +66,10 @@ replace("src/d3d9/d3d9_swapchain.cpp",
         '      swapImageView, srcRect);',
         '      presentView, srcRect);')
 replace("src/d3d9/d3d9_swapchain.cpp",
-        '    if (i + 1 >= SyncInterval)\n      m_context->signal(m_frameLatencySignal, m_frameId);',
+        '      if (i + 1 >= SyncInterval)\n        m_context->signal(m_frameLatencySignal, m_frameId);',
         '    if (i + 1 >= presentCount)\n      m_context->signal(m_frameLatencySignal, m_frameId);')
 replace("src/d3d9/d3d9_swapchain.cpp",
-        '  CreateBackBuffers(m_presentParams.BackBufferCount);\n  return D3D_OK;\n}',
+        '    CreateBackBuffers(m_presentParams.BackBufferCount);\n\n    return D3D_OK;\n  }',
         '  CreateBackBuffers(m_presentParams.BackBufferCount);\n  m_frameGen.reset();\n  return D3D_OK;\n}')
 
 replace("src/util/util_bit.h", "#pragma once", "#pragma once\n#include <cstdint>")
