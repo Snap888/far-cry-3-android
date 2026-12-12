@@ -40,6 +40,14 @@ extern "C" int fc3_rust_pe_bind_mapped_imports(
 extern "C" int fc3_rust_pe_apply_relocations(
     std::uint8_t *, std::size_t, std::uint32_t, std::uint32_t);
 extern "C" int fc3_rust_pe_map_image(const std::uint8_t *, std::size_t, std::uint8_t *, std::size_t);
+struct Fc3PeTlsInfo {
+    std::uint32_t directory_rva, template_start, template_end;
+    std::uint32_t index_address, callbacks_address, zero_fill;
+};
+using Fc3TlsCallback = std::uint32_t (*)(std::uint32_t, void *);
+extern "C" int fc3_rust_pe_get_tls_info(const std::uint8_t *, std::size_t, Fc3PeTlsInfo *);
+extern "C" int fc3_rust_pe_for_each_tls_callback(const std::uint8_t *, std::size_t, Fc3TlsCallback, void *);
+extern "C" std::uint32_t noop_tls_callback(std::uint32_t, void *) { return 1; }
 
 extern "C" std::uint32_t noop_import_callback(
     const char *, const char *, std::uint16_t, std::uint32_t, std::uint32_t, void *) {
@@ -66,6 +74,15 @@ int fc3_rust_pe_relocation_link_probe() {
 extern "C" __attribute__((visibility("default")))
 int fc3_rust_pe_map_link_probe() {
     return fc3_rust_pe_map_image(nullptr, 0, nullptr, 0);
+}
+extern "C" __attribute__((visibility("default")))
+int fc3_rust_pe_tls_info_link_probe() {
+    Fc3PeTlsInfo info{};
+    return fc3_rust_pe_get_tls_info(nullptr, 0, &info);
+}
+extern "C" __attribute__((visibility("default")))
+int fc3_rust_pe_tls_callbacks_link_probe() {
+    return fc3_rust_pe_for_each_tls_callback(nullptr, 0, noop_tls_callback, nullptr);
 }
 EOF
 
