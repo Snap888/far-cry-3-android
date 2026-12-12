@@ -7,6 +7,7 @@ namespace dxvk {
 
 void DxvkFrameGenRuntime::reset() {
   m_historyValid = false;
+  m_unavailable = false;
   m_device = nullptr;
   m_extent = { 0, 0, 0 };
   m_sourceFormat = VK_FORMAT_UNDEFINED;
@@ -64,7 +65,9 @@ bool DxvkFrameGenRuntime::createResources(
   VkImageUsageFlags historyUsage = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
   if (device->adapter()->imageFormatProperties(
         source.format, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
-        historyUsage, 0, historyProperties) != VK_SUCCESS)
+        historyUsage, 0, historyProperties) != VK_SUCCESS
+   || source.extent.width > historyProperties.maxExtent.width
+   || source.extent.height > historyProperties.maxExtent.height)
     return false;
 
   const uint32_t tilesPerRow = (source.extent.width + 7u) / 8u;
@@ -197,18 +200,38 @@ bool DxvkFrameGenRuntime::prepareFrame(
     && m_sourceFormat == source.format
     && m_historyImage != nullptr && m_outputView != nullptr;
 
+  if (m_unavailable && m_device == device
+      && m_extent.width == source.extent.width
+      && m_extent.height == source.extent.height
+      && m_sourceFormat == source.format)
+    return false;
+
   if (!matches) {
     reset();
     try {
-      if (!createResources(device, currentImage))
+      if (!createResources(device, currentImage)) {
+        m_device = device;
+        m_extent = source.extent;
+        m_sourceFormat = source.format;
+        m_unavailable = true;
+        Logger::warn("FC3 FrameGen: unsupported image/device configuration; disabled until swap-chain reset");
         return false;
+      }
     } catch (const DxvkError& e) {
       Logger::warn(str::format("FC3 FrameGen: resource creation failed: ", e.message()));
       reset();
+      m_device = device;
+      m_extent = source.extent;
+      m_sourceFormat = source.format;
+      m_unavailable = true;
       return false;
     } catch (...) {
       Logger::warn("FC3 FrameGen: resource creation failed with an unknown error");
       reset();
+      m_device = device;
+      m_extent = source.extent;
+      m_sourceFormat = source.format;
+      m_unavailable = true;
       return false;
     }
   }
