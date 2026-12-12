@@ -892,10 +892,7 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
     let functions_rva = mapped_u32(image, size_of_image, export_rva + 28)?;
     let names_rva = mapped_u32(image, size_of_image, export_rva + 32)?;
     let ordinals_rva = mapped_u32(image, size_of_image, export_rva + 36)?;
-    if function_count > MAX_EXPORT_FUNCTIONS
-        || name_count > MAX_EXPORT_NAMES
-        || name_count > function_count
-    {
+    if function_count > MAX_EXPORT_FUNCTIONS || name_count > MAX_EXPORT_NAMES {
         return Err(PeError::InvalidExportDirectory);
     }
     let table_range = |rva: u32, count: u32, stride: u32| -> Result<(), PeError> {
