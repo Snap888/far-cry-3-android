@@ -20,9 +20,3 @@ cranelift-codegen = { version = "0.138", default-features = false, features = ["
 cranelift-frontend = "0.138"
 target-lexicon = "0.13"
 libc = "0.2"
-
-[profile.release]
-opt-level = 3
-lto = "thin"
-codegen-units = 1
-panic = "abort"
