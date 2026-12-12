@@ -155,4 +155,5 @@
     <string name="graphics_subresolution">Attiva rendering a risoluzione ridotta</string>
     <string name="graphics_subresolution_scale">Scala risoluzione interna</string>
     <string name="graphics_fov_scale">Scala campo visivo widescreen</string>
+    <string name="graphics_quality_levels_default">Predefinito|Bassa|Media|Alta|Molto alta|Ultra</string>
 </resources>
