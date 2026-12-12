@@ -728,7 +728,13 @@ pub unsafe extern "C" fn fc3_rust_pe_for_each_export(
     image_len: usize,
     image_base: u32,
     callback: Option<
-        extern "C" fn(u32, *const core::ffi::c_char, u32, *const core::ffi::c_char, *mut core::ffi::c_void) -> u32,
+        extern "C" fn(
+            u32,
+            *const core::ffi::c_char,
+            u32,
+            *const core::ffi::c_char,
+            *mut core::ffi::c_void,
+        ) -> u32,
     >,
     context: *mut core::ffi::c_void,
 ) -> i32 {
@@ -770,8 +776,12 @@ pub unsafe extern "C" fn fc3_rust_pe_for_each_export(
         let Some(address) = image_base.checked_add(export.address_rva) else {
             return -1;
         };
-        let name_ptr = name.as_ref().map_or(core::ptr::null(), |value| value.as_ptr());
-        let forwarder_ptr = forwarder.as_ref().map_or(core::ptr::null(), |value| value.as_ptr());
+        let name_ptr = name
+            .as_ref()
+            .map_or(core::ptr::null(), |value| value.as_ptr());
+        let forwarder_ptr = forwarder
+            .as_ref()
+            .map_or(core::ptr::null(), |value| value.as_ptr());
         if callback(export.ordinal, name_ptr, address, forwarder_ptr, context) == 0 {
             return -1;
         }
