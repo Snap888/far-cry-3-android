@@ -373,9 +373,6 @@ final class Launcher {
     private void addGraphicsSection(int label){
         TextView t=text(S.t(label),16,ACCENT,true);t.setPadding(dp(4),dp(14),dp(4),dp(4));panel.addView(t);
     }
-    private void addGraphicsChoice(int label,String key,String[] values,String[] labels,boolean resolution){
-        addGraphicsChoice(label,key,values,labels,resolution);
-    }
     private void addGraphicsChoice(int label,String key,String[] values,String[] labels,boolean ignored){
         TextView caption=text(S.t(label),13,DIM,true);caption.setPadding(dp(4),dp(7),dp(4),dp(2));panel.addView(caption);
         android.widget.Spinner sp=new android.widget.Spinner(a);
