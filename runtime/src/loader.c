@@ -573,9 +573,20 @@ static uint32_t load_module(const tm_lifted_module *m) {
     }
     uint16_t nsec = le16(file + pe + 6), optsz = le16(file + pe + 20);
     const uint8_t *opt = file + pe + 24;
-    uint32_t entry = le32(opt + 16), pref = le32(opt + 28), size = le32(opt + 56), size_hdr = le32(opt + 60);
+    uint32_t entry, pref, size, size_hdr, exp_rva;
+#ifdef FC3_RUST_VM
+    entry = peinfo.entry_point - peinfo.image_base;
+    pref = peinfo.image_base;
+    size = peinfo.size_of_image;
+    size_hdr = peinfo.size_of_headers;
+    exp_rva = le32(opt + 96);
+#else
+    entry = le32(opt + 16); pref = le32(opt + 28);
+    size = le32(opt + 56); size_hdr = le32(opt + 60);
     const uint8_t *dd = opt + 96;
-    uint32_t exp_rva = le32(dd + 0), rel_rva = le32(dd + 5 * 8), rel_sz = le32(dd + 5 * 8 + 4);
+    exp_rva = le32(dd + 0);
+    uint32_t rel_rva = le32(dd + 5 * 8), rel_sz = le32(dd + 5 * 8 + 4);
+#endif
     uint32_t base = m->base;
     if (!tm_vm_alloc(base, size, 0x3000, 4)) { free(file); TM_ERR("lifted module %s: range %08X busy", m->dll, base); return 0xFFFFFFFFu; }
     tm_vm_mark_image(base, size);
@@ -588,8 +599,20 @@ static uint32_t load_module(const tm_lifted_module *m) {
         memcpy(G2H(base + va), file + roff, n);
     }
     free(file);
-    /* base relocations, when the lifted base is not the DLL's preferred one */
-    uint32_t delta = base - pref, nrel = 0;
+    /* Base relocations: Rust validates and applies PE32 HIGHLOW entries in Rust mode. */
+    uint32_t nrel = 0;
+#ifdef FC3_RUST_VM
+    if (base != pref) {
+        int relocated = fc3_rust_pe_apply_relocations((uint8_t *)G2H(base), size, base, pref);
+        if (relocated < 0) {
+            TM_WARN("lifted module %s: Rust relocation processing failed", m->dll);
+            tm_vm_free(base, 0, 0x8000);
+            return 0xFFFFFFFFu;
+        }
+        nrel = (uint32_t)relocated;
+    }
+#else
+    uint32_t delta = base - pref;
     if (delta && rel_rva) {
         for (uint32_t b = base + rel_rva, end = b + rel_sz; b + 8 <= end;) {
             uint32_t page = rd32(b), bsz = rd32(b + 4);
@@ -601,6 +624,7 @@ static uint32_t load_module(const tm_lifted_module *m) {
             b += bsz;
         }
     }
+#endif
     int missing = 0;
 #ifdef FC3_RUST_VM
     int bound = bind_imports_rust_at(base, size, NULL, NULL, &missing);
