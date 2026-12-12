@@ -192,7 +192,6 @@ impl Pe32Image {
     }
 
     pub fn read_c_string_rva<'a>(&self, file: &'a [u8], rva: u32, max_len: usize) -> Result<&'a [u8], PeError> {
-        let max_len = u32::try_from(max_len).map_err(|_| PeError::IntegerOverflow)?;
         let offset = self.file_offset_for_rva(rva, 1).ok_or(PeError::RvaNotFileBacked(rva))?;
         let available = file.len().saturating_sub(offset).min(max_len);
         let bytes = &file[offset..offset + available];
