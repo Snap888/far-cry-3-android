@@ -663,6 +663,8 @@ pub struct Fc3VmMemoryBasicInformation {
     pub kind: u32,
 }
 
+const _: [(); 28] = [(); core::mem::size_of::<Fc3VmMemoryBasicInformation>()];
+
 /// # Safety
 /// If capacity is at least GUEST_PAGE_COUNT, output must point to that many writable bytes.
 #[no_mangle]
