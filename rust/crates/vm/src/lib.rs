@@ -214,7 +214,7 @@ impl GuestVm {
         size: u32,
         free_type: u32,
     ) -> Result<bool, VmError<B::Error>> {
-        if address.0 >= (GUEST_PAGE_COUNT as u32) * GUEST_PAGE_SIZE {
+        if address.0 as u64 >= (GUEST_PAGE_COUNT as u64) * GUEST_PAGE_SIZE as u64 {
             return Err(VmError::OutOfRange);
         }
         let first = (address.0 / GUEST_PAGE_SIZE) as usize;
@@ -242,25 +242,18 @@ impl GuestVm {
         }
 
         if free_type & MEM_DECOMMIT != 0 {
-            let end_address = if size == 0 {
+            let last = if size == 0 {
                 (first + 1..GUEST_PAGE_COUNT)
                     .find(|&p| {
                         self.pages[p].state == STATE_FREE
                             || self.pages[p].allocation_base != self.pages[first].allocation_base
                     })
-                    .unwrap_or(GUEST_PAGE_COUNT) as u32
-                    * GUEST_PAGE_SIZE
+                    .unwrap_or(GUEST_PAGE_COUNT)
             } else {
-                align_up(
-                    address
-                        .0
-                        .checked_add(size)
-                        .ok_or(VmError::AddressOverflow)?,
-                    GUEST_PAGE_SIZE,
-                )
-                .ok_or(VmError::AddressOverflow)?
+                let end = address.0.checked_add(size).ok_or(VmError::AddressOverflow)?;
+                let rounded_end = align_up(end, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)?;
+                ((rounded_end / GUEST_PAGE_SIZE) as usize).min(GUEST_PAGE_COUNT)
             };
-            let last = ((end_address / GUEST_PAGE_SIZE) as usize).min(GUEST_PAGE_COUNT);
             for index in first..last {
                 if self.pages[index].state == STATE_FREE {
                     break;
