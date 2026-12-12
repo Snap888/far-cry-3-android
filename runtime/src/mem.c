@@ -145,6 +145,10 @@ static uint32_t find_free_hint(uint32_t size) {
 #endif
 
 uint32_t tm_vm_alloc(uint32_t addr, uint32_t size, uint32_t type, uint32_t prot) {
+#ifdef FC3_RUST_VM
+    return fc3_rust_vm_alloc(addr, size, type, prot);
+#else
+
     if (!size) return 0;
     pthread_mutex_lock(&vm_mu);
     uint32_t result = 0;
@@ -190,9 +194,14 @@ uint32_t tm_vm_alloc(uint32_t addr, uint32_t size, uint32_t type, uint32_t prot)
 out:
     pthread_mutex_unlock(&vm_mu);
     return result;
+#endif
 }
 
 int tm_vm_free(uint32_t addr, uint32_t size, uint32_t type) {
+#ifdef FC3_RUST_VM
+    return fc3_rust_vm_free(addr, size, type);
+#else
+
     pthread_mutex_lock(&vm_mu);
     int ok = 0;
     uint32_t p0 = addr / GPAGE;
@@ -222,9 +231,23 @@ int tm_vm_free(uint32_t addr, uint32_t size, uint32_t type) {
 out:
     pthread_mutex_unlock(&vm_mu);
     return ok;
+#endif
 }
 
 int tm_vm_query(uint32_t addr, uint32_t mbi) {
+#ifdef FC3_RUST_VM
+    tm_rust_vm_mbi region;
+    if (!fc3_rust_vm_query(addr, &region)) return 0;
+    wr32(mbi + 0, region.base_address);
+    wr32(mbi + 4, region.allocation_base);
+    wr32(mbi + 8, region.allocation_protect);
+    wr32(mbi + 12, region.region_size);
+    wr32(mbi + 16, region.state);
+    wr32(mbi + 20, region.protect);
+    wr32(mbi + 24, region.kind);
+    return 28;
+#else
+
     pthread_mutex_lock(&vm_mu);
     uint32_t p = addr / GPAGE;
     uint8_t st = pg_state[p];
@@ -241,9 +264,14 @@ int tm_vm_query(uint32_t addr, uint32_t mbi) {
     wr32(mbi + 20, st == PS_COMMITTED ? prot : 0);             /* Protect */
     wr32(mbi + 24, st == PS_FREE ? 0 : (pg_type[p] == 2 ? 0x1000000 : 0x20000)); /* Type */
     return 28;
+#endif
 }
 
 int tm_vm_protect(uint32_t addr, uint32_t size, uint32_t prot, uint32_t *old) {
+#ifdef FC3_RUST_VM
+    return fc3_rust_vm_protect(addr, size, prot, old);
+#else
+
     pthread_mutex_lock(&vm_mu);
     uint32_t s = addr / GPAGE, e = (addr + size + GPAGE - 1) / GPAGE;
     int ok = 1;
@@ -254,14 +282,21 @@ int tm_vm_protect(uint32_t addr, uint32_t size, uint32_t prot, uint32_t *old) {
     }
     pthread_mutex_unlock(&vm_mu);
     return ok;
+#endif
 }
 
 void tm_vm_mark_image(uint32_t base, uint32_t size) {
+#ifdef FC3_RUST_VM
+    fc3_rust_vm_mark_image(base, size);
+    return;
+#else
+
     pthread_mutex_lock(&vm_mu);
     for (uint32_t p = base / GPAGE; p < (base + size + GPAGE - 1) / GPAGE; p++) {
         pg_state[p] = PS_COMMITTED; pg_base[p] = base; pg_prot[p] = 0x04; pg_type[p] = 2;
     }
     pthread_mutex_unlock(&vm_mu);
+#endif
 }
 
 /* ================================================================ heaps */
