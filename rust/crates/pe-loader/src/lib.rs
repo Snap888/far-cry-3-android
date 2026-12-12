@@ -1274,7 +1274,7 @@ mod tests {
         put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 4, 0x100);
         put32(&mut image, 0x2000 + 16, 10);
         put32(&mut image, 0x2000 + 20, 3);
-        put32(&mut image, 0x2000 + 24, 1);
+        put32(&mut image, 0x2000 + 24, 2);
         put32(&mut image, 0x2000 + 28, 0x2080);
         put32(&mut image, 0x2000 + 32, 0x2090);
         put32(&mut image, 0x2000 + 36, 0x20A0);
@@ -1282,12 +1282,14 @@ mod tests {
         put32(&mut image, 0x2084, 0x20B0);
         put32(&mut image, 0x2088, 0x1200);
         put32(&mut image, 0x2090, 0x20C0);
+        put32(&mut image, 0x2094, 0x20C8);
         put16(&mut image, 0x20A0, 2);
+        put16(&mut image, 0x20A2, 2);
         image[0x20B0..0x20BF].copy_from_slice(b"OTHER.dll.Func\0");
         image[0x20C0..0x20C8].copy_from_slice(b"RunGame\0");
 
         let exports = parse_mapped_exports(&image).unwrap();
-        assert_eq!(exports.len(), 3);
+        assert_eq!(exports.len(), 4);
         assert_eq!(exports[0].ordinal, 10);
         assert_eq!(exports[0].address_rva, 0x1100);
         assert_eq!(exports[0].name, None);
@@ -1298,6 +1300,8 @@ mod tests {
         );
         assert_eq!(exports[2].ordinal, 12);
         assert_eq!(exports[2].name.as_deref(), Some(&b"RunGame"[..]));
+        assert_eq!(exports[3].ordinal, 12);
+        assert_eq!(exports[3].name.as_deref(), Some(&b"Start"[..]));
     }
 
     #[test]
