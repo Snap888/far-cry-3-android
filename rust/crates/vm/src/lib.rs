@@ -707,6 +707,74 @@ pub unsafe extern "C" fn fc3_rust_vm_copy_committed_pages(
     GUEST_PAGE_COUNT
 }
 
+/// Enumerate import symbols from a mapped PE32 image and invoke a C resolver.
+///
+/// # Safety
+/// image must reference image_len readable bytes; callback must remain valid for this call.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_bind_mapped_imports(
+    image: *const u8,
+    image_len: usize,
+    image_base: u32,
+    callback: Option<
+        extern "C" fn(
+            *const core::ffi::c_char,
+            *const core::ffi::c_char,
+            u16,
+            u32,
+            u32,
+            *mut core::ffi::c_void,
+        ) -> u32,
+    >,
+    context: *mut core::ffi::c_void,
+) -> i32 {
+    if image.is_null() || image_len == 0 || image_len > isize::MAX as usize {
+        return -1;
+    }
+    let Some(callback) = callback else {
+        return -1;
+    };
+    let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
+    let Ok(modules) = fc3_pe_loader::parse_mapped_imports(bytes) else {
+        return -1;
+    };
+    let mut bound = 0i32;
+    for module in modules {
+        let Ok(dll) = std::ffi::CString::new(module.name) else {
+            return -1;
+        };
+        for (index, symbol) in module.symbols.into_iter().enumerate() {
+            let Some(iat_rva) = module
+                .first_thunk
+                .checked_add((index as u32).checked_mul(4).unwrap_or(u32::MAX))
+            else {
+                return -1;
+            };
+            let Some(iat_va) = image_base.checked_add(iat_rva) else {
+                return -1;
+            };
+            let (name, ordinal, kind) = match symbol {
+                fc3_pe_loader::PeImportSymbol::Name { name, .. } => {
+                    let Ok(name) = std::ffi::CString::new(name) else {
+                        return -1;
+                    };
+                    (Some(name), 0, 0)
+                }
+                fc3_pe_loader::PeImportSymbol::Ordinal(ordinal) => (None, ordinal, 1),
+            };
+            let name_ptr = name.as_ref().map_or(core::ptr::null(), |value| value.as_ptr());
+            if callback(dll.as_ptr(), name_ptr, ordinal, kind, iat_va, context) == 0 {
+                return -1;
+            }
+            bound = match bound.checked_add(1) {
+                Some(value) => value,
+                None => return -1,
+            };
+        }
+    }
+    bound
+}
+
 /// Validate an on-disk PE32/i386 image and return the fields needed by the C mapper.
 ///
 /// # Safety
