@@ -707,6 +707,30 @@ pub unsafe extern "C" fn fc3_rust_vm_copy_committed_pages(
     GUEST_PAGE_COUNT
 }
 
+/// Map a PE32 file into a zero-initialized guest image buffer.
+///
+/// # Safety
+/// file must reference file_len readable bytes and mapped must reference mapped_len writable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_map_image(
+    file: *const u8,
+    file_len: usize,
+    mapped: *mut u8,
+    mapped_len: usize,
+) -> i32 {
+    if file.is_null() || mapped.is_null() || file_len == 0 || mapped_len == 0
+        || file_len > isize::MAX as usize || mapped_len > isize::MAX as usize
+    {
+        return -1;
+    }
+    let source = unsafe { core::slice::from_raw_parts(file, file_len) };
+    let destination = unsafe { core::slice::from_raw_parts_mut(mapped, mapped_len) };
+    match fc3_pe_loader::map_pe32_image(source, destination) {
+        Ok(image) => i32::try_from(image.sections.len()).unwrap_or(-1),
+        Err(_) => -1,
+    }
+}
+
 /// Apply validated PE32 HIGHLOW relocations to a writable mapped image.
 ///
 /// # Safety
