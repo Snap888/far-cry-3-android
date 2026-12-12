@@ -9,10 +9,6 @@
 
 namespace dxvk {
 
-/**
- * Parameters shared with framegen_motion_estimate.comp.
- * Keep this layout in sync with the GLSL push-constant block.
- */
 struct DxvkFrameGenMotionParams {
   int32_t frameWidth;
   int32_t frameHeight;
@@ -20,17 +16,34 @@ struct DxvkFrameGenMotionParams {
   uint32_t searchRadius;
 };
 
+struct DxvkFrameGenConsistencyParams {
+  uint32_t frameWidth;
+  uint32_t frameHeight;
+  uint32_t tilesPerRow;
+  uint32_t tileRows;
+  float maximumRoundTripError;
+  float minimumConfidence;
+};
+
+struct DxvkFrameGenReconstructParams {
+  int32_t frameWidth;
+  int32_t frameHeight;
+  uint32_t tilesPerRow;
+  float minimumConfidence;
+};
+
 /**
- * First host-side FrameGen compute stage.
+ * Host-side compute dispatch for the clean-room FrameGen shader stages.
  *
- * This object owns no frame history and does not schedule presentation. The caller
- * supplies the two sampled source views and a device-local storage buffer whose size
- * is at least ceil(width/8) * ceil(height/8) * 16 bytes. The caller must retain the
- * supplied resources until the command list retires.
+ * Resource ownership, frame history, format capability checks, and presentation
+ * scheduling remain with the caller. Every supplied resource must remain alive until
+ * the command list containing its dispatch has retired.
  */
 class DxvkFrameGenBackend {
 public:
   static Rc<DxvkShader> createMotionEstimator(DxvkDevice* device);
+  static Rc<DxvkShader> createMotionConsistency(DxvkDevice* device);
+  static Rc<DxvkShader> createMidpointReconstruction(DxvkDevice* device);
 
   static void dispatchMotionEstimator(
     DxvkContext* context,
@@ -40,6 +53,24 @@ public:
     const Rc<DxvkSampler>& sampler,
     const Rc<DxvkBuffer>& motionBuffer,
     const DxvkFrameGenMotionParams& params);
+
+  static void dispatchMotionConsistency(
+    DxvkContext* context,
+    const Rc<DxvkShader>& shader,
+    const Rc<DxvkBuffer>& forwardMotion,
+    const Rc<DxvkBuffer>& backwardMotion,
+    const Rc<DxvkBuffer>& consistentMotion,
+    const DxvkFrameGenConsistencyParams& params);
+
+  static void dispatchMidpointReconstruction(
+    DxvkContext* context,
+    const Rc<DxvkShader>& shader,
+    const Rc<DxvkImageView>& previousFrame,
+    const Rc<DxvkImageView>& currentFrame,
+    const Rc<DxvkSampler>& sampler,
+    const Rc<DxvkBuffer>& consistentMotion,
+    const Rc<DxvkImageView>& midpointOutput,
+    const DxvkFrameGenReconstructParams& params);
 };
 
 }
