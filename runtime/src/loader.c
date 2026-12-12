@@ -30,6 +30,14 @@ extern int fc3_rust_pe_bind_mapped_imports(
     const uint8_t *, size_t, uint32_t, tm_rust_import_callback, void *);
 extern int fc3_rust_pe_apply_relocations(uint8_t *, size_t, uint32_t, uint32_t);
 extern int fc3_rust_pe_map_image(const uint8_t *, size_t, uint8_t *, size_t);
+typedef struct {
+    uint32_t directory_rva, template_start, template_end;
+    uint32_t index_address, callbacks_address, zero_fill;
+} tm_rust_pe_tls_info;
+extern int fc3_rust_pe_get_tls_info(const uint8_t *, size_t, tm_rust_pe_tls_info *);
+typedef uint32_t (*tm_rust_tls_callback)(uint32_t, void *);
+extern int fc3_rust_pe_for_each_tls_callback(
+    const uint8_t *, size_t, tm_rust_tls_callback, void *);
 #endif
 
 tm_image g_image;
@@ -446,6 +454,28 @@ int tm_load_image(const char *path) {
     }
     free(file);
 #endif
+#ifdef FC3_RUST_VM
+    tm_rust_pe_tls_info tlsinfo = {0};
+    int tls_status = fc3_rust_pe_get_tls_info(
+        (const uint8_t *)G2H(base), g_image.size_of_image, &tlsinfo);
+    if (tls_status < 0) {
+        tm_vm_free(base, 0, 0x8000);
+        TM_ERR("Rust PE TLS validation failed for %s", path);
+        return -1;
+    }
+    if (tls_status > 0) {
+        g_image.tls_dir = base + tlsinfo.directory_rva;
+        g_image.tls_tmpl_start = tlsinfo.template_start;
+        g_image.tls_tmpl_end = tlsinfo.template_end;
+        g_image.tls_index_va = tlsinfo.index_address;
+        g_image.tls_callbacks = tlsinfo.callbacks_address;
+        g_image.tls_zero_fill = tlsinfo.zero_fill;
+        if (g_image.tls_index_va) wr32(g_image.tls_index_va, 0);
+        TM_INFO("Rust TLS template %08X-%08X zero %u callbacks %08X",
+                g_image.tls_tmpl_start, g_image.tls_tmpl_end,
+                g_image.tls_zero_fill, g_image.tls_callbacks);
+    }
+#else
     if (tls_rva) {
         uint32_t t = base + tls_rva;
         g_image.tls_dir = t;
@@ -455,9 +485,11 @@ int tm_load_image(const char *path) {
         g_image.tls_callbacks = rd32(t + 12);
         g_image.tls_zero_fill = rd32(t + 16);
         wr32(g_image.tls_index_va, 0);
-        TM_INFO("static TLS template %08X-%08X zero %u callbacks %08X", g_image.tls_tmpl_start, g_image.tls_tmpl_end,
+        TM_INFO("static TLS template %08X-%08X zero %u callbacks %08X",
+                g_image.tls_tmpl_start, g_image.tls_tmpl_end,
                 g_image.tls_zero_fill, g_image.tls_callbacks);
     }
+#endif
     g_image.rsrc_va = rsrc_rva ? base + rsrc_rva : 0;
     g_image.rsrc_size = rsrc_sz;
     g_image.iat_lo = iat_rva ? base + iat_rva : 0;
@@ -744,11 +776,32 @@ int tm_tls_thread_init(uint32_t teb) {
     return 0;
 }
 
+#ifdef FC3_RUST_VM
+typedef struct { uint32_t reason; } tm_rust_tls_context;
+static uint32_t tm_rust_tls_invoke(uint32_t callback, void *opaque) {
+    tm_rust_tls_context *ctx = (tm_rust_tls_context *)opaque;
+    TM_INFO("Rust TLS callback %08X reason %u", callback, ctx->reason);
+    tm_call_guest(callback, 3, g_image.image_base, ctx->reason, 0);
+    return 1;
+}
+#endif
+
 void tm_tls_callbacks(uint32_t reason) {
     if (!g_image.tls_callbacks) return;
+#ifdef FC3_RUST_VM
+    tm_rust_tls_context ctx = { .reason = reason };
+    int invoked = fc3_rust_pe_for_each_tls_callback(
+        (const uint8_t *)G2H(g_image.image_base), g_image.size_of_image,
+        tm_rust_tls_invoke, &ctx);
+    if (invoked < 0)
+        TM_ERR("Rust PE TLS callback array validation failed");
+    else
+        TM_INFO("Rust invoked %d TLS callbacks for reason %u", invoked, reason);
+#else
     for (uint32_t p = g_image.tls_callbacks; rd32(p); p += 4) {
         uint32_t cb = rd32(p);
         TM_INFO("TLS callback %08X reason %u", cb, reason);
         tm_call_guest(cb, 3, g_image.image_base, reason, 0);
     }
+#endif
 }
