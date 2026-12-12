@@ -390,24 +390,40 @@ final class Launcher {
         String[] shown=labels==null?values:labels;
         android.widget.ArrayAdapter<String> ad=new android.widget.ArrayAdapter<>(a,android.R.layout.simple_spinner_item,shown);
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);sp.setAdapter(ad);
-        String current=key.equals("ResolutionX")?graphicsDraft.width+"x"+graphicsDraft.height:graphicsDraft.get(key,"medium");
+        boolean grouped=key.startsWith("quality:");
+        String[] groupedFields=grouped?key.substring(8).split(","):new String[0];
+        String current;
+        if(grouped){
+            current=graphicsDraft.get(groupedFields[0],"low");
+            for(String field:groupedFields)if(!current.equals(graphicsDraft.get(field,"low"))){current="custom";break;}
+        }else current=key.equals("ResolutionX")?graphicsDraft.width+"x"+graphicsDraft.height:graphicsDraft.get(key,"low");
+        if("WindowMode".equals(key))current=graphicsDraft.enabled("Fullscreen",true)?"fullscreen":(graphicsDraft.enabled("Borderless",false)?"borderless":"windowed");
         int idx=java.util.Arrays.asList(values).indexOf(current);sp.setSelection(Math.max(0,idx));
         sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             boolean initial=true;
             @Override public void onItemSelected(android.widget.AdapterView<?> parent,View view,int pos,long id){
                 if(initial){initial=false;return;}
                 if(key.equals("ResolutionX")){
-                    int oldW=graphicsDraft.width,oldH=graphicsDraft.height;
-                    int sx=graphicsDraft.number("SubResolutionX",oldW*3/4),sy=graphicsDraft.number("SubResolutionY",oldH*3/4);
+                    int oldW=graphicsDraft.width;
+                    int sx=graphicsDraft.number("SubResolutionX",oldW*3/4);
                     int scale=oldW>0?Math.max(50,Math.min(100,Math.round(100f*sx/oldW))):75;
                     String[] wh=values[pos].split("x");graphicsDraft.width=Integer.parseInt(wh[0]);graphicsDraft.height=Integer.parseInt(wh[1]);
                     graphicsDraft.put("SubResolutionX",String.valueOf(graphicsDraft.width*scale/100));
                     graphicsDraft.put("SubResolutionY",String.valueOf(graphicsDraft.height*scale/100));
+                } else if(key.startsWith("quality:")){
+                    if(!"custom".equals(values[pos]))for(String field:groupedFields)graphicsDraft.put(field,values[pos]);
+                } else if("WindowMode".equals(key)){
+                    String mode=values[pos];
+                    graphicsDraft.put("Fullscreen",mode.equals("fullscreen")?"1":"0");
+                    graphicsDraft.put("Borderless",mode.equals("borderless")?"1":"0");
                 } else graphicsDraft.put(key,values[pos]);
             }
             @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
         });
         panel.addView(sp,new LinearLayout.LayoutParams(-1,dp(46)));
+    }
+    private void addWindowModeChoice(){
+        addGraphicsChoice(R.string.graphics_window_mode,"WindowMode",new String[]{"fullscreen","windowed","borderless"},S.list(R.string.graphics_window_mode_levels),false);
     }
     private void addGraphicsToggle(int label,String key){
         TextView item=(TextView)button("",false,null);
