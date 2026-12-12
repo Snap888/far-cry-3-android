@@ -191,6 +191,7 @@ version = "0.1.0"
 dependencies = [
  "fc3-abi",
  "fc3-pe-loader",
+ "fc3-runtime-core",
 ]
 
 [[package]]
