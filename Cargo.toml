@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["jit", "rust/crates/abi"]
-default-members = ["jit", "rust/crates/abi"]
+members = ["jit", "rust/crates/abi", "rust/crates/runtime-core"]
+default-members = ["jit", "rust/crates/abi", "rust/crates/runtime-core"]
 
 [workspace.package]
 edition = "2021"
