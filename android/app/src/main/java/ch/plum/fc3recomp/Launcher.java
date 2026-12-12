@@ -343,6 +343,7 @@ final class Launcher {
         addGraphicsChoice(R.string.graphics_msaa,"MSAALevel",new String[]{"0","2","4","8"},S.list(R.string.graphics_msaa_levels),false);
         addGraphicsChoice(R.string.graphics_ssao,"SSAOLevel",new String[]{"0","1","2","3"},S.list(R.string.graphics_ssao_levels),false);
         addGraphicsChoice(R.string.graphics_buffered_frames,"GPUMaxBufferedFrames",new String[]{"1","2","3"},null,false);
+        addGraphicsChoice(R.string.graphics_refresh_rate,"RefreshRate",new String[]{"30","40","50","60","72","90","120","144"},null,false);
         addGraphicsToggle(R.string.graphics_alpha_to_coverage,"AlphaToCoverage");
         addGraphicsToggle(R.string.graphics_sds,"SDSM");
         addGraphicsToggle(R.string.graphics_fullscreen,"Fullscreen");
@@ -351,6 +352,13 @@ final class Launcher {
         addGraphicsToggle(R.string.graphics_show_fps,"ShowFPS");
         addGraphicsToggle(R.string.graphics_disable_mip0,"DisableMip0Loading");
         addGraphicsToggle(R.string.graphics_async_shaders,"AllowAsynchShaderLoading");
+        addGraphicsToggle(R.string.graphics_use_d3d11,"UseD3D11");
+        addGraphicsToggle(R.string.graphics_d3d11_multithread,"D3D11MultithreadedRendering");
+        addGraphicsToggle(R.string.graphics_letterbox,"WidescreenLetterbox");
+        addGraphicsToggle(R.string.graphics_widescreen_fov,"UseWidescreenFOV");
+        addGraphicsToggle(R.string.graphics_subresolution,"EnableSubResolution");
+        addSubResolutionScale();
+        addGraphicsSlider(R.string.graphics_fov_scale,"FOVScaleFactor");
         addGraphicsSection(R.string.graphics_quality_section);
         String[] q=GamerProfile.QUALITY_VALUES;
         int[] labels={R.string.quality_environment,R.string.quality_antiportal,R.string.quality_portal,R.string.quality_postfx,R.string.quality_texture,R.string.quality_texture_resolution,R.string.quality_water,R.string.quality_depth,R.string.quality_vegetation,R.string.quality_terrain,R.string.quality_geometry,R.string.quality_ambient,R.string.quality_deferred_ambient,R.string.quality_shadow};
@@ -396,6 +404,19 @@ final class Launcher {
         TextView item=(TextView)button("",false,null);
         Runnable refresh=()->item.setText(S.f(R.string.setting_line,S.t(label),S.t(graphicsDraft.enabled(key,false)?R.string.graphics_on:R.string.graphics_off)));
         refresh.run();item.setOnClickListener(v->{graphicsDraft.put(key,graphicsDraft.enabled(key,false)?"0":"1");refresh.run();});panel.addView(item);
+    }
+    private void addSubResolutionScale(){
+        TextView caption=text("",13,DIM,true);caption.setPadding(dp(4),dp(7),dp(4),0);panel.addView(caption);
+        android.widget.SeekBar bar=new android.widget.SeekBar(a);bar.setMax(50);
+        int sx=graphicsDraft.number("SubResolutionX",graphicsDraft.width*3/4),sy=graphicsDraft.number("SubResolutionY",graphicsDraft.height*3/4);
+        int pct=graphicsDraft.width>0?Math.round(100f*sx/graphicsDraft.width):75;
+        bar.setProgress(Math.max(0,Math.min(50,pct-50)));
+        Runnable refresh=()->caption.setText(S.f(R.string.setting_line,S.t(R.string.graphics_subresolution_scale),(50+bar.getProgress())+"%"));
+        refresh.run();bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int p,boolean from){refresh.run();if(from){int percent=50+p;graphicsDraft.put("SubResolutionX",String.valueOf(Math.max(320,graphicsDraft.width*percent/100)));graphicsDraft.put("SubResolutionY",String.valueOf(Math.max(180,graphicsDraft.height*percent/100)));}}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });panel.addView(bar);
     }
     private void addGraphicsSlider(int label,String key){
         TextView caption=text("",13,DIM,true);caption.setPadding(dp(4),dp(7),dp(4),0);panel.addView(caption);
