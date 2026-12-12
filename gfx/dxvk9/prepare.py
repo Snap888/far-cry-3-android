@@ -25,6 +25,10 @@ shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "reconstruct_midpoint.
              args.output / "src/dxvk/shaders/framegen_reconstruct_midpoint.comp")
 shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "motion_consistency.comp",
              args.output / "src/dxvk/shaders/framegen_motion_consistency.comp")
+# Compile the clean-room host-side motion dispatch into the pinned DXVK target.
+for source in ("framegen_backend.h", "framegen_backend.cpp"):
+    shutil.copy2(pathlib.Path(__file__).parent / "framegen" / source,
+                 args.output / "src/dxvk" / source)
 for header in ("vulkan_android.h", "vulkan_xlib.h"):
     shutil.copy2(pathlib.Path(__file__).parent / "include" / header, args.output / "include/vulkan" / header)
 
