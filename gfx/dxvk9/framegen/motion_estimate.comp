@@ -62,6 +62,20 @@ float blockError(ivec2 origin, ivec2 candidate) {
     return samples > 0.0 ? error / samples : 1.0e20;
 }
 
+float zeroMotionError(ivec2 origin) {
+    const ivec2 offsets[4] = ivec2[4](ivec2(1, 1), ivec2(5, 1), ivec2(1, 5), ivec2(5, 5));
+    float error = 0.0;
+    float samples = 0.0;
+    for (int i = 0; i < 4; ++i) {
+        ivec2 p = origin + offsets[i];
+        if (any(lessThan(p, ivec2(0))) || any(greaterThanEqual(p, params.frameSize)))
+            continue;
+        error += abs(lumaAt(previousFrame, p) - lumaAt(currentFrame, p));
+        samples += 1.0;
+    }
+    return samples > 0.0 ? error / samples : 1.0e20;
+}
+
 void main() {
     uvec2 tile = gl_GlobalInvocationID.xy;
     uvec2 tileCount = (uvec2(params.frameSize) + 7u) / 8u;
@@ -73,6 +87,15 @@ void main() {
     float secondBestError = 1.0e20;
     ivec2 bestMotion = ivec2(0);
     int radius = int(min(params.searchRadius, 16u));
+
+    // Fast path: test the current tile at zero motion before searching. Static
+    // tiles avoid the entire broad search, not merely the refinement stages.
+    float staticError = zeroMotionError(origin);
+    if (staticError < 0.0015) {
+        uint index = tile.y * params.tilesPerRow + tile.x;
+        tiles[index].motionConfidence = vec4(0.0, 0.0, 1.0, staticError);
+        return;
+    }
 
     // Stage 1: broad coverage of the complete search window. Two samples per
     // candidate reduce texture work while preserving the full +/-16 px range.
