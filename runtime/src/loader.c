@@ -529,7 +529,16 @@ static int bind_imports_at(uint32_t base, uint32_t *lo_out, uint32_t *hi_out, in
 
 int tm_bind_imports(void) {
     uint32_t lo, hi; int missing;
+#ifdef FC3_RUST_VM
+    int bound = bind_imports_rust_at(
+        g_image.image_base, g_image.size_of_image, &lo, &hi, &missing);
+#else
     int bound = bind_imports_at(g_image.image_base, &lo, &hi, &missing);
+#endif
+    if (bound < 0) {
+        TM_ERR("Rust PE import enumeration failed for image %08X", g_image.image_base);
+        return -1;
+    }
     if (bound) {
         if (!g_image.iat_lo || lo < g_image.iat_lo) g_image.iat_lo = lo;
         if (hi > g_image.iat_hi) g_image.iat_hi = hi;
