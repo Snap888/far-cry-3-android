@@ -27,7 +27,15 @@ void main() {
     uvec2 tile = uvec2(p) / 8u;
     uint index = tile.y * params.tilesPerRow + tile.x;
     vec4 forward = forwardTiles[index].motionConfidence;
-    vec4 backward = backwardTiles[index].motionConfidence;
+
+    // The reverse field is indexed in current-frame coordinates. Estimate the
+    // current endpoint from the forward vector before selecting its 8x8 tile.
+    uvec2 tileCount = (uvec2(params.frameSize) + 7u) / 8u;
+    vec2 estimatedCurrent = vec2(p) + 0.5 * forward.xy;
+    ivec2 reverseTile = ivec2(floor(estimatedCurrent / 8.0));
+    reverseTile = clamp(reverseTile, ivec2(0), ivec2(tileCount) - 1);
+    uint reverseIndex = uint(reverseTile.y) * params.tilesPerRow + uint(reverseTile.x);
+    vec4 backward = backwardTiles[reverseIndex].motionConfidence;
 
     // Never synthesize from a one-sided or ambiguous match.
     if (forward.z < params.minimumConfidence || backward.z < params.minimumConfidence) {
