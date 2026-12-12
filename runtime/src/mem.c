@@ -111,6 +111,14 @@ static uint32_t find_free(uint32_t size, int top_down) {
     }
     return 0;
 }
+#endif
+
+#define MEM_COMMIT   0x1000u
+#define MEM_RESERVE  0x2000u
+#define MEM_DECOMMIT 0x4000u
+#define MEM_RELEASE  0x8000u
+#define MEM_RESET    0x80000u
+#define MEM_TOP_DOWN 0x100000u
 
 #ifndef FC3_RUST_VM
 /* Rolling hint for the common bottom-up case so successive allocations do not
@@ -130,16 +138,6 @@ static uint32_t find_free_hint(uint32_t size) {
     }
     return 0;
 }
-
-#endif
-
-#define MEM_COMMIT   0x1000u
-#define MEM_RESERVE  0x2000u
-#define MEM_DECOMMIT 0x4000u
-#define MEM_RELEASE  0x8000u
-#define MEM_RESET    0x80000u
-#define MEM_TOP_DOWN 0x100000u
-
 #endif
 
 uint32_t tm_vm_alloc(uint32_t addr, uint32_t size, uint32_t type, uint32_t prot) {
