@@ -105,9 +105,11 @@
     <string name="graphics_info">Параметры графики. Изменения сохраняются и применяются при следующем запуске игры.</string>
     <string name="graphics_resolution">Внутреннее разрешение рендеринга</string>
     <string name="graphics_quality">Качество графики</string>
-    <string name="graphics_quality_levels">Низкие|Средние|Высокие|Очень высокие|Максимальные</string>
+    <string name="graphics_quality_levels">Низкие|Средние|Высокие|Очень высокие|Максимальные|Свои</string>
     <string name="graphics_vsync">Вертикальная синхронизация</string>
     <string name="graphics_fullscreen">Полноэкранный режим</string>
+    <string name="graphics_window_mode">Оконный режим</string>
+    <string name="graphics_window_mode_levels">Полноэкранный|В окне|Без рамки</string>
     <string name="graphics_show_fps">Показывать FPS в игре</string>
     <string name="graphics_on">Включено</string>
     <string name="graphics_off">Выключено</string>
@@ -134,6 +136,7 @@
     <string name="quality_depth">Качество прохода глубины</string>
     <string name="quality_vegetation">Качество растительности</string>
     <string name="quality_terrain">Качество ландшафта</string>
+    <string name="quality_surface">Качество поверхности</string>
     <string name="quality_geometry">Качество геометрии</string>
     <string name="quality_ambient">Качество фонового освещения</string>
     <string name="quality_deferred_ambient">Отложенное фоновое освещение</string>
