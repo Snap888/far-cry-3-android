@@ -24,6 +24,7 @@ private:
   VkExtent3D m_extent = { 0, 0, 0 };
   VkFormat m_sourceFormat = VK_FORMAT_UNDEFINED;
   bool m_historyValid = false;
+  bool m_unavailable = false;
 
   Rc<DxvkShader> m_motionShader;
   Rc<DxvkShader> m_consistencyShader;
