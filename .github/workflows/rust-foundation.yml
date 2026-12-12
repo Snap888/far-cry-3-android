@@ -61,7 +61,7 @@ jobs:
         run: cargo test --workspace
       - name: Commit Cargo lockfile
         run: |
-          if [ -f Cargo.lock ] && ! git diff --quiet -- Cargo.lock; then
+          if [ -f Cargo.lock ] && [ -n "$(git status --porcelain -- Cargo.lock)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add Cargo.lock
@@ -72,6 +72,8 @@ jobs:
           fi
       - name: Check JIT for Android ARM64
         run: cargo check -p ac-jit --target aarch64-linux-android
+      - name: Check Rust workspace for Android ARM64
+        run: cargo check --workspace --target aarch64-linux-android
       - name: Verify C and Rust CPU ABI layout
         run: bash tools/check_cpu_abi.sh
       - name: Lint Rust foundation crates
