@@ -38,6 +38,10 @@ extern int fc3_rust_pe_get_tls_info(const uint8_t *, size_t, tm_rust_pe_tls_info
 typedef uint32_t (*tm_rust_tls_callback)(uint32_t, void *);
 extern int fc3_rust_pe_for_each_tls_callback(
     const uint8_t *, size_t, tm_rust_tls_callback, void *);
+typedef uint32_t (*tm_rust_export_callback)(
+    uint32_t, const char *, uint32_t, const char *, void *);
+extern int fc3_rust_pe_for_each_export(
+    const uint8_t *, size_t, uint32_t, tm_rust_export_callback, void *);
 #endif
 
 tm_image g_image;
@@ -599,6 +603,45 @@ int tm_bind_imports(void) {
 /* ------------------------------------------------ lifted bundled DLLs */
 /* Map one DLL from the game directory at the base it was lifted for. Returns
  * its entry point VA (0 if none), or 0xFFFFFFFF on failure. */
+#ifdef FC3_RUST_VM
+typedef struct {
+    const tm_lifted_module *module;
+    int exports, missing;
+    uint32_t hardware_export, score_export;
+} tm_rust_export_context;
+
+static uint32_t tm_rust_register_lifted_export(
+    uint32_t ordinal, const char *name, uint32_t fva, const char *forwarder, void *opaque) {
+    tm_rust_export_context *ctx = (tm_rust_export_context *)opaque;
+    if (forwarder) {
+        TM_WARN("lifted module %s: forwarded export %s (ordinal %u) -> %s is not registered",
+                ctx->module->dll, name ? name : "<ordinal>", ordinal, forwarder);
+        ctx->missing++;
+        return 1;
+    }
+    if (!name) return 1;
+    if (!strcasecmp(ctx->module->dll, "systemdetection.dll")) {
+        if (!strcmp(name, "GetHardwareInstance")) ctx->hardware_export = fva;
+        else if (!strcmp(name, "GetScoreInstance")) ctx->score_export = fva;
+    }
+#ifdef AC_LAZY_JIT
+    tm_register_lifted_export(ctx->module->dll, name, (recomp_func_t)((uintptr_t)fva << 1));
+    ctx->exports++;
+#else
+    recomp_func_t fn = recomp_lookup(fva);
+    if (!fn) {
+        ctx->missing++;
+        TM_WARN("lifted module %s: export %s at %08X was not lifted", ctx->module->dll, name, fva);
+        return 1;
+    }
+    fn = tm_parallel_wrap_export(ctx->module->dll, name, fn);
+    tm_register_lifted_export(ctx->module->dll, name, fn);
+    ctx->exports++;
+#endif
+    return 1;
+}
+#endif
+
 static uint32_t load_module(const tm_lifted_module *m) {
     char path[1300];
     snprintf(path, sizeof path, "%s/%s", g_image.dir, m->dll);
@@ -711,6 +754,20 @@ static uint32_t load_module(const tm_lifted_module *m) {
     /* exports of the DLL = the lifted functions behind the main image's imports */
     int nexp = 0, nmiss = 0;
     uint32_t sysdet_hardware_export = 0, sysdet_score_export = 0;
+#ifdef FC3_RUST_VM
+    tm_rust_export_context export_ctx = { .module = m };
+    int export_count = fc3_rust_pe_for_each_export(
+        (const uint8_t *)G2H(base), size, base,
+        tm_rust_register_lifted_export, &export_ctx);
+    if (export_count < 0) {
+        TM_WARN("lifted module %s: Rust export enumeration failed", m->dll);
+    } else {
+        nexp = export_ctx.exports;
+        nmiss = export_ctx.missing;
+        sysdet_hardware_export = export_ctx.hardware_export;
+        sysdet_score_export = export_ctx.score_export;
+    }
+#else
     if (exp_rva) {
         uint32_t ed = base + exp_rva;
         uint32_t nnames = rd32(ed + 24), funcs = base + rd32(ed + 28), names = base + rd32(ed + 32), ords = base + rd32(ed + 36);
@@ -722,18 +779,18 @@ static uint32_t load_module(const tm_lifted_module *m) {
                 else if (!strcmp(nm, "GetScoreInstance")) sysdet_score_export = fva;
             }
 #ifdef AC_LAZY_JIT
-            /* Encode guest VA with bit 0 = 0 so ac_jit_try_host jumps directly into JIT code. */
             tm_register_lifted_export(m->dll, nm, (recomp_func_t)((uintptr_t)fva << 1));
             nexp++;
 #else
             recomp_func_t fn = recomp_lookup(fva);
             if (!fn) { nmiss++; TM_WARN("lifted module %s: export %s at %08X was not lifted", m->dll, nm, fva); continue; }
-            fn = tm_parallel_wrap_export(m->dll, nm, fn);     /* a few exports run outside the machine lock */
+            fn = tm_parallel_wrap_export(m->dll, nm, fn);
             tm_register_lifted_export(m->dll, nm, fn);
             nexp++;
 #endif
         }
     }
+#endif
     TM_INFO("lifted module %s at %08X (%u relocations, %d imports bound, %d missing, %d exports, %d not lifted)",
             m->dll, base, nrel, bound, missing, nexp, nmiss);
     if (!strcasecmp(m->dll, "systemdetection.dll")) {
