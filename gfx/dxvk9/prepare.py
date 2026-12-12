@@ -338,7 +338,7 @@ replace("src/vulkan/vulkan_presenter.cpp", "sync.acquire, VK_NULL_HANDLE, &m_ima
 # Select a deterministic Android present mode when requested in the launcher.
 # MAILBOX is optional; Presenter::pickPresentMode falls back to Vulkan-guaranteed FIFO.
 replace("src/d3d9/d3d9_swapchain.cpp", '#include "d3d9_swapchain.h"\n',
-        '#include "d3d9_swapchain.h"\\n#include <cstdlib>\\n#include <cstring>\\n')
+        '#include "d3d9_swapchain.h"\n#include <cstdlib>\n#include <cstring>\n')
 replace("src/d3d9/d3d9_swapchain.cpp", '''  uint32_t D3D9SwapChainEx::PickPresentModes(
           BOOL                      Vsync,
           VkPresentModeKHR*         pDstModes) {
