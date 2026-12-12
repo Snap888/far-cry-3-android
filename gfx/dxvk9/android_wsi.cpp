@@ -32,6 +32,33 @@ uint32_t renderWidth=0,renderHeight=0;
 // window's own size. The swap chain must use it: a screen-sized swap chain on
 // smaller buffers is cropped to their top-left corner by Android.
 uint32_t bufferWidth=0,bufferHeight=0;
+#ifdef __ANDROID__
+// ANativeWindow_setBuffersGeometry may reconfigure the BufferQueue and force
+// the Vulkan swapchain to be recreated. Avoid that expensive path when a
+// D3D9 Reset repeats the current extent, but still apply genuine resolution
+// changes immediately.
+bool setBufferGeometryLocked(uint32_t width,uint32_t height) {
+    if (!currentWindow || !width || !height)
+        return false;
+    if (bufferWidth == width && bufferHeight == height)
+        return true;
+    if (ANativeWindow_setBuffersGeometry(currentWindow,width,height,0) != 0)
+        return false;
+    bufferWidth=width;
+    bufferHeight=height;
+    return true;
+}
+bool restoreNativeGeometryLocked() {
+    if (!currentWindow)
+        return false;
+    if (!bufferWidth && !bufferHeight)
+        return true;
+    if (ANativeWindow_setBuffersGeometry(currentWindow,0,0,0) != 0)
+        return false;
+    bufferWidth=bufferHeight=0;
+    return true;
+}
+#endif
 HMONITOR monitor(){return reinterpret_cast<HMONITOR>(uintptr_t{1});}
 // The Vulkan driver DXVK talks to: the linked system loader, or an imported
 // adrenotools driver chosen in the launcher (set before the device exists).
@@ -43,9 +70,12 @@ extern "C" PFN_vkGetInstanceProcAddr dxvkAndroidGetInstanceProcAddr(){
 }
 extern "C" void dxvkAndroidSetRenderSize(uint32_t width,uint32_t height){std::lock_guard<std::mutex> guard(windowMutex);renderWidth=width;renderHeight=height;
 #ifdef __ANDROID__
-    // Same as dxvkAndroidSetWindow when the window came first.
-    if(currentWindow&&!bufferWidth&&width&&height&&width<screenWidth&&height<screenHeight&&
-       ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;}
+    // Reconfigure only on an actual extent change. Returning to native
+    // resolution restores the default BufferQueue geometry.
+    if (width && height && width < screenWidth && height < screenHeight)
+        setBufferGeometryLocked(width,height);
+    else
+        restoreNativeGeometryLocked();
 #endif
 }
 extern "C" HWND dxvkAndroidGetWindowHandle(){std::lock_guard<std::mutex> guard(windowMutex);return currentHandle;}
@@ -61,8 +91,8 @@ extern "C" void dxvkAndroidSetWindow(ANativeWindow* window){
     // Below native resolution, present at the render size and let the Android
     // compositor scale the surface: the swap chain blit no longer writes a
     // full-screen image every frame (Adreno 610: 2.5 MB per frame at 2340x1080).
-    if(window&&renderWidth&&renderHeight&&renderWidth<screenWidth&&renderHeight<screenHeight&&
-       ANativeWindow_setBuffersGeometry(window,renderWidth,renderHeight,0)==0){bufferWidth=renderWidth;bufferHeight=renderHeight;}
+    if(window&&renderWidth&&renderHeight&&renderWidth<screenWidth&&renderHeight<screenHeight)
+        setBufferGeometryLocked(renderWidth,renderHeight);
     currentHandle=window?reinterpret_cast<HWND>(++windowGeneration):nullptr;
 #else
     currentHandle=window;
@@ -128,7 +158,7 @@ bool getDisplayMode(HMONITOR handle,uint32_t index,WsiMode* mode){
 void getWindowSize(HWND window,uint32_t* width,uint32_t* height){std::lock_guard<std::mutex> guard(windowMutex);bool valid=currentWindow&&window==currentHandle;if(width)*width=valid?(bufferWidth?bufferWidth:screenWidth):0;if(height)*height=valid?(bufferHeight?bufferHeight:screenHeight):0;}
 void resizeWindow(HWND window,DxvkWindowState*,uint32_t width,uint32_t height){std::lock_guard<std::mutex> guard(windowMutex);
 #ifdef __ANDROID__
-if(currentWindow&&window==currentHandle&&ANativeWindow_setBuffersGeometry(currentWindow,width,height,0)==0){bufferWidth=width;bufferHeight=height;}
+if(currentWindow&&window==currentHandle)setBufferGeometryLocked(width,height);
 #else
 (void)window;(void)width;(void)height;
 #endif
