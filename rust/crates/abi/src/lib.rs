@@ -4,12 +4,12 @@
 //! directly to host pointers: address-space translation belongs to the memory
 //! subsystem and must validate the guest range first.
 //!
-//! The CPU register block is temporarily re-exported from the existing JIT crate
-//! to keep one authoritative layout during bootstrap. A later ABI extraction will
-//! move that definition here and make the JIT depend on this crate.
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use core::ffi::c_void;
+
+pub const RECOMP_X87_SLOTS: usize = 256;
 pub const ICALL_TRACE_SIZE: usize = 128;
 
 /// C-compatible x86 guest register file shared by the native runtime and Rust JIT.
