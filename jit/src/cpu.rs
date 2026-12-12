@@ -23,9 +23,7 @@ pub type AcJitFn = unsafe extern "C" fn(cpu: *mut RecompCpu, mem_base: usize) ->
 ///   0: eax, 1: ecx, 2: edx, 3: esp, 4: ebx, 5: esi, 6: edi, 7: ebp
 /// (NOT the standard x86 ModRM order eax,ecx,edx,ebx,esp,ebp,esi,edi!).
 /// We store GPR offsets via `GPR_OFFSETS[x86_idx]` so ModRM index 0..7 maps cleanly.
-pub use fc3_abi::RecompCpu;
-
-pub const RECOMP_X87_SLOTS: usize = 256;
+pub use fc3_abi::{RecompCpu, RECOMP_X87_SLOTS};
 
 /// Byte offsets of the 8 x86 GPRs in standard ModRM index order:
 /// 0=EAX, 1=ECX, 2=EDX, 3=EBX, 4=ESP, 5=EBP, 6=ESI, 7=EDI.
@@ -53,96 +51,6 @@ pub const OFF_MM: i32 = 88;
 pub const OFF_XMM: i32 = 160;
 pub const OFF_ST_WIN: i32 = 1344;
 pub const OFF_ST_I64_WIN: i32 = 3392;
-
-impl RecompCpu {
-    #[inline(always)]
-    pub fn gpr(&self, idx: usize) -> u32 {
-        match idx {
-            0 => self.c_eax,
-            1 => self.c_ecx,
-            2 => self.c_edx,
-            3 => self.c_ebx,
-            4 => self.c_esp,
-            5 => self.c_ebp,
-            6 => self.c_esi,
-            7 => self.c_edi,
-            _ => 0,
-        }
-    }
-
-    #[inline(always)]
-    pub fn set_gpr(&mut self, idx: usize, val: u32) {
-        match idx {
-            0 => self.c_eax = val,
-            1 => self.c_ecx = val,
-            2 => self.c_edx = val,
-            3 => self.c_ebx = val,
-            4 => self.c_esp = val,
-            5 => self.c_ebp = val,
-            6 => self.c_esi = val,
-            7 => self.c_edi = val,
-            _ => {}
-        }
-    }
-
-    #[inline(always)]
-    pub fn fp_ensure_window(&mut self) {
-        if self.c_fp_sp <= 8 || self.c_fp_sp > (RECOMP_X87_SLOTS as i32 - 9) {
-            let from = self.c_fp_sp.clamp(0, RECOMP_X87_SLOTS as i32 - 8) as usize;
-            let to = (((RECOMP_X87_SLOTS as i32 / 2 - 4) & !7) | (self.c_fp_sp & 7)) as usize;
-            self.c_st_win.copy_within(from..from + 8, to);
-            self.c_st_i64_win.copy_within(from..from + 8, to);
-            self.c_fp_sp = to as i32;
-        }
-    }
-
-    #[inline(always)]
-    pub fn fp_push(&mut self, val: f64) {
-        self.fp_ensure_window();
-        self.c_fp_sp -= 1;
-        let sp = self.c_fp_sp as usize;
-        self.c_st_win[sp] = val;
-        self.c_st_i64_win[sp] = 0;
-        self.c_fp_top = (RECOMP_X87_SLOTS as i32 / 2) - self.c_fp_sp;
-    }
-
-    #[inline(always)]
-    pub fn fp_push_i64(&mut self, val: f64, raw: i64) {
-        self.fp_ensure_window();
-        self.c_fp_sp -= 1;
-        let sp = self.c_fp_sp as usize;
-        self.c_st_win[sp] = val;
-        self.c_st_i64_win[sp] = raw;
-        self.c_fp_top = (RECOMP_X87_SLOTS as i32 / 2) - self.c_fp_sp;
-    }
-
-    #[inline(always)]
-    pub fn fp_pop(&mut self) -> f64 {
-        let sp = self.c_fp_sp as usize;
-        let v = self.c_st_win[sp];
-        self.c_fp_sp += 1;
-        self.fp_ensure_window();
-        self.c_fp_top = (RECOMP_X87_SLOTS as i32 / 2) - self.c_fp_sp;
-        v
-    }
-
-    #[inline(always)]
-    pub fn st(&self, i: usize) -> f64 {
-        self.c_st_win[(self.c_fp_sp as usize).wrapping_add(i) & (RECOMP_X87_SLOTS - 1)]
-    }
-
-    #[inline(always)]
-    pub fn set_st(&mut self, i: usize, v: f64) {
-        let idx = (self.c_fp_sp as usize).wrapping_add(i) & (RECOMP_X87_SLOTS - 1);
-        self.c_st_win[idx] = v;
-        self.c_st_i64_win[idx] = 0;
-    }
-
-    #[inline(always)]
-    pub fn st_i64(&self, i: usize) -> i64 {
-        self.c_st_i64_win[(self.c_fp_sp as usize).wrapping_add(i) & (RECOMP_X87_SLOTS - 1)]
-    }
-}
 
 // Compile-time layout verification against C `recomp_cpu_t` (x86-64 & arm64).
 const _: () = {
