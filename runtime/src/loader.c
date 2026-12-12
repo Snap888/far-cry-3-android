@@ -504,10 +504,17 @@ static uint32_t load_module(const tm_lifted_module *m) {
     FILE *f = fopen(path, "rb");
     if (!f) { TM_WARN("lifted module %s: file not found in the game directory", m->dll); return 0xFFFFFFFFu; }
     fseek(f, 0, SEEK_END); long fsz = ftell(f); fseek(f, 0, SEEK_SET);
+    if (fsz < 0x400) { fclose(f); TM_WARN("lifted module %s: file is too small", m->dll); return 0xFFFFFFFFu; }
     uint8_t *file = malloc((size_t)fsz);
     if (!file || fread(file, 1, (size_t)fsz, f) != (size_t)fsz) { fclose(f); free(file); return 0xFFFFFFFFu; }
     fclose(f);
-    uint32_t pe = fsz >= 0x400 && file[0] == 'M' && file[1] == 'Z' ? le32(file + 0x3C) : 0;
+#ifdef FC3_RUST_VM
+    tm_rust_pe_image_info peinfo;
+    if (!fc3_rust_pe_validate(file, (size_t)fsz, &peinfo)) {
+        free(file); TM_WARN("lifted module %s: Rust PE32 validation failed", m->dll); return 0xFFFFFFFFu;
+    }
+#endif
+    uint32_t pe = file[0] == 'M' && file[1] == 'Z' ? le32(file + 0x3C) : 0;
     if (!pe || pe + 0x100 > (uint32_t)fsz || le32(file + pe) != 0x00004550u || le16(file + pe + 4) != 0x14C) {
         free(file); TM_WARN("lifted module %s: not a PE32 x86 image", m->dll); return 0xFFFFFFFFu;
     }
