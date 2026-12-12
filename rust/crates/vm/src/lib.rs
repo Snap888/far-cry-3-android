@@ -612,7 +612,6 @@ mod tests {
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Optional C ABI bridge. The default Android build remains on the legacy C VM;
 // tools/build_android_so.sh can opt into this backend with RUST_VM=1.
@@ -637,7 +636,11 @@ impl VmBackend for CBackend {
 
     fn commit(&mut self, address: GuestAddr, size: u32) -> Result<(), Self::Error> {
         let result = unsafe { tm_rust_vm_host_commit(address.0, size) };
-        if result == 0 { Ok(()) } else { Err(result) }
+        if result == 0 {
+            Ok(())
+        } else {
+            Err(result)
+        }
     }
 
     fn zero(&mut self, address: GuestAddr, size: u32) {
@@ -667,19 +670,25 @@ pub extern "C" fn fc3_rust_vm_alloc(
     allocation_type: u32,
     protection: u32,
 ) -> u32 {
-    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    vm.allocate(&mut CBackend, GuestAddr(address), size, allocation_type, protection)
-        .map(|value| value.0)
-        .unwrap_or(0)
+    let mut vm = live_vm()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    vm.allocate(
+        &mut CBackend,
+        GuestAddr(address),
+        size,
+        allocation_type,
+        protection,
+    )
+    .map(|value| value.0)
+    .unwrap_or(0)
 }
 
 #[no_mangle]
-pub extern "C" fn fc3_rust_vm_free(
-    address: u32,
-    size: u32,
-    free_type: u32,
-) -> i32 {
-    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+pub extern "C" fn fc3_rust_vm_free(address: u32, size: u32, free_type: u32) -> i32 {
+    let mut vm = live_vm()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     match vm.free(&mut CBackend, GuestAddr(address), size, free_type) {
         Ok(true) => 1,
         Ok(false) | Err(_) => 0,
@@ -687,14 +696,13 @@ pub extern "C" fn fc3_rust_vm_free(
 }
 
 #[no_mangle]
-pub extern "C" fn fc3_rust_vm_query(
-    address: u32,
-    output: *mut Fc3VmMemoryBasicInformation,
-) -> i32 {
+pub extern "C" fn fc3_rust_vm_query(address: u32, output: *mut Fc3VmMemoryBasicInformation) -> i32 {
     if output.is_null() {
         return 0;
     }
-    let vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let vm = live_vm()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let Ok(region) = vm.query(GuestAddr(address)) else {
         return 0;
     };
@@ -729,7 +737,9 @@ pub extern "C" fn fc3_rust_vm_protect(
     protection: u32,
     old_protection: *mut u32,
 ) -> i32 {
-    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut vm = live_vm()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     match vm.protect(GuestAddr(address), size, protection) {
         Ok(old) => {
             if !old_protection.is_null() {
@@ -743,6 +753,8 @@ pub extern "C" fn fc3_rust_vm_protect(
 
 #[no_mangle]
 pub extern "C" fn fc3_rust_vm_mark_image(address: u32, size: u32) {
-    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut vm = live_vm()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let _ = vm.mark_image(GuestAddr(address), size);
 }
