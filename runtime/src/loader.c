@@ -601,7 +601,16 @@ static uint32_t load_module(const tm_lifted_module *m) {
         }
     }
     int missing = 0;
+#ifdef FC3_RUST_VM
+    int bound = bind_imports_rust_at(base, size, NULL, NULL, &missing);
+    if (bound < 0) {
+        TM_WARN("lifted module %s: Rust import enumeration failed", m->dll);
+        tm_vm_free(base, 0, 0x8000);
+        return 0xFFFFFFFFu;
+    }
+#else
     int bound = bind_imports_at(base, NULL, NULL, &missing);
+#endif
     if (g_nloaded_dlls < 32) {
         snprintf(g_loaded_dlls[g_nloaded_dlls].dll, 64, "%s", m->dll);
         g_loaded_dlls[g_nloaded_dlls].base = base;
