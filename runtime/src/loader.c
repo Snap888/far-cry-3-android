@@ -24,6 +24,10 @@ _Static_assert(sizeof(tm_rust_pe_image_info) == 52, "Rust PE image info ABI size
 _Static_assert(_Alignof(tm_rust_pe_image_info) == 4, "Rust PE image info ABI alignment");
 _Static_assert(offsetof(tm_rust_pe_image_info, section_count) == 48, "Rust PE image info final field offset");
 extern int fc3_rust_pe_validate(const uint8_t *, size_t, tm_rust_pe_image_info *);
+typedef uint32_t (*tm_rust_import_callback)(
+    const char *, const char *, uint16_t, uint32_t, uint32_t, void *);
+extern int fc3_rust_pe_bind_mapped_imports(
+    const uint8_t *, size_t, uint32_t, tm_rust_import_callback, void *);
 #endif
 
 tm_image g_image;
