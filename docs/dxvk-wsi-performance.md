@@ -1,0 +1,33 @@
+# DXVK and Android WSI performance notes
+
+## Existing DXVK work retained
+
+The Android build uses the pinned DXVK Native 1.9.2b revision recorded in `gfx/dxvk9/prepare.py`. The Android preparation step also installs the persistent Vulkan pipeline cache (`DXVK_STATE_CACHE_PATH`), keyed by Vulkan vendor ID, device ID and pipeline-cache UUID. This reduces repeated pipeline compilation after the first run. Cache loading is guarded by a crash marker and invalid cache data is discarded.
+
+The D3D9 swapchain also treats `VK_SUBOPTIMAL_KHR` as a usable present result. Android landscape surfaces can report this status even when presentation is functioning; treating it as fatal would recreate the swapchain and may cause a device-idle wait every frame.
+
+## WSI buffer-geometry optimization
+
+`android_wsi.cpp` now routes Android buffer-size changes through a single locked helper:
+
+- Repeated `resizeWindow` / D3D9 Reset calls with the current extent are no-ops.
+- A real render-size change still updates `ANativeWindow` buffer geometry.
+- Returning to native resolution restores the default BufferQueue geometry.
+- Failed geometry changes do not publish a false cached extent.
+
+This avoids unnecessary BufferQueue reconfiguration, which can trigger swapchain churn and compositor work. It does not change the selected Vulkan present mode, synchronization policy, or frame pacing.
+
+## Interpreting the current telemetry
+
+The logged `Present ms/frame` is a CPU-side interval around the DXVK present path; it is not a pure measurement of compositor scanout or GPU execution. It can include acquire/present synchronization and waiting for prior work. FrameGen GPU timestamps remain the source for its compute-stage costs. The estimated FrameGen output rate is not a display-refresh measurement.
+
+## Device validation
+
+On the Adreno 740 / Turnip Gen8 V37 device, compare before and after using the same scene and render resolution:
+
+1. Repeated game entry and D3D9 Reset at an unchanged resolution.
+2. A real resolution change, then return to native resolution.
+3. Several minutes of gameplay with FrameGen off and on.
+4. Check for swapchain recreation loops, black frames, tearing, and pacing spikes.
+
+Expected code-level result: redundant buffer-geometry calls are eliminated. Actual FPS or latency gains require measurements on the device; this change does not claim a fixed performance improvement.
