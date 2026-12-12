@@ -24,6 +24,11 @@ final class GamerProfile {
     static final class Settings {
         int width=1280,height=720;
         final Map<String,String> values=new LinkedHashMap<>();
+        Settings(){
+            for(String item:RENDER_DEFAULTS){int eq=item.indexOf('=');values.put(item.substring(0,eq),item.substring(eq+1));}
+            for(String key:QUALITY_FIELDS)values.put(key,"medium");
+            values.put("Hdr","1");values.put("HdrFP32","0");values.put("ReflectionHdr","0");
+        }
         String get(String key,String fallback){return values.containsKey(key)?values.get(key):fallback;}
         void put(String key,String value){values.put(key,value);}
         int number(String key,int fallback){try{return Integer.parseInt(get(key,String.valueOf(fallback)));}catch(Exception e){return fallback;}}
