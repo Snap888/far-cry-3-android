@@ -1382,6 +1382,48 @@ mod ffi_tests {
     }
 
     #[test]
+    fn ffi_tls_block_initializer_copies_template_and_zero_fill() {
+        let mut mapping = vec![0xAAu8; 0x10000];
+        let image_base = 0x4000usize;
+        let image_len = 0x3000usize;
+        let image = &mut mapping[image_base..image_base + image_len];
+        image[0..2].copy_from_slice(b"MZ");
+        image[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        image[0x80..0x84].copy_from_slice(&0x0000_4550u32.to_le_bytes());
+        image[0x84..0x86].copy_from_slice(&0x014cu16.to_le_bytes());
+        image[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+        image[0x94..0x96].copy_from_slice(&0xE0u16.to_le_bytes());
+        let opt = 0x98;
+        image[opt..opt + 2].copy_from_slice(&0x10Bu16.to_le_bytes());
+        image[opt + 28..opt + 32].copy_from_slice(&(image_base as u32).to_le_bytes());
+        image[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
+        image[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
+        image[opt + 96 + 9 * 8..opt + 96 + 9 * 8 + 4]
+            .copy_from_slice(&0x2300u32.to_le_bytes());
+        image[opt + 96 + 9 * 8 + 4..opt + 96 + 9 * 8 + 8]
+            .copy_from_slice(&24u32.to_le_bytes());
+        image[0x2300..0x2304].copy_from_slice(&0x6400u32.to_le_bytes());
+        image[0x2304..0x2308].copy_from_slice(&0x6404u32.to_le_bytes());
+        image[0x2308..0x230C].copy_from_slice(&0x6500u32.to_le_bytes());
+        image[0x2310..0x2314].copy_from_slice(&4u32.to_le_bytes());
+        image[0x2400..0x2404].copy_from_slice(&[1, 2, 3, 4]);
+
+        let result = unsafe {
+            fc3_rust_pe_initialize_tls_block(
+                mapping.as_ptr().add(image_base),
+                image_len,
+                mapping.as_mut_ptr(),
+                mapping.len() as u64,
+                0x8000,
+            )
+        };
+        assert_eq!(result, 1);
+        assert_eq!(&mapping[0x8000..0x8004], &[1, 2, 3, 4]);
+        assert_eq!(&mapping[0x8004..0x8008], &[0; 4]);
+        assert_eq!(&mapping[0x6500..0x6504], &[0; 4]);
+    }
+
+    #[test]
     fn ffi_export_enumerator_preserves_aliases_and_forwarders() {
         let mut image = vec![0u8; 0x3000];
         image[0..2].copy_from_slice(b"MZ");
