@@ -547,6 +547,113 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
     Ok(modules)
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PeTlsInfo {
+    pub template_start: u32,
+    pub template_end: u32,
+    pub index_address: u32,
+    pub callbacks_address: u32,
+    pub zero_fill: u32,
+    pub callbacks: Vec<u32>,
+}
+
+/// Parse the PE32 TLS directory and its bounded callback array from a mapped image.
+pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
+    const TLS_DIRECTORY_INDEX: usize = 9;
+    const TLS_DIRECTORY_SIZE: u32 = 24;
+    const MAX_TLS_CALLBACKS: u32 = 256;
+
+    if image.len() < 0x40 || &image[..2] != DOS_MAGIC {
+        return Err(PeError::InvalidDosSignature);
+    }
+    let pe_offset = read_u32(image, DOS_E_LFANEW_OFFSET)? as usize;
+    let coff = pe_offset.checked_add(4).ok_or(PeError::IntegerOverflow)?;
+    if read_u32(image, pe_offset)? != PE_MAGIC {
+        return Err(PeError::InvalidPeSignature);
+    }
+    if read_u16(image, coff)? != IMAGE_FILE_MACHINE_I386 {
+        return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
+    }
+    let optional_size = read_u16(image, coff + 16)? as usize;
+    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    if optional_size < PE32_DATA_DIRECTORY_OFFSET + (TLS_DIRECTORY_INDEX + 1) * 8
+        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
+    {
+        return Err(PeError::Truncated("mapped PE32 TLS header"));
+    }
+    let image_base = read_u32(image, optional + 28)?;
+    let size_of_image = read_u32(image, optional + 56)?;
+    if size_of_image == 0 || size_of_image as usize > image.len() {
+        return Err(PeError::InvalidImageLayout);
+    }
+    let directory_count = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET - 4)? as usize;
+    if directory_count <= TLS_DIRECTORY_INDEX {
+        return Ok(None);
+    }
+    let directory = optional + PE32_DATA_DIRECTORY_OFFSET + TLS_DIRECTORY_INDEX * 8;
+    let tls_rva = read_u32(image, directory)?;
+    let tls_size = read_u32(image, directory + 4)?;
+    if tls_rva == 0 && tls_size == 0 {
+        return Ok(None);
+    }
+    if tls_rva == 0 || tls_size < TLS_DIRECTORY_SIZE {
+        return Err(PeError::InvalidTlsDirectory);
+    }
+    let tls_end = tls_rva.checked_add(TLS_DIRECTORY_SIZE).ok_or(PeError::IntegerOverflow)?;
+    if tls_end > size_of_image {
+        return Err(PeError::InvalidTlsDirectory);
+    }
+    let template_start = read_u32(image, tls_rva as usize)?;
+    let template_end = read_u32(image, tls_rva as usize + 4)?;
+    let index_address = read_u32(image, tls_rva as usize + 8)?;
+    let callbacks_address = read_u32(image, tls_rva as usize + 12)?;
+    let zero_fill = read_u32(image, tls_rva as usize + 16)?;
+    let image_end = image_base.checked_add(size_of_image).ok_or(PeError::IntegerOverflow)?;
+
+    if (template_start == 0) != (template_end == 0)
+        || (template_start != 0
+            && (template_start < image_base || template_end < template_start || template_end > image_end))
+        || (index_address != 0
+            && (index_address < image_base || index_address.checked_add(4).is_none_or(|end| end > image_end)))
+        || (callbacks_address != 0
+            && (callbacks_address < image_base || callbacks_address >= image_end))
+    {
+        return Err(PeError::InvalidTlsDirectory);
+    }
+
+    let mut callbacks = Vec::new();
+    if callbacks_address != 0 {
+        let callbacks_rva = callbacks_address - image_base;
+        let mut terminated = false;
+        for index in 0..MAX_TLS_CALLBACKS {
+            let entry_rva = callbacks_rva
+                .checked_add(index.checked_mul(4).ok_or(PeError::IntegerOverflow)?)
+                .ok_or(PeError::IntegerOverflow)?;
+            let callback = mapped_u32(image, size_of_image, entry_rva)?;
+            if callback == 0 {
+                terminated = true;
+                break;
+            }
+            if callback < image_base || callback >= image_end {
+                return Err(PeError::InvalidTlsDirectory);
+            }
+            callbacks.push(callback);
+        }
+        if !terminated {
+            return Err(PeError::UnterminatedTlsCallbacks);
+        }
+    }
+    Ok(Some(PeTlsInfo {
+        template_start,
+        template_end,
+        index_address,
+        callbacks_address,
+        zero_fill,
+        callbacks,
+    }))
+}
+
 /// Apply PE32 HIGHLOW base relocations to an already-mapped image.
 pub fn apply_mapped_relocations(image: &mut [u8], delta: u32) -> Result<usize, PeError> {
     const RELOCATION_DIRECTORY_INDEX: usize = 5;
@@ -731,6 +838,8 @@ pub enum PeError {
     DirectoryOutOfFile(usize),
     InvalidImportDirectory,
     InvalidRelocationDirectory,
+    InvalidTlsDirectory,
+    UnterminatedTlsCallbacks,
     UnsupportedRelocationType(u16),
     UnterminatedImportDescriptors,
     UnterminatedThunkTable(u32),
@@ -890,6 +999,44 @@ mod tests {
             Pe32Image::parse(&file).unwrap_err(),
             PeError::DirectoryOutOfFile(4)
         );
+    }
+
+    #[test]
+    fn parses_tls_directory_and_bounds_callback_array() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        put32(&mut image, 0x3c, 0x80);
+        put32(&mut image, 0x80, PE_MAGIC);
+        put16(&mut image, 0x84, IMAGE_FILE_MACHINE_I386);
+        put16(&mut image, 0x86, 1);
+        put16(&mut image, 0x94, 0xE0);
+        let opt = 0x98;
+        put16(&mut image, opt, PE32_OPTIONAL_MAGIC);
+        put32(&mut image, opt + 28, 0x0040_0000);
+        put32(&mut image, opt + 56, 0x3000);
+        put32(&mut image, opt + 92, 16);
+        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 9 * 8, 0x2300);
+        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 9 * 8 + 4, 24);
+        put32(&mut image, 0x2300, 0x0040_2400);
+        put32(&mut image, 0x2304, 0x0040_2408);
+        put32(&mut image, 0x2308, 0x0040_2500);
+        put32(&mut image, 0x230C, 0x0040_2600);
+        put32(&mut image, 0x2310, 16);
+        put32(&mut image, 0x2600, 0x0040_1100);
+        put32(&mut image, 0x2604, 0x0040_1200);
+        put32(&mut image, 0x2608, 0);
+
+        let tls = parse_mapped_tls(&image).unwrap().unwrap();
+        assert_eq!(tls.template_start, 0x0040_2400);
+        assert_eq!(tls.template_end, 0x0040_2408);
+        assert_eq!(tls.zero_fill, 16);
+        assert_eq!(tls.callbacks, vec![0x0040_1100, 0x0040_1200]);
+
+        put32(&mut image, 0x2608, 0x0040_1300);
+        for i in 0..256 {
+            put32(&mut image, 0x2600 + i * 4, 0x0040_1100);
+        }
+        assert_eq!(parse_mapped_tls(&image).unwrap_err(), PeError::UnterminatedTlsCallbacks);
     }
 
     #[test]
