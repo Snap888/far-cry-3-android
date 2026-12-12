@@ -382,6 +382,50 @@ mod tests {
     }
 
     #[test]
+    fn parses_named_and_ordinal_imports() {
+        let mut file = fixture();
+        let opt = 0x98;
+        // IMAGE_DIRECTORY_ENTRY_IMPORT
+        put32(&mut file, opt + PE32_DATA_DIRECTORY_OFFSET + 8, 0x1000);
+        put32(&mut file, opt + PE32_DATA_DIRECTORY_OFFSET + 12, 40);
+
+        // IMAGE_IMPORT_DESCRIPTOR at RVA 0x1000 (file offset 0x200).
+        put32(&mut file, 0x200, 0x1050); // OriginalFirstThunk
+        put32(&mut file, 0x20c, 0x1040); // Name
+        put32(&mut file, 0x210, 0x1070); // FirstThunk
+        // Second descriptor is the all-zero terminator.
+        file[0x240..0x248].copy_from_slice(b"FC3.dll\0");
+        put32(&mut file, 0x250, 0x1060); // import-by-name RVA
+        put32(&mut file, 0x254, 0x8000_002A); // ordinal 42
+        // Null thunk terminator is already zero at 0x258.
+        put16(&mut file, 0x260, 7); // hint
+        file[0x262..0x269].copy_from_slice(b"RunGame\0");
+
+        let image = Pe32Image::parse(&file).unwrap();
+        let imports = image.parse_imports(&file).unwrap();
+        assert_eq!(imports.len(), 1);
+        assert_eq!(imports[0].name, b"FC3.dll");
+        assert_eq!(imports[0].first_thunk, 0x1070);
+        assert_eq!(
+            imports[0].symbols,
+            vec![
+                PeImportSymbol::Name { hint: 7, name: b"RunGame".to_vec() },
+                PeImportSymbol::Ordinal(42),
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_truncated_import_directory() {
+        let mut file = fixture();
+        let opt = 0x98;
+        put32(&mut file, opt + PE32_DATA_DIRECTORY_OFFSET + 8, 0x1000);
+        put32(&mut file, opt + PE32_DATA_DIRECTORY_OFFSET + 12, 12);
+        let image = Pe32Image::parse(&file).unwrap();
+        assert_eq!(image.parse_imports(&file), Err(PeError::InvalidImportDirectory));
+    }
+
+    #[test]
     fn rejects_section_ranges_outside_image() {
         let mut file = fixture();
         put32(&mut file, 0x178 + 12, 0x2F00);
