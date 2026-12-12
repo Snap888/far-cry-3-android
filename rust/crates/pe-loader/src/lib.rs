@@ -67,8 +67,12 @@ impl Pe32Image {
         }
         let pe_offset = read_u32(file, DOS_E_LFANEW_OFFSET)? as usize;
         let coff_offset = pe_offset.checked_add(4).ok_or(PeError::IntegerOverflow)?;
-        let optional_offset = coff_offset.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
-        let coff_end = coff_offset.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+        let optional_offset = coff_offset
+            .checked_add(COFF_HEADER_SIZE)
+            .ok_or(PeError::IntegerOverflow)?;
+        let coff_end = coff_offset
+            .checked_add(COFF_HEADER_SIZE)
+            .ok_or(PeError::IntegerOverflow)?;
         if file.get(pe_offset..coff_end).is_none() {
             return Err(PeError::Truncated("PE/COFF header"));
         }
@@ -85,7 +89,9 @@ impl Pe32Image {
         if section_count == 0 || section_count > 96 {
             return Err(PeError::InvalidSectionCount(section_count));
         }
-        let optional_end = optional_offset.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?;
+        let optional_end = optional_offset
+            .checked_add(optional_size)
+            .ok_or(PeError::IntegerOverflow)?;
         if file.get(optional_offset..optional_end).is_none() {
             return Err(PeError::Truncated("optional header"));
         }
@@ -102,14 +108,22 @@ impl Pe32Image {
         let file_alignment = read_u32(file, optional_offset + 36)?;
         let size_of_image = read_u32(file, optional_offset + 56)?;
         let size_of_headers = read_u32(file, optional_offset + 60)?;
-        if image_base == 0 || size_of_image == 0 || size_of_headers == 0 || size_of_headers as usize > file.len() {
+        if image_base == 0
+            || size_of_image == 0
+            || size_of_headers == 0
+            || size_of_headers as usize > file.len()
+        {
             return Err(PeError::InvalidImageLayout);
         }
         if section_alignment == 0 || file_alignment == 0 {
             return Err(PeError::InvalidAlignment);
         }
-        let entry_point = image_base.checked_add(entry_rva).ok_or(PeError::IntegerOverflow)?;
-        let image_end = image_base.checked_add(size_of_image).ok_or(PeError::IntegerOverflow)?;
+        let entry_point = image_base
+            .checked_add(entry_rva)
+            .ok_or(PeError::IntegerOverflow)?;
+        let image_end = image_base
+            .checked_add(size_of_image)
+            .ok_or(PeError::IntegerOverflow)?;
         if entry_rva >= size_of_image || image_end <= image_base {
             return Err(PeError::InvalidEntryPoint);
         }
@@ -117,14 +131,19 @@ impl Pe32Image {
         let directory_count_offset = optional_offset + PE32_DATA_DIRECTORY_OFFSET - 4;
         let directory_count = read_u32(file, directory_count_offset)? as usize;
         let available_directories = optional_size.saturating_sub(PE32_DATA_DIRECTORY_OFFSET) / 8;
-        let count = directory_count.min(available_directories).min(MAX_DATA_DIRECTORIES);
+        let count = directory_count
+            .min(available_directories)
+            .min(MAX_DATA_DIRECTORIES);
         let mut directories = [DataDirectory::default(); MAX_DATA_DIRECTORIES];
         for (i, directory) in directories.iter_mut().take(count).enumerate() {
             let offset = optional_offset + PE32_DATA_DIRECTORY_OFFSET + i * 8;
             directory.virtual_address = read_u32(file, offset)?;
             directory.size = read_u32(file, offset + 4)?;
             if directory.virtual_address != 0 {
-                let end = directory.virtual_address.checked_add(directory.size).ok_or(PeError::IntegerOverflow)?;
+                let end = directory
+                    .virtual_address
+                    .checked_add(directory.size)
+                    .ok_or(PeError::IntegerOverflow)?;
                 if end > size_of_image {
                     return Err(PeError::DirectoryOutOfImage(i));
                 }
@@ -132,9 +151,15 @@ impl Pe32Image {
         }
 
         let section_table = optional_end;
-        let section_table_size = section_count.checked_mul(SECTION_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
-        let section_table_end = section_table.checked_add(section_table_size).ok_or(PeError::IntegerOverflow)?;
-        if file.get(section_table..section_table_end).is_none() || section_table_end > size_of_headers as usize {
+        let section_table_size = section_count
+            .checked_mul(SECTION_HEADER_SIZE)
+            .ok_or(PeError::IntegerOverflow)?;
+        let section_table_end = section_table
+            .checked_add(section_table_size)
+            .ok_or(PeError::IntegerOverflow)?;
+        if file.get(section_table..section_table_end).is_none()
+            || section_table_end > size_of_headers as usize
+        {
             return Err(PeError::Truncated("section table"));
         }
 
@@ -149,13 +174,22 @@ impl Pe32Image {
             let raw_offset = read_u32(file, off + 20)?;
             let characteristics = read_u32(file, off + 36)?;
             let mapped_size = virtual_size.max(raw_size);
-            let virtual_end = virtual_address.checked_add(mapped_size).ok_or(PeError::IntegerOverflow)?;
-            let raw_end = raw_offset.checked_add(raw_size).ok_or(PeError::IntegerOverflow)?;
+            let virtual_end = virtual_address
+                .checked_add(mapped_size)
+                .ok_or(PeError::IntegerOverflow)?;
+            let raw_end = raw_offset
+                .checked_add(raw_size)
+                .ok_or(PeError::IntegerOverflow)?;
             if virtual_end > size_of_image || (raw_size != 0 && raw_end as usize > file.len()) {
                 return Err(PeError::InvalidSectionRange(i));
             }
             sections.push(PeSection {
-                name, virtual_size, virtual_address, raw_size, raw_offset, characteristics,
+                name,
+                virtual_size,
+                virtual_address,
+                raw_size,
+                raw_offset,
+                characteristics,
             });
         }
 
@@ -185,29 +219,42 @@ impl Pe32Image {
                 let delta = rva.checked_sub(section.virtual_address)?;
                 let offset = section.raw_offset.checked_add(delta)?;
                 let file_end = offset.checked_add(len)?;
-                return Some(offset as usize).filter(|_| file_end <= section.raw_offset + section.raw_size);
+                return Some(offset as usize)
+                    .filter(|_| file_end <= section.raw_offset + section.raw_size);
             }
         }
         None
     }
 
-    pub fn read_c_string_rva<'a>(&self, file: &'a [u8], rva: u32, max_len: usize) -> Result<&'a [u8], PeError> {
-        let offset = self.file_offset_for_rva(rva, 1).ok_or(PeError::RvaNotFileBacked(rva))?;
+    pub fn read_c_string_rva<'a>(
+        &self,
+        file: &'a [u8],
+        rva: u32,
+        max_len: usize,
+    ) -> Result<&'a [u8], PeError> {
+        let offset = self
+            .file_offset_for_rva(rva, 1)
+            .ok_or(PeError::RvaNotFileBacked(rva))?;
         let available = file.len().saturating_sub(offset).min(max_len);
         let bytes = &file[offset..offset + available];
-        let end = bytes.iter().position(|&b| b == 0).ok_or(PeError::UnterminatedString(rva))?;
+        let end = bytes
+            .iter()
+            .position(|&b| b == 0)
+            .ok_or(PeError::UnterminatedString(rva))?;
         Ok(&bytes[..end])
     }
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, PeError> {
-    let b = bytes.get(offset..offset.checked_add(2).ok_or(PeError::IntegerOverflow)?)
+    let b = bytes
+        .get(offset..offset.checked_add(2).ok_or(PeError::IntegerOverflow)?)
         .ok_or(PeError::Truncated("integer"))?;
     Ok(u16::from_le_bytes([b[0], b[1]]))
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> Result<u32, PeError> {
-    let b = bytes.get(offset..offset.checked_add(4).ok_or(PeError::IntegerOverflow)?)
+    let b = bytes
+        .get(offset..offset.checked_add(4).ok_or(PeError::IntegerOverflow)?)
         .ok_or(PeError::Truncated("integer"))?;
     Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
 }
@@ -241,8 +288,12 @@ impl std::error::Error for PeError {}
 mod tests {
     use super::*;
 
-    fn put16(b: &mut [u8], o: usize, v: u16) { b[o..o + 2].copy_from_slice(&v.to_le_bytes()); }
-    fn put32(b: &mut [u8], o: usize, v: u32) { b[o..o + 4].copy_from_slice(&v.to_le_bytes()); }
+    fn put16(b: &mut [u8], o: usize, v: u16) {
+        b[o..o + 2].copy_from_slice(&v.to_le_bytes());
+    }
+    fn put32(b: &mut [u8], o: usize, v: u32) {
+        b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+    }
 
     fn fixture() -> Vec<u8> {
         let mut b = vec![0u8; 0x400];
@@ -285,13 +336,22 @@ mod tests {
 
     #[test]
     fn rejects_non_pe_and_truncated_inputs() {
-        assert_eq!(Pe32Image::parse(b"nope").unwrap_err(), PeError::Truncated("DOS header"));
+        assert_eq!(
+            Pe32Image::parse(b"nope").unwrap_err(),
+            PeError::Truncated("DOS header")
+        );
         let mut file = fixture();
         file[0] = b'X';
-        assert_eq!(Pe32Image::parse(&file).unwrap_err(), PeError::InvalidDosSignature);
+        assert_eq!(
+            Pe32Image::parse(&file).unwrap_err(),
+            PeError::InvalidDosSignature
+        );
         let mut file = fixture();
         put16(&mut file, 0x84, 0x8664);
-        assert_eq!(Pe32Image::parse(&file).unwrap_err(), PeError::UnsupportedMachine(0x8664));
+        assert_eq!(
+            Pe32Image::parse(&file).unwrap_err(),
+            PeError::UnsupportedMachine(0x8664)
+        );
     }
 
     #[test]
@@ -305,6 +365,9 @@ mod tests {
     fn rejects_section_ranges_outside_image() {
         let mut file = fixture();
         put32(&mut file, 0x178 + 12, 0x2F00);
-        assert!(matches!(Pe32Image::parse(&file), Err(PeError::InvalidSectionRange(0))));
+        assert!(matches!(
+            Pe32Image::parse(&file),
+            Err(PeError::InvalidSectionRange(0))
+        ));
     }
 }

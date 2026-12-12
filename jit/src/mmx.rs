@@ -78,7 +78,14 @@ pub const MMX_CVTPI2PS: u32 = 67;
 pub const MMX_CVTPS2PI: u32 = 68;
 pub const MMX_CVTTPS2PI: u32 = 69;
 
-pub const fn pack_mmx(op: u32, dst: u32, src: u32, src_is_mem: bool, src_is_imm: bool, imm: u8) -> u32 {
+pub const fn pack_mmx(
+    op: u32,
+    dst: u32,
+    src: u32,
+    src_is_mem: bool,
+    src_is_imm: bool,
+    imm: u8,
+) -> u32 {
     (op & 0xFF)
         | ((dst & 0x7) << 8)
         | ((src & 0x7) << 12)
@@ -122,7 +129,11 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
     match op {
         MMX_EMMS => {}
         MMX_MOVD_TO_MM => {
-            let v = if src_is_mem { rd32(mem_base, ea) } else { cpu.gpr(src) };
+            let v = if src_is_mem {
+                rd32(mem_base, ea)
+            } else {
+                cpu.gpr(src)
+            };
             cpu.c_mm[dst] = v as u64;
         }
         MMX_MOVD_FROM_MM => {
@@ -165,8 +176,20 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
                     MMX_PSUBSB => sat_i8((a[i] as i8 as i32) - (b[i] as i8 as i32)) as u8,
                     MMX_PADDUSB => a[i].saturating_add(b[i]),
                     MMX_PSUBUSB => a[i].saturating_sub(b[i]),
-                    MMX_PCMPEQB => if a[i] == b[i] { 0xFF } else { 0 },
-                    MMX_PCMPGTB => if (a[i] as i8) > (b[i] as i8) { 0xFF } else { 0 },
+                    MMX_PCMPEQB => {
+                        if a[i] == b[i] {
+                            0xFF
+                        } else {
+                            0
+                        }
+                    }
+                    MMX_PCMPGTB => {
+                        if (a[i] as i8) > (b[i] as i8) {
+                            0xFF
+                        } else {
+                            0
+                        }
+                    }
                     MMX_PAVGB => (((a[i] as u16) + (b[i] as u16) + 1) >> 1) as u8,
                     MMX_PMINUB => a[i].min(b[i]),
                     _ => a[i].max(b[i]),
@@ -191,8 +214,20 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
                     MMX_PMULLW => a.wrapping_mul(b),
                     MMX_PMULHW => (((a as i16 as i32) * (b as i16 as i32)) >> 16) as u16,
                     MMX_PMULHUW => (((a as u32) * (b as u32)) >> 16) as u16,
-                    MMX_PCMPEQW => if a == b { 0xFFFF } else { 0 },
-                    MMX_PCMPGTW => if (a as i16) > (b as i16) { 0xFFFF } else { 0 },
+                    MMX_PCMPEQW => {
+                        if a == b {
+                            0xFFFF
+                        } else {
+                            0
+                        }
+                    }
+                    MMX_PCMPGTW => {
+                        if (a as i16) > (b as i16) {
+                            0xFFFF
+                        } else {
+                            0
+                        }
+                    }
                     MMX_PAVGW => (((a as u32) + (b as u32) + 1) >> 1) as u16,
                     MMX_PMINSW => (a as i16).min(b as i16) as u16,
                     _ => (a as i16).max(b as i16) as u16,
@@ -209,8 +244,20 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
                 let r = match op {
                     MMX_PADDD => a.wrapping_add(b),
                     MMX_PSUBD => a.wrapping_sub(b),
-                    MMX_PCMPEQD => if a == b { 0xFFFF_FFFF } else { 0 },
-                    _ => if (a as i32) > (b as i32) { 0xFFFF_FFFF } else { 0 },
+                    MMX_PCMPEQD => {
+                        if a == b {
+                            0xFFFF_FFFF
+                        } else {
+                            0
+                        }
+                    }
+                    _ => {
+                        if (a as i32) > (b as i32) {
+                            0xFFFF_FFFF
+                        } else {
+                            0
+                        }
+                    }
                 };
                 out[i * 4..i * 4 + 4].copy_from_slice(&r.to_le_bytes());
             }
@@ -238,8 +285,20 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
             for i in 0..4 {
                 let a = ((lhs >> (i * 16)) & 0xFFFF) as u16;
                 let r: u16 = match op {
-                    MMX_PSLLW => if cnt >= 16 { 0 } else { a << cnt },
-                    MMX_PSRLW => if cnt >= 16 { 0 } else { a >> cnt },
+                    MMX_PSLLW => {
+                        if cnt >= 16 {
+                            0
+                        } else {
+                            a << cnt
+                        }
+                    }
+                    MMX_PSRLW => {
+                        if cnt >= 16 {
+                            0
+                        } else {
+                            a >> cnt
+                        }
+                    }
                     _ => ((a as i16) >> cnt.min(15)) as u16,
                 };
                 out |= (r as u64) << (i * 16);
@@ -252,8 +311,20 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
             for i in 0..2 {
                 let a = ((lhs >> (i * 32)) & 0xFFFF_FFFF) as u32;
                 let r: u32 = match op {
-                    MMX_PSLLD => if cnt >= 32 { 0 } else { a << cnt },
-                    MMX_PSRLD => if cnt >= 32 { 0 } else { a >> cnt },
+                    MMX_PSLLD => {
+                        if cnt >= 32 {
+                            0
+                        } else {
+                            a << cnt
+                        }
+                    }
+                    MMX_PSRLD => {
+                        if cnt >= 32 {
+                            0
+                        } else {
+                            a >> cnt
+                        }
+                    }
                     _ => ((a as i32) >> cnt.min(31)) as u32,
                 };
                 out |= (r as u64) << (i * 32);
@@ -290,8 +361,16 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
             for i in 0..4 {
                 let a = ((lhs >> (i * 16)) & 0xFFFF) as i16 as i32;
                 let b = ((rhs >> (i * 16)) & 0xFFFF) as i16 as i32;
-                out[i] = if op == MMX_PACKSSWB { sat_i8(a) as u8 } else { sat_u8(a) };
-                out[i + 4] = if op == MMX_PACKSSWB { sat_i8(b) as u8 } else { sat_u8(b) };
+                out[i] = if op == MMX_PACKSSWB {
+                    sat_i8(a) as u8
+                } else {
+                    sat_u8(a)
+                };
+                out[i + 4] = if op == MMX_PACKSSWB {
+                    sat_i8(b) as u8
+                } else {
+                    sat_u8(b)
+                };
             }
             cpu.c_mm[dst] = u64::from_le_bytes(out);
         }
@@ -301,7 +380,8 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
                 let a = ((lhs >> (i * 32)) & 0xFFFF_FFFF) as i32;
                 let b = ((rhs >> (i * 32)) & 0xFFFF_FFFF) as i32;
                 out[i * 2..i * 2 + 2].copy_from_slice(&(sat_i16(a) as u16).to_le_bytes());
-                out[(i + 2) * 2..(i + 2) * 2 + 2].copy_from_slice(&(sat_i16(b) as u16).to_le_bytes());
+                out[(i + 2) * 2..(i + 2) * 2 + 2]
+                    .copy_from_slice(&(sat_i16(b) as u16).to_le_bytes());
             }
             cpu.c_mm[dst] = u64::from_le_bytes(out);
         }
@@ -325,7 +405,11 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
             cpu.set_gpr(dst, m);
         }
         MMX_PINSRW => {
-            let w = if src_is_mem { rd16(mem_base, ea) } else { cpu.gpr(src) as u16 } as u64;
+            let w = if src_is_mem {
+                rd16(mem_base, ea)
+            } else {
+                cpu.gpr(src) as u16
+            } as u64;
             let lane = (imm & 3) as usize;
             let mask = !(0xFFFFu64 << (lane * 16));
             cpu.c_mm[dst] = (lhs & mask) | (w << (lane * 16));
@@ -361,7 +445,10 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
         }
         MMX_CVTPS2PI | MMX_CVTTPS2PI => {
             let (f0, f1) = if src_is_mem {
-                (f32::from_bits(rd32(mem_base, ea)), f32::from_bits(rd32(mem_base, ea.wrapping_add(4))))
+                (
+                    f32::from_bits(rd32(mem_base, ea)),
+                    f32::from_bits(rd32(mem_base, ea.wrapping_add(4))),
+                )
             } else {
                 (
                     f32::from_le_bytes(cpu.c_xmm[src][0..4].try_into().unwrap()),
@@ -369,8 +456,16 @@ pub unsafe extern "C" fn ac_jit_mmx_op(c: *mut RecompCpu, mem_base: usize, tag: 
                 )
             };
             let cvt = |x: f32| -> i32 {
-                let r = if op == MMX_CVTTPS2PI { x.trunc() } else { x.round_ties_even() };
-                if r.is_nan() || r < -2147483648.0 || r >= 2147483648.0 { i32::MIN } else { r as i32 }
+                let r = if op == MMX_CVTTPS2PI {
+                    x.trunc()
+                } else {
+                    x.round_ties_even()
+                };
+                if r.is_nan() || r < -2147483648.0 || r >= 2147483648.0 {
+                    i32::MIN
+                } else {
+                    r as i32
+                }
             };
             cpu.c_mm[dst] = ((cvt(f0) as u32) as u64) | (((cvt(f1) as u32) as u64) << 32);
         }
@@ -522,7 +617,17 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
     let imm = ((tag >> 24) & 0xFF) as u8;
 
     let a = cpu.c_xmm[dst];
-    let b: [u8; 16] = if src_is_mem && !matches!(op, SSE_PINSRW | SSE_CMPSS | SSE_CMPSD | SSE_CVTPS2PD | SSE_CVTDQ2PD | SSE_FXSAVE | SSE_FXRSTOR) {
+    let b: [u8; 16] = if src_is_mem
+        && !matches!(
+            op,
+            SSE_PINSRW
+                | SSE_CMPSS
+                | SSE_CMPSD
+                | SSE_CVTPS2PD
+                | SSE_CVTDQ2PD
+                | SSE_FXSAVE
+                | SSE_FXRSTOR
+        ) {
         read_m128(mem_base, ea)
     } else if src_is_imm {
         let mut t = [0u8; 16];
@@ -534,7 +639,8 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
 
     let mut out = [0u8; 16];
     match op {
-        SSE_PADDSB | SSE_PSUBSB | SSE_PADDUSB | SSE_PSUBUSB | SSE_PAVGB | SSE_PMINUB | SSE_PMAXUB => {
+        SSE_PADDSB | SSE_PSUBSB | SSE_PADDUSB | SSE_PSUBUSB | SSE_PAVGB | SSE_PMINUB
+        | SSE_PMAXUB => {
             for i in 0..16 {
                 out[i] = match op {
                     SSE_PADDSB => sat_i8((a[i] as i8 as i32) + (b[i] as i8 as i32)) as u8,
@@ -592,8 +698,16 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
             for i in 0..8 {
                 let x = i16::from_le_bytes([a[i * 2], a[i * 2 + 1]]) as i32;
                 let y = i16::from_le_bytes([b[i * 2], b[i * 2 + 1]]) as i32;
-                out[i] = if op == SSE_PACKSSWB { sat_i8(x) as u8 } else { sat_u8(x) };
-                out[i + 8] = if op == SSE_PACKSSWB { sat_i8(y) as u8 } else { sat_u8(y) };
+                out[i] = if op == SSE_PACKSSWB {
+                    sat_i8(x) as u8
+                } else {
+                    sat_u8(x)
+                };
+                out[i + 8] = if op == SSE_PACKSSWB {
+                    sat_i8(y) as u8
+                } else {
+                    sat_u8(y)
+                };
             }
             cpu.c_xmm[dst] = out;
         }
@@ -602,7 +716,8 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
                 let x = i32::from_le_bytes(a[i * 4..i * 4 + 4].try_into().unwrap());
                 let y = i32::from_le_bytes(b[i * 4..i * 4 + 4].try_into().unwrap());
                 out[i * 2..i * 2 + 2].copy_from_slice(&(sat_i16(x) as u16).to_le_bytes());
-                out[(i + 4) * 2..(i + 4) * 2 + 2].copy_from_slice(&(sat_i16(y) as u16).to_le_bytes());
+                out[(i + 4) * 2..(i + 4) * 2 + 2]
+                    .copy_from_slice(&(sat_i16(y) as u16).to_le_bytes());
             }
             cpu.c_xmm[dst] = out;
         }
@@ -622,8 +737,20 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
             for i in 0..8 {
                 let x = u16::from_le_bytes([a[i * 2], a[i * 2 + 1]]);
                 let r: u16 = match op {
-                    SSE_PSLLW => if cnt >= 16 { 0 } else { x << cnt },
-                    SSE_PSRLW => if cnt >= 16 { 0 } else { x >> cnt },
+                    SSE_PSLLW => {
+                        if cnt >= 16 {
+                            0
+                        } else {
+                            x << cnt
+                        }
+                    }
+                    SSE_PSRLW => {
+                        if cnt >= 16 {
+                            0
+                        } else {
+                            x >> cnt
+                        }
+                    }
                     _ => ((x as i16) >> cnt.min(15)) as u16,
                 };
                 out[i * 2..i * 2 + 2].copy_from_slice(&r.to_le_bytes());
@@ -635,8 +762,20 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
             for i in 0..4 {
                 let x = u32::from_le_bytes(a[i * 4..i * 4 + 4].try_into().unwrap());
                 let r: u32 = match op {
-                    SSE_PSLLD => if cnt >= 32 { 0 } else { x << cnt },
-                    SSE_PSRLD => if cnt >= 32 { 0 } else { x >> cnt },
+                    SSE_PSLLD => {
+                        if cnt >= 32 {
+                            0
+                        } else {
+                            x << cnt
+                        }
+                    }
+                    SSE_PSRLD => {
+                        if cnt >= 32 {
+                            0
+                        } else {
+                            x >> cnt
+                        }
+                    }
                     _ => ((x as i32) >> cnt.min(31)) as u32,
                 };
                 out[i * 4..i * 4 + 4].copy_from_slice(&r.to_le_bytes());
@@ -757,7 +896,11 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
             cpu.set_gpr(dst, m);
         }
         SSE_PINSRW => {
-            let w = if src_is_mem { rd16(mem_base, ea) } else { cpu.gpr(src) as u16 };
+            let w = if src_is_mem {
+                rd16(mem_base, ea)
+            } else {
+                cpu.gpr(src) as u16
+            };
             let lane = (imm & 7) as usize;
             cpu.c_xmm[dst][lane * 2..lane * 2 + 2].copy_from_slice(&w.to_le_bytes());
         }
@@ -840,7 +983,10 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
         }
         SSE_CVTPS2PD => {
             let (f0, f1) = if src_is_mem {
-                (f32::from_bits(rd32(mem_base, ea)), f32::from_bits(rd32(mem_base, ea.wrapping_add(4))))
+                (
+                    f32::from_bits(rd32(mem_base, ea)),
+                    f32::from_bits(rd32(mem_base, ea.wrapping_add(4))),
+                )
             } else {
                 (
                     f32::from_le_bytes(cpu.c_xmm[src][0..4].try_into().unwrap()),
@@ -860,7 +1006,10 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
         }
         SSE_CVTDQ2PD => {
             let (i0, i1) = if src_is_mem {
-                (rd32(mem_base, ea) as i32, rd32(mem_base, ea.wrapping_add(4)) as i32)
+                (
+                    rd32(mem_base, ea) as i32,
+                    rd32(mem_base, ea.wrapping_add(4)) as i32,
+                )
             } else {
                 (
                     i32::from_le_bytes(cpu.c_xmm[src][0..4].try_into().unwrap()),
@@ -906,7 +1055,11 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
                 let x = f32::from_le_bytes(a[i * 4..i * 4 + 4].try_into().unwrap());
                 let y = f32::from_le_bytes(b[i * 4..i * 4 + 4].try_into().unwrap());
                 let r = if op == SSE_MINPS {
-                    if x < y { x } else { y }
+                    if x < y {
+                        x
+                    } else {
+                        y
+                    }
                 } else if x > y {
                     x
                 } else {
@@ -921,7 +1074,11 @@ pub unsafe extern "C" fn ac_jit_sse_op(c: *mut RecompCpu, mem_base: usize, tag: 
                 let x = f64::from_le_bytes(a[i * 8..i * 8 + 8].try_into().unwrap());
                 let y = f64::from_le_bytes(b[i * 8..i * 8 + 8].try_into().unwrap());
                 let r = if op == SSE_MINPD {
-                    if x < y { x } else { y }
+                    if x < y {
+                        x
+                    } else {
+                        y
+                    }
                 } else if x > y {
                     x
                 } else {

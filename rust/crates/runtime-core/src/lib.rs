@@ -49,7 +49,9 @@ impl<'a> GuestMemory<'a> {
 
     #[inline]
     pub fn validate(&self, addr: GuestAddr, len: u32) -> Result<GuestRange, MemoryError> {
-        let range = addr.checked_range(len).ok_or(MemoryError::AddressOverflow)?;
+        let range = addr
+            .checked_range(len)
+            .ok_or(MemoryError::AddressOverflow)?;
         if range.end.0 as u64 > self.mapped_len {
             return Err(MemoryError::OutOfBounds);
         }
@@ -83,8 +85,7 @@ impl<'a> GuestMemory<'a> {
         let ptr = self.checked_ptr(addr, 8)?;
         let bytes = unsafe { core::slice::from_raw_parts(ptr, 8) };
         Ok(u64::from_le_bytes([
-            bytes[0], bytes[1], bytes[2], bytes[3],
-            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ]))
     }
 
@@ -144,7 +145,9 @@ impl core::fmt::Display for MemoryError {
         match self {
             Self::NullBase => f.write_str("guest mapping base is null"),
             Self::InvalidMappingLength => f.write_str("guest mapping length is invalid"),
-            Self::AddressOverflow => f.write_str("guest address range overflows 32-bit address space"),
+            Self::AddressOverflow => {
+                f.write_str("guest address range overflows 32-bit address space")
+            }
             Self::OutOfBounds => f.write_str("guest address range is outside mapped memory"),
         }
     }
@@ -182,7 +185,10 @@ mod tests {
         mem.write_bytes(GuestAddr(4), &[1, 2, 3, 4]).unwrap();
         assert_eq!(mem.read_bytes(GuestAddr(4), 4).unwrap(), &[1, 2, 3, 4]);
         mem.fill(GuestAddr(6), 2, 0xFF).unwrap();
-        assert_eq!(mem.read_bytes(GuestAddr(4), 4).unwrap(), &[1, 2, 0xFF, 0xFF]);
+        assert_eq!(
+            mem.read_bytes(GuestAddr(4), 4).unwrap(),
+            &[1, 2, 0xFF, 0xFF]
+        );
     }
 
     #[test]
@@ -192,8 +198,14 @@ mod tests {
             GuestMemory::from_raw_parts(storage.as_mut_ptr(), storage.len() as u64).unwrap()
         };
         assert_eq!(mem.read_u32(GuestAddr(14)), Err(MemoryError::OutOfBounds));
-        assert_eq!(mem.validate(GuestAddr(u32::MAX - 1), 4), Err(MemoryError::AddressOverflow));
-        assert_eq!(mem.validate(GuestAddr(1), 0), Err(MemoryError::AddressOverflow));
+        assert_eq!(
+            mem.validate(GuestAddr(u32::MAX - 1), 4),
+            Err(MemoryError::AddressOverflow)
+        );
+        assert_eq!(
+            mem.validate(GuestAddr(1), 0),
+            Err(MemoryError::AddressOverflow)
+        );
     }
 
     #[test]

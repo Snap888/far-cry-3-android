@@ -51,7 +51,6 @@ pub struct RecompCpu {
     pub c_st_i64_win: [i64; RECOMP_X87_SLOTS],
 }
 
-
 const _: () = {
     assert!(core::mem::size_of::<RecompCpu>() == 5440);
     assert!(core::mem::align_of::<RecompCpu>() == 16);

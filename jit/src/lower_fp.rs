@@ -65,41 +65,105 @@ pub(crate) fn st_index(reg: Register) -> Option<u32> {
 pub(crate) fn is_x87_mnemonic(m: Mnemonic) -> bool {
     matches!(
         m,
-        Mnemonic::Wait | Mnemonic::Fnop
-        | Mnemonic::Fld | Mnemonic::Fst | Mnemonic::Fstp
-        | Mnemonic::Fild | Mnemonic::Fist | Mnemonic::Fistp | Mnemonic::Fisttp
-        | Mnemonic::Fadd | Mnemonic::Faddp | Mnemonic::Fiadd
-        | Mnemonic::Fsub | Mnemonic::Fsubp | Mnemonic::Fisub
-        | Mnemonic::Fsubr | Mnemonic::Fsubrp | Mnemonic::Fisubr
-        | Mnemonic::Fmul | Mnemonic::Fmulp | Mnemonic::Fimul
-        | Mnemonic::Fdiv | Mnemonic::Fdivp | Mnemonic::Fidiv
-        | Mnemonic::Fdivr | Mnemonic::Fdivrp | Mnemonic::Fidivr
-        | Mnemonic::Fchs | Mnemonic::Fabs | Mnemonic::Fsqrt
-        | Mnemonic::Fsin | Mnemonic::Fcos | Mnemonic::Fsincos
-        | Mnemonic::Fptan | Mnemonic::Fpatan | Mnemonic::F2xm1
-        | Mnemonic::Fyl2x | Mnemonic::Fyl2xp1 | Mnemonic::Fscale
-        | Mnemonic::Fprem | Mnemonic::Fprem1 | Mnemonic::Frndint | Mnemonic::Fxtract
-        | Mnemonic::Fxch
-        | Mnemonic::Fldz | Mnemonic::Fld1 | Mnemonic::Fldpi
-        | Mnemonic::Fldl2t | Mnemonic::Fldl2e | Mnemonic::Fldlg2 | Mnemonic::Fldln2
-        | Mnemonic::Fcom | Mnemonic::Fucom | Mnemonic::Fcomp | Mnemonic::Fucomp
-        | Mnemonic::Fcompp | Mnemonic::Fucompp | Mnemonic::Ficom | Mnemonic::Ficomp
-        | Mnemonic::Fcomi | Mnemonic::Fucomi | Mnemonic::Fcomip | Mnemonic::Fucomip
-        | Mnemonic::Ftst | Mnemonic::Fxam
-        | Mnemonic::Fcmovb | Mnemonic::Fcmove | Mnemonic::Fcmovbe | Mnemonic::Fcmovu
-        | Mnemonic::Fcmovnb | Mnemonic::Fcmovne | Mnemonic::Fcmovnbe | Mnemonic::Fcmovnu
-        | Mnemonic::Fnstsw | Mnemonic::Fstsw | Mnemonic::Fnstcw | Mnemonic::Fstcw
-        | Mnemonic::Fldcw | Mnemonic::Fninit | Mnemonic::Finit
-        | Mnemonic::Fnclex | Mnemonic::Fclex | Mnemonic::Ffree | Mnemonic::Ffreep
-        | Mnemonic::Fdecstp | Mnemonic::Fincstp
-        | Mnemonic::Fnstenv | Mnemonic::Fstenv | Mnemonic::Fldenv
-        | Mnemonic::Fnsave | Mnemonic::Fsave | Mnemonic::Frstor
+        Mnemonic::Wait
+            | Mnemonic::Fnop
+            | Mnemonic::Fld
+            | Mnemonic::Fst
+            | Mnemonic::Fstp
+            | Mnemonic::Fild
+            | Mnemonic::Fist
+            | Mnemonic::Fistp
+            | Mnemonic::Fisttp
+            | Mnemonic::Fadd
+            | Mnemonic::Faddp
+            | Mnemonic::Fiadd
+            | Mnemonic::Fsub
+            | Mnemonic::Fsubp
+            | Mnemonic::Fisub
+            | Mnemonic::Fsubr
+            | Mnemonic::Fsubrp
+            | Mnemonic::Fisubr
+            | Mnemonic::Fmul
+            | Mnemonic::Fmulp
+            | Mnemonic::Fimul
+            | Mnemonic::Fdiv
+            | Mnemonic::Fdivp
+            | Mnemonic::Fidiv
+            | Mnemonic::Fdivr
+            | Mnemonic::Fdivrp
+            | Mnemonic::Fidivr
+            | Mnemonic::Fchs
+            | Mnemonic::Fabs
+            | Mnemonic::Fsqrt
+            | Mnemonic::Fsin
+            | Mnemonic::Fcos
+            | Mnemonic::Fsincos
+            | Mnemonic::Fptan
+            | Mnemonic::Fpatan
+            | Mnemonic::F2xm1
+            | Mnemonic::Fyl2x
+            | Mnemonic::Fyl2xp1
+            | Mnemonic::Fscale
+            | Mnemonic::Fprem
+            | Mnemonic::Fprem1
+            | Mnemonic::Frndint
+            | Mnemonic::Fxtract
+            | Mnemonic::Fxch
+            | Mnemonic::Fldz
+            | Mnemonic::Fld1
+            | Mnemonic::Fldpi
+            | Mnemonic::Fldl2t
+            | Mnemonic::Fldl2e
+            | Mnemonic::Fldlg2
+            | Mnemonic::Fldln2
+            | Mnemonic::Fcom
+            | Mnemonic::Fucom
+            | Mnemonic::Fcomp
+            | Mnemonic::Fucomp
+            | Mnemonic::Fcompp
+            | Mnemonic::Fucompp
+            | Mnemonic::Ficom
+            | Mnemonic::Ficomp
+            | Mnemonic::Fcomi
+            | Mnemonic::Fucomi
+            | Mnemonic::Fcomip
+            | Mnemonic::Fucomip
+            | Mnemonic::Ftst
+            | Mnemonic::Fxam
+            | Mnemonic::Fcmovb
+            | Mnemonic::Fcmove
+            | Mnemonic::Fcmovbe
+            | Mnemonic::Fcmovu
+            | Mnemonic::Fcmovnb
+            | Mnemonic::Fcmovne
+            | Mnemonic::Fcmovnbe
+            | Mnemonic::Fcmovnu
+            | Mnemonic::Fnstsw
+            | Mnemonic::Fstsw
+            | Mnemonic::Fnstcw
+            | Mnemonic::Fstcw
+            | Mnemonic::Fldcw
+            | Mnemonic::Fninit
+            | Mnemonic::Finit
+            | Mnemonic::Fnclex
+            | Mnemonic::Fclex
+            | Mnemonic::Ffree
+            | Mnemonic::Ffreep
+            | Mnemonic::Fdecstp
+            | Mnemonic::Fincstp
+            | Mnemonic::Fnstenv
+            | Mnemonic::Fstenv
+            | Mnemonic::Fldenv
+            | Mnemonic::Fnsave
+            | Mnemonic::Fsave
+            | Mnemonic::Frstor
     )
 }
 
 #[inline]
 fn mf_bitcast() -> cranelift_codegen::ir::MachMemFlags {
-    cranelift_codegen::ir::MachMemFlags::new().with_endianness(cranelift_codegen::ir::Endianness::Little)
+    cranelift_codegen::ir::MachMemFlags::new()
+        .with_endianness(cranelift_codegen::ir::Endianness::Little)
 }
 
 impl<'a, 'b> Lowerer<'a, 'b> {
@@ -274,7 +338,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         }
         if sync_eax {
             let eax = self.read_gpr32(0);
-            self.b.ins().store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
+            self.b
+                .ins()
+                .store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
         }
         let t = self.b.ins().iconst(types::I32, tag as i64);
         let gv = self.helper_gv(HelperId::X87Op);
@@ -282,13 +348,19 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         self.b
             .ins()
             .call_indirect(self.sig_u32_u32, fptr, &[self.cpu, self.mem_base, t, ea]);
-        let nsp = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
+        let nsp = self
+            .b
+            .ins()
+            .load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
         self.b.def_var(self.fp_sp, nsp);
         if sync_eflags {
             self.reload_eflags_from_cpu();
         }
         if sync_eax {
-            let eax = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+            let eax = self
+                .b
+                .ins()
+                .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
             self.write_gpr32(0, eax);
         }
     }
@@ -310,7 +382,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     fn x87_read_st(&mut self, sti: u32) -> Value {
         let sp = self.b.use_var(self.fp_sp);
         let base = self.x87_slot_base(sp, sti);
-        self.b.ins().load(types::F64, mf_trusted(), base, OFF_ST_WIN)
+        self.b
+            .ins()
+            .load(types::F64, mf_trusted(), base, OFF_ST_WIN)
     }
 
     #[inline]
@@ -329,11 +403,18 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         self.b.ins().brif(cond, rec_blk, &[], cont_blk, &[]);
         self.b.switch_to_block(rec_blk);
         self.b.seal_block(rec_blk);
-        self.b.ins().store(mf_trusted(), sp_val, self.cpu, OFF_FP_SP);
+        self.b
+            .ins()
+            .store(mf_trusted(), sp_val, self.cpu, OFF_FP_SP);
         let gv = self.helper_gv(HelperId::X87Recenter);
         let fptr = self.b.ins().symbol_value(types::I64, gv);
-        self.b.ins().call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
-        let sp_rec = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
+        self.b
+            .ins()
+            .call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
+        let sp_rec = self
+            .b
+            .ins()
+            .load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
         self.b.def_var(self.fp_sp, sp_rec);
         self.b.ins().jump(cont_blk, &[]);
         self.b.switch_to_block(cont_blk);
@@ -357,7 +438,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let sp0 = self.b.use_var(self.fp_sp);
         let nsp = self.b.ins().iadd_imm(sp0, 1);
         self.b.def_var(self.fp_sp, nsp);
-        let need_rec = self.b.ins().icmp_imm(IntCC::SignedGreaterThan, nsp, (RECOMP_X87_SLOTS as i64) - 9);
+        let need_rec =
+            self.b
+                .ins()
+                .icmp_imm(IntCC::SignedGreaterThan, nsp, (RECOMP_X87_SLOTS as i64) - 9);
         self.x87_recenter_if(need_rec, nsp);
     }
 
@@ -390,7 +474,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let c0 = self.b.ins().uextend(types::I32, lt_un);
         let c2 = self.b.ins().uextend(types::I32, un);
         let c3 = self.b.ins().uextend(types::I32, eq_un);
-        let sw0 = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FPU_SW);
+        let sw0 = self
+            .b
+            .ins()
+            .load(types::I32, mf_trusted(), self.cpu, OFF_FPU_SW);
         let sw1 = self.b.ins().band_imm(sw0, !0x4500i64);
         let b0 = self.b.ins().ishl_imm(c0, 8);
         let b2 = self.b.ins().ishl_imm(c2, 10);
@@ -423,14 +510,25 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         if !is_x87_mnemonic(m) {
             return Ok(false);
         }
-        if matches!(m, Mnemonic::Wait | Mnemonic::Fnop | Mnemonic::Ffree | Mnemonic::Ffreep) {
+        if matches!(
+            m,
+            Mnemonic::Wait | Mnemonic::Fnop | Mnemonic::Ffree | Mnemonic::Ffreep
+        ) {
             return Ok(true);
         }
         let op_cnt = ins.op_count();
         let (is_mem, ea, mem_w) = if op_cnt >= 1 && ins.op0_kind() == OpKind::Memory {
-            (true, self.compute_ea32(ins), ins.memory_size().size() as u32)
+            (
+                true,
+                self.compute_ea32(ins),
+                ins.memory_size().size() as u32,
+            )
         } else if op_cnt >= 2 && ins.op1_kind() == OpKind::Memory {
-            (true, self.compute_ea32(ins), ins.memory_size().size() as u32)
+            (
+                true,
+                self.compute_ea32(ins),
+                ins.memory_size().size() as u32,
+            )
         } else {
             (false, self.b.ins().iconst(types::I32, 0), 0)
         };
@@ -474,8 +572,13 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.x87_push(v);
                 return Ok(true);
             }
-            Mnemonic::Fldz | Mnemonic::Fld1 | Mnemonic::Fldpi
-            | Mnemonic::Fldl2t | Mnemonic::Fldl2e | Mnemonic::Fldlg2 | Mnemonic::Fldln2 => {
+            Mnemonic::Fldz
+            | Mnemonic::Fld1
+            | Mnemonic::Fldpi
+            | Mnemonic::Fldl2t
+            | Mnemonic::Fldl2e
+            | Mnemonic::Fldlg2
+            | Mnemonic::Fldln2 => {
                 let c = match m {
                     Mnemonic::Fldz => 0.0f64,
                     Mnemonic::Fld1 => 1.0f64,
@@ -512,28 +615,52 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 }
                 return Ok(true);
             }
-            Mnemonic::Fadd | Mnemonic::Faddp | Mnemonic::Fiadd
-            | Mnemonic::Fsub | Mnemonic::Fsubp | Mnemonic::Fisub
-            | Mnemonic::Fsubr | Mnemonic::Fsubrp | Mnemonic::Fisubr
-            | Mnemonic::Fmul | Mnemonic::Fmulp | Mnemonic::Fimul
-            | Mnemonic::Fdiv | Mnemonic::Fdivp | Mnemonic::Fidiv
-            | Mnemonic::Fdivr | Mnemonic::Fdivrp | Mnemonic::Fidivr
+            Mnemonic::Fadd
+            | Mnemonic::Faddp
+            | Mnemonic::Fiadd
+            | Mnemonic::Fsub
+            | Mnemonic::Fsubp
+            | Mnemonic::Fisub
+            | Mnemonic::Fsubr
+            | Mnemonic::Fsubrp
+            | Mnemonic::Fisubr
+            | Mnemonic::Fmul
+            | Mnemonic::Fmulp
+            | Mnemonic::Fimul
+            | Mnemonic::Fdiv
+            | Mnemonic::Fdivp
+            | Mnemonic::Fidiv
+            | Mnemonic::Fdivr
+            | Mnemonic::Fdivrp
+            | Mnemonic::Fidivr
                 if !is_mem || mem_w == 2 || mem_w == 4 || mem_w == 8 =>
             {
                 let pop = matches!(
                     m,
-                    Mnemonic::Faddp | Mnemonic::Fsubp | Mnemonic::Fsubrp
-                    | Mnemonic::Fmulp | Mnemonic::Fdivp | Mnemonic::Fdivrp
+                    Mnemonic::Faddp
+                        | Mnemonic::Fsubp
+                        | Mnemonic::Fsubrp
+                        | Mnemonic::Fmulp
+                        | Mnemonic::Fdivp
+                        | Mnemonic::Fdivrp
                 );
                 let is_int = matches!(
                     m,
-                    Mnemonic::Fiadd | Mnemonic::Fisub | Mnemonic::Fisubr
-                    | Mnemonic::Fimul | Mnemonic::Fidiv | Mnemonic::Fidivr
+                    Mnemonic::Fiadd
+                        | Mnemonic::Fisub
+                        | Mnemonic::Fisubr
+                        | Mnemonic::Fimul
+                        | Mnemonic::Fidiv
+                        | Mnemonic::Fidivr
                 );
                 let is_rev = matches!(
                     m,
-                    Mnemonic::Fsubr | Mnemonic::Fsubrp | Mnemonic::Fisubr
-                    | Mnemonic::Fdivr | Mnemonic::Fdivrp | Mnemonic::Fidivr
+                    Mnemonic::Fsubr
+                        | Mnemonic::Fsubrp
+                        | Mnemonic::Fisubr
+                        | Mnemonic::Fdivr
+                        | Mnemonic::Fdivrp
+                        | Mnemonic::Fidivr
                 );
                 let st0 = self.x87_read_st(0);
                 let (dst_idx, lhs, rhs) = if is_mem {
@@ -562,10 +689,18 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     }
                 };
                 let res = match m {
-                    Mnemonic::Fadd | Mnemonic::Faddp | Mnemonic::Fiadd => self.b.ins().fadd(lhs, rhs),
-                    Mnemonic::Fsub | Mnemonic::Fsubp | Mnemonic::Fisub
-                    | Mnemonic::Fsubr | Mnemonic::Fsubrp | Mnemonic::Fisubr => self.b.ins().fsub(lhs, rhs),
-                    Mnemonic::Fmul | Mnemonic::Fmulp | Mnemonic::Fimul => self.b.ins().fmul(lhs, rhs),
+                    Mnemonic::Fadd | Mnemonic::Faddp | Mnemonic::Fiadd => {
+                        self.b.ins().fadd(lhs, rhs)
+                    }
+                    Mnemonic::Fsub
+                    | Mnemonic::Fsubp
+                    | Mnemonic::Fisub
+                    | Mnemonic::Fsubr
+                    | Mnemonic::Fsubrp
+                    | Mnemonic::Fisubr => self.b.ins().fsub(lhs, rhs),
+                    Mnemonic::Fmul | Mnemonic::Fmulp | Mnemonic::Fimul => {
+                        self.b.ins().fmul(lhs, rhs)
+                    }
                     _ => self.b.ins().fdiv(lhs, rhs),
                 };
                 self.x87_write_st(dst_idx, res);
@@ -599,8 +734,14 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.x87_write_st(sti, a);
                 return Ok(true);
             }
-            Mnemonic::Fcom | Mnemonic::Fucom | Mnemonic::Fcomp | Mnemonic::Fucomp
-            | Mnemonic::Fcompp | Mnemonic::Fucompp | Mnemonic::Ficom | Mnemonic::Ficomp
+            Mnemonic::Fcom
+            | Mnemonic::Fucom
+            | Mnemonic::Fcomp
+            | Mnemonic::Fucomp
+            | Mnemonic::Fcompp
+            | Mnemonic::Fucompp
+            | Mnemonic::Ficom
+            | Mnemonic::Ficomp
                 if !is_mem || mem_w == 2 || mem_w == 4 || mem_w == 8 =>
             {
                 let a = self.x87_read_st(0);
@@ -637,8 +778,14 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 }
                 return Ok(true);
             }
-            Mnemonic::Fcmovb | Mnemonic::Fcmove | Mnemonic::Fcmovbe | Mnemonic::Fcmovu
-            | Mnemonic::Fcmovnb | Mnemonic::Fcmovne | Mnemonic::Fcmovnbe | Mnemonic::Fcmovnu => {
+            Mnemonic::Fcmovb
+            | Mnemonic::Fcmove
+            | Mnemonic::Fcmovbe
+            | Mnemonic::Fcmovu
+            | Mnemonic::Fcmovnb
+            | Mnemonic::Fcmovne
+            | Mnemonic::Fcmovnbe
+            | Mnemonic::Fcmovnu => {
                 let cond = match m {
                     Mnemonic::Fcmovb => {
                         let cf = self.b.use_var(self.cf);
@@ -684,7 +831,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 return Ok(true);
             }
             Mnemonic::Fnstsw | Mnemonic::Fstsw if !is_mem => {
-                let sw0 = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FPU_SW);
+                let sw0 = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, OFF_FPU_SW);
                 let sp = self.b.use_var(self.fp_sp);
                 let top = self.b.ins().band_imm(sp, 7);
                 let top_bits = self.b.ins().ishl_imm(top, 11);
@@ -788,14 +938,24 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         Ok(true)
     }
 
-    fn call_mmx_or_sse(&mut self, helper: HelperId, tag: u32, ea: Value, sync_gpr: Option<usize>, read_gpr: Option<usize>) {
-        let touches_xmm = helper == HelperId::SseOp || (helper == HelperId::MmxOp && (tag & 0xFF) >= MMX_MOVDQ2Q);
+    fn call_mmx_or_sse(
+        &mut self,
+        helper: HelperId,
+        tag: u32,
+        ea: Value,
+        sync_gpr: Option<usize>,
+        read_gpr: Option<usize>,
+    ) {
+        let touches_xmm =
+            helper == HelperId::SseOp || (helper == HelperId::MmxOp && (tag & 0xFF) >= MMX_MOVDQ2Q);
         if touches_xmm {
             self.flush_xmms_to_cpu(false);
         }
         if let Some(r) = read_gpr {
             let v = self.read_gpr32(r);
-            self.b.ins().store(mf_trusted(), v, self.cpu, GPR_OFFSETS[r]);
+            self.b
+                .ins()
+                .store(mf_trusted(), v, self.cpu, GPR_OFFSETS[r]);
         }
         let t = self.b.ins().iconst(types::I32, tag as i64);
         let gv = self.helper_gv(helper);
@@ -807,7 +967,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             self.reload_xmms_from_cpu();
         }
         if let Some(r) = sync_gpr {
-            let v = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[r]);
+            let v = self
+                .b
+                .ins()
+                .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[r]);
             self.write_gpr32(r, v);
         }
     }
@@ -927,7 +1090,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             self.call_mmx_or_sse(HelperId::MmxOp, tag, ea, None, Some(7));
             return Ok(true);
         }
-        if matches!(m, Mnemonic::Cvtpi2ps | Mnemonic::Cvtps2pi | Mnemonic::Cvttps2pi) {
+        if matches!(
+            m,
+            Mnemonic::Cvtpi2ps | Mnemonic::Cvtps2pi | Mnemonic::Cvttps2pi
+        ) {
             let op = match m {
                 Mnemonic::Cvtpi2ps => MMX_CVTPI2PS,
                 Mnemonic::Cvtps2pi => MMX_CVTPS2PI,
@@ -1035,7 +1201,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     }
 
     fn emit_shuffle(&mut self, a: Value, b: Value, mask: [u8; 16]) -> Value {
-        let imm = self.b.func.dfg.immediates.push(ConstantData::from(&mask[..]));
+        let imm = self
+            .b
+            .func
+            .dfg
+            .immediates
+            .push(ConstantData::from(&mask[..]));
         self.b.ins().shuffle(a, b, imm)
     }
 
@@ -1081,7 +1252,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     }
 
     fn emit_cvtps2dq(&mut self, s: Value, round_nearest: bool) -> Value {
-        let rv = if round_nearest { self.b.ins().nearest(s) } else { s };
+        let rv = if round_nearest {
+            self.b.ins().nearest(s)
+        } else {
+            s
+        };
         let lo_s = self.b.ins().f32const(-2147483648.0);
         let hi_s = self.b.ins().f32const(2147483648.0);
         let lo = self.b.ins().splat(types::F32X4, lo_s);
@@ -1116,8 +1291,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
             Mnemonic::Movsd => {
                 // String `movsd` has MemoryESEDI/MemorySegESI operands (neither is an XMM register).
-                let is_sse = (ins.op_count() >= 1 && ins.op0_kind() == OpKind::Register && xmm_index(ins.op0_register()).is_some())
-                    || (ins.op_count() >= 2 && ins.op1_kind() == OpKind::Register && xmm_index(ins.op1_register()).is_some());
+                let is_sse = (ins.op_count() >= 1
+                    && ins.op0_kind() == OpKind::Register
+                    && xmm_index(ins.op0_register()).is_some())
+                    || (ins.op_count() >= 2
+                        && ins.op1_kind() == OpKind::Register
+                        && xmm_index(ins.op1_register()).is_some());
                 if !is_sse {
                     return Ok(false);
                 }
@@ -1233,8 +1412,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
 
             // ---------------- Scalar FP Arithmetic ----------------
-            Mnemonic::Addss | Mnemonic::Subss | Mnemonic::Mulss | Mnemonic::Divss
-            | Mnemonic::Minss | Mnemonic::Maxss => {
+            Mnemonic::Addss
+            | Mnemonic::Subss
+            | Mnemonic::Mulss
+            | Mnemonic::Divss
+            | Mnemonic::Minss
+            | Mnemonic::Maxss => {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_f32(d);
                 let b = self.read_op_f32(ins, 1);
@@ -1270,8 +1453,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.write_xmm_f32(d, r);
                 return Ok(true);
             }
-            Mnemonic::Addsd | Mnemonic::Subsd | Mnemonic::Mulsd | Mnemonic::Divsd
-            | Mnemonic::Minsd | Mnemonic::Maxsd => {
+            Mnemonic::Addsd
+            | Mnemonic::Subsd
+            | Mnemonic::Mulsd
+            | Mnemonic::Divsd
+            | Mnemonic::Minsd
+            | Mnemonic::Maxsd => {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_f64(d);
                 let b = self.read_op_f64(ins, 1);
@@ -1551,7 +1738,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::F32X4);
                 let b = self.read_op_vec(ins, 1, types::F32X4);
-                let cc = if m == Mnemonic::Minps { FloatCC::LessThan } else { FloatCC::GreaterThan };
+                let cc = if m == Mnemonic::Minps {
+                    FloatCC::LessThan
+                } else {
+                    FloatCC::GreaterThan
+                };
                 let cmp = self.b.ins().fcmp(cc, a, b);
                 let r = self.b.ins().bitselect(cmp, a, b);
                 self.write_xmm_vec(d, r);
@@ -1561,7 +1752,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::F64X2);
                 let b = self.read_op_vec(ins, 1, types::F64X2);
-                let cc = if m == Mnemonic::Minpd { FloatCC::LessThan } else { FloatCC::GreaterThan };
+                let cc = if m == Mnemonic::Minpd {
+                    FloatCC::LessThan
+                } else {
+                    FloatCC::GreaterThan
+                };
                 let cmp = self.b.ins().fcmp(cc, a, b);
                 let r = self.b.ins().bitselect(cmp, a, b);
                 self.write_xmm_vec(d, r);
@@ -1572,7 +1767,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let b = self.read_op_vec(ins, 1, types::F32X4);
                 let one = self.b.ins().f32const(1.0);
                 let ones = self.b.ins().splat(types::F32X4, one);
-                let den = if m == Mnemonic::Rsqrtps { self.b.ins().sqrt(b) } else { b };
+                let den = if m == Mnemonic::Rsqrtps {
+                    self.b.ins().sqrt(b)
+                } else {
+                    b
+                };
                 let r = self.b.ins().fdiv(ones, den);
                 self.write_xmm_vec(d, r);
                 return Ok(true);
@@ -1589,10 +1788,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let l2 = (16 + ((imm >> 4) & 3) * 4) as u8;
                 let l3 = (16 + ((imm >> 6) & 3) * 4) as u8;
                 let mask = [
-                    l0, l0 + 1, l0 + 2, l0 + 3,
-                    l1, l1 + 1, l1 + 2, l1 + 3,
-                    l2, l2 + 1, l2 + 2, l2 + 3,
-                    l3, l3 + 1, l3 + 2, l3 + 3,
+                    l0,
+                    l0 + 1,
+                    l0 + 2,
+                    l0 + 3,
+                    l1,
+                    l1 + 1,
+                    l1 + 2,
+                    l1 + 3,
+                    l2,
+                    l2 + 1,
+                    l2 + 2,
+                    l2 + 3,
+                    l3,
+                    l3 + 1,
+                    l3 + 2,
+                    l3 + 3,
                 ];
                 let r = self.emit_shuffle(a, b, mask);
                 self.write_xmm_vec(d, r);
@@ -1606,8 +1817,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let l0 = ((imm & 1) * 8) as u8;
                 let l1 = (16 + ((imm >> 1) & 1) * 8) as u8;
                 let mask = [
-                    l0, l0 + 1, l0 + 2, l0 + 3, l0 + 4, l0 + 5, l0 + 6, l0 + 7,
-                    l1, l1 + 1, l1 + 2, l1 + 3, l1 + 4, l1 + 5, l1 + 6, l1 + 7,
+                    l0,
+                    l0 + 1,
+                    l0 + 2,
+                    l0 + 3,
+                    l0 + 4,
+                    l0 + 5,
+                    l0 + 6,
+                    l0 + 7,
+                    l1,
+                    l1 + 1,
+                    l1 + 2,
+                    l1 + 3,
+                    l1 + 4,
+                    l1 + 5,
+                    l1 + 6,
+                    l1 + 7,
                 ];
                 let r = self.emit_shuffle(a, b, mask);
                 self.write_xmm_vec(d, r);
@@ -1622,10 +1847,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let l2 = (((imm >> 4) & 3) * 4) as u8;
                 let l3 = (((imm >> 6) & 3) * 4) as u8;
                 let mask = [
-                    l0, l0 + 1, l0 + 2, l0 + 3,
-                    l1, l1 + 1, l1 + 2, l1 + 3,
-                    l2, l2 + 1, l2 + 2, l2 + 3,
-                    l3, l3 + 1, l3 + 2, l3 + 3,
+                    l0,
+                    l0 + 1,
+                    l0 + 2,
+                    l0 + 3,
+                    l1,
+                    l1 + 1,
+                    l1 + 2,
+                    l1 + 3,
+                    l2,
+                    l2 + 1,
+                    l2 + 2,
+                    l2 + 3,
+                    l3,
+                    l3 + 1,
+                    l3 + 2,
+                    l3 + 3,
                 ];
                 let r = self.emit_shuffle(s, s, mask);
                 self.write_xmm_vec(d, r);
@@ -1640,8 +1877,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let w2 = (((imm >> 4) & 3) * 2) as u8;
                 let w3 = (((imm >> 6) & 3) * 2) as u8;
                 let mask = [
-                    w0, w0 + 1, w1, w1 + 1, w2, w2 + 1, w3, w3 + 1,
-                    8, 9, 10, 11, 12, 13, 14, 15,
+                    w0,
+                    w0 + 1,
+                    w1,
+                    w1 + 1,
+                    w2,
+                    w2 + 1,
+                    w3,
+                    w3 + 1,
+                    8,
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
                 ];
                 let r = self.emit_shuffle(s, s, mask);
                 self.write_xmm_vec(d, r);
@@ -1656,8 +1907,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let w2 = (8 + ((imm >> 4) & 3) * 2) as u8;
                 let w3 = (8 + ((imm >> 6) & 3) * 2) as u8;
                 let mask = [
-                    0, 1, 2, 3, 4, 5, 6, 7,
-                    w0, w0 + 1, w1, w1 + 1, w2, w2 + 1, w3, w3 + 1,
+                    0,
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    w0,
+                    w0 + 1,
+                    w1,
+                    w1 + 1,
+                    w2,
+                    w2 + 1,
+                    w3,
+                    w3 + 1,
                 ];
                 let r = self.emit_shuffle(s, s, mask);
                 self.write_xmm_vec(d, r);
@@ -1667,7 +1932,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [0, 1, 2, 3, 16, 17, 18, 19, 4, 5, 6, 7, 20, 21, 22, 23]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [0, 1, 2, 3, 16, 17, 18, 19, 4, 5, 6, 7, 20, 21, 22, 23],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1675,7 +1944,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [8, 9, 10, 11, 24, 25, 26, 27, 12, 13, 14, 15, 28, 29, 30, 31]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [8, 9, 10, 11, 24, 25, 26, 27, 12, 13, 14, 15, 28, 29, 30, 31],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1683,7 +1956,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [0, 1, 2, 3, 4, 5, 6, 7, 16, 17, 18, 19, 20, 21, 22, 23],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1691,7 +1968,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 26, 27, 28, 29, 30, 31]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [8, 9, 10, 11, 12, 13, 14, 15, 24, 25, 26, 27, 28, 29, 30, 31],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1699,7 +1980,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [0, 16, 1, 17, 2, 18, 3, 19, 4, 20, 5, 21, 6, 22, 7, 23],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1707,7 +1992,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [8, 24, 9, 25, 10, 26, 11, 27, 12, 28, 13, 29, 14, 30, 15, 31],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1715,7 +2004,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [0, 1, 16, 17, 2, 3, 18, 19, 4, 5, 20, 21, 6, 7, 22, 23]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [0, 1, 16, 17, 2, 3, 18, 19, 4, 5, 20, 21, 6, 7, 22, 23],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1723,7 +2016,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_vec(d, types::I8X16);
                 let b = self.read_op_vec(ins, 1, types::I8X16);
-                let r = self.emit_shuffle(a, b, [8, 9, 24, 25, 10, 11, 26, 27, 12, 13, 28, 29, 14, 15, 30, 31]);
+                let r = self.emit_shuffle(
+                    a,
+                    b,
+                    [8, 9, 24, 25, 10, 11, 26, 27, 12, 13, 28, 29, 14, 15, 30, 31],
+                );
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
@@ -1772,7 +2069,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_f32(d);
                 let b = self.read_op_f32(ins, 1);
-                let c = self.b.ins().fcmp(Self::sse_float_cc(ins.immediate8()), a, b);
+                let c = self
+                    .b
+                    .ins()
+                    .fcmp(Self::sse_float_cc(ins.immediate8()), a, b);
                 let zero = self.b.ins().iconst(types::I32, 0);
                 let ones = self.b.ins().iconst(types::I32, -1);
                 let m32 = self.b.ins().select(c, ones, zero);
@@ -1781,11 +2081,18 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
-            Mnemonic::Cmpsd if ins.op_count() >= 3 && ins.op0_kind() == OpKind::Register && xmm_index(ins.op0_register()).is_some() => {
+            Mnemonic::Cmpsd
+                if ins.op_count() >= 3
+                    && ins.op0_kind() == OpKind::Register
+                    && xmm_index(ins.op0_register()).is_some() =>
+            {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let a = self.read_xmm_f64(d);
                 let b = self.read_op_f64(ins, 1);
-                let c = self.b.ins().fcmp(Self::sse_float_cc(ins.immediate8()), a, b);
+                let c = self
+                    .b
+                    .ins()
+                    .fcmp(Self::sse_float_cc(ins.immediate8()), a, b);
                 let zero = self.b.ins().iconst(types::I64, 0);
                 let ones = self.b.ins().iconst(types::I64, -1);
                 let m64 = self.b.ins().select(c, ones, zero);
@@ -1913,7 +2220,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.write_xmm_vec(d, r);
                 return Ok(true);
             }
-            Mnemonic::Psllw | Mnemonic::Psrlw | Mnemonic::Psraw if ins.op1_kind() == OpKind::Immediate8 => {
+            Mnemonic::Psllw | Mnemonic::Psrlw | Mnemonic::Psraw
+                if ins.op1_kind() == OpKind::Immediate8 =>
+            {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let sh = ins.immediate8() as i64;
                 if sh >= 16 {
@@ -1935,7 +2244,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 }
                 return Ok(true);
             }
-            Mnemonic::Pslld | Mnemonic::Psrld | Mnemonic::Psrad if ins.op1_kind() == OpKind::Immediate8 => {
+            Mnemonic::Pslld | Mnemonic::Psrld | Mnemonic::Psrad
+                if ins.op1_kind() == OpKind::Immediate8 =>
+            {
                 let d = xmm_index(ins.op0_register()).unwrap();
                 let sh = ins.immediate8() as i64;
                 if sh >= 32 {
@@ -1983,7 +2294,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 return Ok(true);
             }
             Mnemonic::Stmxcsr => {
-                let v = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_MXCSR);
+                let v = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, OFF_MXCSR);
                 let ptr = self.mem_host_ptr(ins);
                 self.b.ins().store(mf_xmm(), v, ptr, 0);
                 return Ok(true);
@@ -2048,7 +2362,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             Mnemonic::Cmppd => SSE_CMPPD,
             Mnemonic::Cmpss => SSE_CMPSS,
             Mnemonic::Cmpsd => {
-                let is_sse = ins.op_count() >= 3 && ins.op0_kind() == OpKind::Register && xmm_index(ins.op0_register()).is_some();
+                let is_sse = ins.op_count() >= 3
+                    && ins.op0_kind() == OpKind::Register
+                    && xmm_index(ins.op0_register()).is_some();
                 if !is_sse {
                     return Ok(false);
                 }
@@ -2092,7 +2408,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             return Ok(true);
         }
 
-        if matches!(m, Mnemonic::Pmovmskb | Mnemonic::Movmskps | Mnemonic::Movmskpd | Mnemonic::Pextrw) {
+        if matches!(
+            m,
+            Mnemonic::Pmovmskb | Mnemonic::Movmskps | Mnemonic::Movmskpd | Mnemonic::Pextrw
+        ) {
             let g = gpr_info(ins.op0_register()).unwrap().0;
             dst = g as u32;
             sync_gpr = Some(g);

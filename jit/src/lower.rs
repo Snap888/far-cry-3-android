@@ -25,8 +25,12 @@ use iced_x86::{
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-const ALL_ARITH_FLAGS: u32 =
-    RflagsBits::CF | RflagsBits::PF | RflagsBits::AF | RflagsBits::ZF | RflagsBits::SF | RflagsBits::OF;
+const ALL_ARITH_FLAGS: u32 = RflagsBits::CF
+    | RflagsBits::PF
+    | RflagsBits::AF
+    | RflagsBits::ZF
+    | RflagsBits::SF
+    | RflagsBits::OF;
 
 #[derive(Debug)]
 pub struct CompiledCode {
@@ -40,7 +44,10 @@ pub fn patch_relocs(code: &mut [u8], relocs: &[(u32, u16)]) -> Result<(), String
         let addr = helper_address(id).ok_or_else(|| format!("unknown helper id {id}"))?;
         let i = off as usize;
         if i + 8 > code.len() {
-            return Err(format!("reloc offset {off} out of bounds (len={})", code.len()));
+            return Err(format!(
+                "reloc offset {off} out of bounds (len={})",
+                code.len()
+            ));
         }
         code[i..i + 8].copy_from_slice(&addr.to_le_bytes());
     }
@@ -87,14 +94,30 @@ pub(crate) fn mf_xmm() -> MachMemFlags {
 pub(crate) fn gpr_info(reg: Register) -> Option<(usize, u32, bool)> {
     use Register::*;
     Some(match reg {
-        EAX => (0, 4, false), AX => (0, 2, false), AL => (0, 1, false), AH => (0, 1, true),
-        ECX => (1, 4, false), CX => (1, 2, false), CL => (1, 1, false), CH => (1, 1, true),
-        EDX => (2, 4, false), DX => (2, 2, false), DL => (2, 1, false), DH => (2, 1, true),
-        EBX => (3, 4, false), BX => (3, 2, false), BL => (3, 1, false), BH => (3, 1, true),
-        ESP => (4, 4, false), SP => (4, 2, false),
-        EBP => (5, 4, false), BP => (5, 2, false),
-        ESI => (6, 4, false), SI => (6, 2, false),
-        EDI => (7, 4, false), DI => (7, 2, false),
+        EAX => (0, 4, false),
+        AX => (0, 2, false),
+        AL => (0, 1, false),
+        AH => (0, 1, true),
+        ECX => (1, 4, false),
+        CX => (1, 2, false),
+        CL => (1, 1, false),
+        CH => (1, 1, true),
+        EDX => (2, 4, false),
+        DX => (2, 2, false),
+        DL => (2, 1, false),
+        DH => (2, 1, true),
+        EBX => (3, 4, false),
+        BX => (3, 2, false),
+        BL => (3, 1, false),
+        BH => (3, 1, true),
+        ESP => (4, 4, false),
+        SP => (4, 2, false),
+        EBP => (5, 4, false),
+        BP => (5, 2, false),
+        ESI => (6, 4, false),
+        SI => (6, 2, false),
+        EDI => (7, 4, false),
+        DI => (7, 2, false),
         _ => return Option::None,
     })
 }
@@ -132,7 +155,10 @@ fn compute_function_usage(decoded: &DecodedFunction) -> FunctionUsage {
                 used_gprs |= bit;
                 if matches!(
                     ur.access(),
-                    OpAccess::Write | OpAccess::CondWrite | OpAccess::ReadWrite | OpAccess::ReadCondWrite
+                    OpAccess::Write
+                        | OpAccess::CondWrite
+                        | OpAccess::ReadWrite
+                        | OpAccess::ReadCondWrite
                 ) {
                     written_gprs |= bit;
                 }
@@ -141,7 +167,10 @@ fn compute_function_usage(decoded: &DecodedFunction) -> FunctionUsage {
                 used_xmms |= bit;
                 if matches!(
                     ur.access(),
-                    OpAccess::Write | OpAccess::CondWrite | OpAccess::ReadWrite | OpAccess::ReadCondWrite
+                    OpAccess::Write
+                        | OpAccess::CondWrite
+                        | OpAccess::ReadWrite
+                        | OpAccess::ReadCondWrite
                 ) {
                     written_xmms |= bit;
                 }
@@ -174,21 +203,42 @@ fn compute_function_usage(decoded: &DecodedFunction) -> FunctionUsage {
         }
         if matches!(
             m,
-            Mnemonic::Pushfd | Mnemonic::Pushf
-            | Mnemonic::Movsb | Mnemonic::Movsw | Mnemonic::Movsd
-            | Mnemonic::Stosb | Mnemonic::Stosw | Mnemonic::Stosd
-            | Mnemonic::Scasb | Mnemonic::Scasw | Mnemonic::Scasd
-            | Mnemonic::Cmpsb | Mnemonic::Cmpsw | Mnemonic::Cmpsd
-            | Mnemonic::Lodsb | Mnemonic::Lodsw | Mnemonic::Lodsd
+            Mnemonic::Pushfd
+                | Mnemonic::Pushf
+                | Mnemonic::Movsb
+                | Mnemonic::Movsw
+                | Mnemonic::Movsd
+                | Mnemonic::Stosb
+                | Mnemonic::Stosw
+                | Mnemonic::Stosd
+                | Mnemonic::Scasb
+                | Mnemonic::Scasw
+                | Mnemonic::Scasd
+                | Mnemonic::Cmpsb
+                | Mnemonic::Cmpsw
+                | Mnemonic::Cmpsd
+                | Mnemonic::Lodsb
+                | Mnemonic::Lodsw
+                | Mnemonic::Lodsd
         ) {
             uses_df = true;
         }
-        if matches!(m, Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Cld | Mnemonic::Std) {
+        if matches!(
+            m,
+            Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Cld | Mnemonic::Std
+        ) {
             writes_df = true;
         }
         match m {
-            Mnemonic::Push | Mnemonic::Pop | Mnemonic::Pushfd | Mnemonic::Popfd | Mnemonic::Pushf
-            | Mnemonic::Popf | Mnemonic::Ret | Mnemonic::Retf | Mnemonic::Call => {
+            Mnemonic::Push
+            | Mnemonic::Pop
+            | Mnemonic::Pushfd
+            | Mnemonic::Popfd
+            | Mnemonic::Pushf
+            | Mnemonic::Popf
+            | Mnemonic::Ret
+            | Mnemonic::Retf
+            | Mnemonic::Call => {
                 used_gprs |= 1 << 4;
                 written_gprs |= 1 << 4;
             }
@@ -231,9 +281,21 @@ fn compute_function_usage(decoded: &DecodedFunction) -> FunctionUsage {
                 used_gprs |= (1 << 0) | (1 << 3);
                 written_gprs |= 1 << 0;
             }
-            Mnemonic::Movsb | Mnemonic::Movsw | Mnemonic::Movsd | Mnemonic::Stosb | Mnemonic::Stosw
-            | Mnemonic::Stosd | Mnemonic::Lodsb | Mnemonic::Lodsw | Mnemonic::Lodsd | Mnemonic::Cmpsb
-            | Mnemonic::Cmpsw | Mnemonic::Cmpsd | Mnemonic::Scasb | Mnemonic::Scasw | Mnemonic::Scasd => {
+            Mnemonic::Movsb
+            | Mnemonic::Movsw
+            | Mnemonic::Movsd
+            | Mnemonic::Stosb
+            | Mnemonic::Stosw
+            | Mnemonic::Stosd
+            | Mnemonic::Lodsb
+            | Mnemonic::Lodsw
+            | Mnemonic::Lodsd
+            | Mnemonic::Cmpsb
+            | Mnemonic::Cmpsw
+            | Mnemonic::Cmpsd
+            | Mnemonic::Scasb
+            | Mnemonic::Scasw
+            | Mnemonic::Scasd => {
                 let is_sse = (ins.op_count() >= 1 && ins.op0_kind() == OpKind::Register)
                     || (ins.op_count() >= 2 && ins.op1_kind() == OpKind::Register);
                 if !is_sse {
@@ -261,9 +323,19 @@ fn compute_function_usage(decoded: &DecodedFunction) -> FunctionUsage {
         if ins.rflags_read() != 0
             || matches!(
                 m,
-                Mnemonic::Pushfd | Mnemonic::Pushf | Mnemonic::Lahf | Mnemonic::Cmc | Mnemonic::Fcmovb
-                | Mnemonic::Fcmove | Mnemonic::Fcmovbe | Mnemonic::Fcmovu | Mnemonic::Fcmovnb
-                | Mnemonic::Fcmovne | Mnemonic::Fcmovnbe | Mnemonic::Fcmovnu | Mnemonic::Salc
+                Mnemonic::Pushfd
+                    | Mnemonic::Pushf
+                    | Mnemonic::Lahf
+                    | Mnemonic::Cmc
+                    | Mnemonic::Fcmovb
+                    | Mnemonic::Fcmove
+                    | Mnemonic::Fcmovbe
+                    | Mnemonic::Fcmovu
+                    | Mnemonic::Fcmovnb
+                    | Mnemonic::Fcmovne
+                    | Mnemonic::Fcmovnbe
+                    | Mnemonic::Fcmovnu
+                    | Mnemonic::Salc
             )
         {
             uses_flags = true;
@@ -271,11 +343,25 @@ fn compute_function_usage(decoded: &DecodedFunction) -> FunctionUsage {
         if ins.rflags_modified() != 0
             || matches!(
                 m,
-                Mnemonic::Popfd | Mnemonic::Popf | Mnemonic::Sahf | Mnemonic::Clc | Mnemonic::Stc
-                | Mnemonic::Cmc | Mnemonic::Cld | Mnemonic::Std | Mnemonic::Fcomi | Mnemonic::Fcomip
-                | Mnemonic::Fucomi | Mnemonic::Fucomip | Mnemonic::Comiss | Mnemonic::Ucomiss
-                | Mnemonic::Comisd | Mnemonic::Ucomisd | Mnemonic::Cmpxchg | Mnemonic::Cmpxchg8b
-                | Mnemonic::Xadd
+                Mnemonic::Popfd
+                    | Mnemonic::Popf
+                    | Mnemonic::Sahf
+                    | Mnemonic::Clc
+                    | Mnemonic::Stc
+                    | Mnemonic::Cmc
+                    | Mnemonic::Cld
+                    | Mnemonic::Std
+                    | Mnemonic::Fcomi
+                    | Mnemonic::Fcomip
+                    | Mnemonic::Fucomi
+                    | Mnemonic::Fucomip
+                    | Mnemonic::Comiss
+                    | Mnemonic::Ucomiss
+                    | Mnemonic::Comisd
+                    | Mnemonic::Ucomisd
+                    | Mnemonic::Cmpxchg
+                    | Mnemonic::Cmpxchg8b
+                    | Mnemonic::Xadd
             )
         {
             writes_flags = true;
@@ -386,7 +472,14 @@ fn compute_live_flags(decoded: &DecodedFunction) -> (HashMap<u32, u32>, u32) {
                 }
             }
         }
-        blks.insert(st, BlkInfo { pcs, succs, exits_tail });
+        blks.insert(
+            st,
+            BlkInfo {
+                pcs,
+                succs,
+                exits_tail,
+            },
+        );
     }
 
     let ins_read = |ins: &Instruction| -> u32 {
@@ -405,17 +498,30 @@ fn compute_live_flags(decoded: &DecodedFunction) -> (HashMap<u32, u32>, u32) {
             return ALL_ARITH_FLAGS;
         }
         if m == Mnemonic::Sahf {
-            return RflagsBits::CF | RflagsBits::PF | RflagsBits::AF | RflagsBits::ZF | RflagsBits::SF;
+            return RflagsBits::CF
+                | RflagsBits::PF
+                | RflagsBits::AF
+                | RflagsBits::ZF
+                | RflagsBits::SF;
         }
-        if matches!(ins.flow_control(), FlowControl::Call | FlowControl::IndirectCall) {
+        if matches!(
+            ins.flow_control(),
+            FlowControl::Call | FlowControl::IndirectCall
+        ) {
             return ALL_ARITH_FLAGS;
         }
         // Variable shifts/rotates (count in CL) preserve all flags when (CL & 31) == 0,
         // and BSF/BSR leave other arithmetic flags unchanged. Never kill flags across them.
         if matches!(
             m,
-            Mnemonic::Shl | Mnemonic::Sal | Mnemonic::Shr | Mnemonic::Sar
-            | Mnemonic::Rol | Mnemonic::Ror | Mnemonic::Rcl | Mnemonic::Rcr
+            Mnemonic::Shl
+                | Mnemonic::Sal
+                | Mnemonic::Shr
+                | Mnemonic::Sar
+                | Mnemonic::Rol
+                | Mnemonic::Ror
+                | Mnemonic::Rcl
+                | Mnemonic::Rcr
         ) {
             let is_nz_imm = ins.op1_kind() == OpKind::Immediate8 && (ins.immediate8() & 0x1F) != 0;
             if !is_nz_imm {
@@ -431,7 +537,8 @@ fn compute_live_flags(decoded: &DecodedFunction) -> (HashMap<u32, u32>, u32) {
         if matches!(m, Mnemonic::Bsf | Mnemonic::Bsr) {
             return RflagsBits::ZF;
         }
-        (ins.rflags_written() | ins.rflags_cleared() | ins.rflags_set() | ins.rflags_undefined()) & ALL_ARITH_FLAGS
+        (ins.rflags_written() | ins.rflags_cleared() | ins.rflags_set() | ins.rflags_undefined())
+            & ALL_ARITH_FLAGS
     };
 
     let mut live_in: HashMap<u32, u32> = HashMap::with_capacity(starts.len());
@@ -455,7 +562,10 @@ fn compute_live_flags(decoded: &DecodedFunction) -> (HashMap<u32, u32>, u32) {
             let mut cur = out;
             for &pc in info.pcs.iter().rev() {
                 let ins = &decoded.instructions[&pc];
-                if matches!(ins.flow_control(), FlowControl::Call | FlowControl::IndirectCall) {
+                if matches!(
+                    ins.flow_control(),
+                    FlowControl::Call | FlowControl::IndirectCall
+                ) {
                     cur = 0;
                 } else {
                     cur = (cur & !ins_kill(ins)) | ins_read(ins);
@@ -476,7 +586,10 @@ fn compute_live_flags(decoded: &DecodedFunction) -> (HashMap<u32, u32>, u32) {
         for &pc in info.pcs.iter().rev() {
             per_pc.insert(pc, cur);
             let ins = &decoded.instructions[&pc];
-            if matches!(ins.flow_control(), FlowControl::Call | FlowControl::IndirectCall) {
+            if matches!(
+                ins.flow_control(),
+                FlowControl::Call | FlowControl::IndirectCall
+            ) {
                 cur = 0;
             } else {
                 cur = (cur & !ins_kill(ins)) | ins_read(ins);
@@ -527,10 +640,13 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         if let Some(gv) = self.helper_gvs[idx] {
             return gv;
         }
-        let uref = self.b.func.declare_imported_user_function(UserExternalName {
-            namespace: 0,
-            index: id as u32,
-        });
+        let uref = self
+            .b
+            .func
+            .declare_imported_user_function(UserExternalName {
+                namespace: 0,
+                index: id as u32,
+            });
         let gv = self.b.create_global_value(GlobalValueData::Symbol {
             name: ExternalName::User(uref),
             offset: 0.into(),
@@ -545,7 +661,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let zero = self.b.ins().iconst(types::I32, 0);
         for i in 0..8 {
             if (self.usage.used_gprs & (1 << i)) != 0 {
-                let v = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[i]);
+                let v = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[i]);
                 self.b.def_var(self.regs[i], v);
             } else {
                 self.b.def_var(self.regs[i], zero);
@@ -556,7 +675,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             let zvec = self.b.ins().splat(types::I8X16, z8);
             for i in 0..8 {
                 if (self.usage.used_xmms & (1 << i)) != 0 {
-                    let v = self.b.ins().load(types::I8X16, mf_xmm(), self.cpu, OFF_XMM + (i as i32) * 16);
+                    let v = self.b.ins().load(
+                        types::I8X16,
+                        mf_xmm(),
+                        self.cpu,
+                        OFF_XMM + (i as i32) * 16,
+                    );
                     self.b.def_var(self.xmms[i], v);
                 } else {
                     self.b.def_var(self.xmms[i], zvec);
@@ -564,7 +688,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
         }
         if self.usage.uses_x87 {
-            let sp = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
+            let sp = self
+                .b
+                .ins()
+                .load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
             self.b.def_var(self.fp_sp, sp);
         } else {
             self.b.def_var(self.fp_sp, zero);
@@ -583,14 +710,20 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     }
 
     pub(crate) fn flush_xmms_to_cpu(&mut self, written_only: bool) {
-        let mask = if written_only { self.usage.written_xmms } else { self.usage.used_xmms };
+        let mask = if written_only {
+            self.usage.written_xmms
+        } else {
+            self.usage.used_xmms
+        };
         if mask == 0 {
             return;
         }
         for i in 0..8 {
             if (mask & (1 << i)) != 0 {
                 let v = self.b.use_var(self.xmms[i]);
-                self.b.ins().store(mf_xmm(), v, self.cpu, OFF_XMM + (i as i32) * 16);
+                self.b
+                    .ins()
+                    .store(mf_xmm(), v, self.cpu, OFF_XMM + (i as i32) * 16);
             }
         }
     }
@@ -602,7 +735,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         }
         for i in 0..8 {
             if (mask & (1 << i)) != 0 {
-                let v = self.b.ins().load(types::I8X16, mf_xmm(), self.cpu, OFF_XMM + (i as i32) * 16);
+                let v =
+                    self.b
+                        .ins()
+                        .load(types::I8X16, mf_xmm(), self.cpu, OFF_XMM + (i as i32) * 16);
                 self.b.def_var(self.xmms[i], v);
             }
         }
@@ -613,7 +749,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         for i in 0..8 {
             if (mask & (1 << i)) != 0 {
                 let v = self.b.use_var(self.regs[i]);
-                self.b.ins().store(mf_trusted(), v, self.cpu, GPR_OFFSETS[i]);
+                self.b
+                    .ins()
+                    .store(mf_trusted(), v, self.cpu, GPR_OFFSETS[i]);
             }
         }
         self.flush_xmms_to_cpu(true);
@@ -630,7 +768,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         for i in 0..8 {
             if (self.usage.written_gprs & (1 << i)) != 0 {
                 let v = self.b.use_var(self.regs[i]);
-                self.b.ins().store(mf_trusted(), v, self.cpu, GPR_OFFSETS[i]);
+                self.b
+                    .ins()
+                    .store(mf_trusted(), v, self.cpu, GPR_OFFSETS[i]);
             }
         }
         self.flush_xmms_to_cpu(true);
@@ -646,13 +786,19 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     fn reload_after_call(&mut self, reload_flags: bool) {
         for i in 0..8 {
             if (self.usage.used_gprs & (1 << i)) != 0 {
-                let v = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[i]);
+                let v = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[i]);
                 self.b.def_var(self.regs[i], v);
             }
         }
         self.reload_xmms_from_cpu();
         if self.usage.uses_x87 {
-            let sp = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
+            let sp = self
+                .b
+                .ins()
+                .load(types::I32, mf_trusted(), self.cpu, OFF_FP_SP);
             self.b.def_var(self.fp_sp, sp);
         }
         if reload_flags {
@@ -693,7 +839,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
     }
 
     pub(crate) fn reload_eflags_from_cpu(&mut self) {
-        let fl = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_EFLAGS);
+        let fl = self
+            .b
+            .ins()
+            .load(types::I32, mf_trusted(), self.cpu, OFF_EFLAGS);
         let cf = self.b.ins().band_imm(fl, 1);
         let pf = self.b.ins().ushr_imm(fl, 2);
         let pf = self.b.ins().band_imm(pf, 1);
@@ -821,11 +970,17 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let mut ea = self.compute_offset32(ins);
         match ins.segment_prefix() {
             Register::FS => {
-                let fs = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_FS_BASE);
+                let fs = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, OFF_FS_BASE);
                 ea = self.b.ins().iadd(ea, fs);
             }
             Register::GS => {
-                let gs = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_GS_BASE);
+                let gs = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, OFF_GS_BASE);
                 ea = self.b.ins().iadd(ea, gs);
             }
             _ => {}
@@ -869,10 +1024,16 @@ impl<'a, 'b> Lowerer<'a, 'b> {
 
     fn op_size(&self, ins: &Instruction, op: u32) -> u32 {
         match ins.op_kind(op) {
-            OpKind::Register => gpr_info(ins.op_register(op)).map(|(_, s, _)| s).unwrap_or(4),
+            OpKind::Register => gpr_info(ins.op_register(op))
+                .map(|(_, s, _)| s)
+                .unwrap_or(4),
             OpKind::Memory => {
                 let s = ins.memory_size().size() as u32;
-                if s == 0 { 4 } else { s.min(4) }
+                if s == 0 {
+                    4
+                } else {
+                    s.min(4)
+                }
             }
             OpKind::Immediate8 => 1,
             OpKind::Immediate16 => 2,
@@ -1020,7 +1181,15 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         }
     }
 
-    fn set_add_flags(&mut self, a: Value, b: Value, res: Value, cin: Option<Value>, size: u32, write_cf: bool) {
+    fn set_add_flags(
+        &mut self,
+        a: Value,
+        b: Value,
+        res: Value,
+        cin: Option<Value>,
+        size: u32,
+        write_cf: bool,
+    ) {
         let live = self.cur_live_flags;
         let ma = self.mask_val(a, size);
         let mb = self.mask_val(b, size);
@@ -1061,7 +1230,15 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         }
     }
 
-    fn set_sub_flags(&mut self, a: Value, b: Value, res: Value, cin: Option<Value>, size: u32, write_cf: bool) {
+    fn set_sub_flags(
+        &mut self,
+        a: Value,
+        b: Value,
+        res: Value,
+        cin: Option<Value>,
+        size: u32,
+        write_cf: bool,
+    ) {
         let live = self.cur_live_flags;
         let ma = self.mask_val(a, size);
         let mb = self.mask_val(b, size);
@@ -1194,10 +1371,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         let opv = self.b.ins().iconst(types::I32, op as i64);
         let gv = self.helper_gv(HelperId::LockRmw);
         let fptr = self.b.ins().symbol_value(types::I64, gv);
-        let call = self
-            .b
-            .ins()
-            .call_indirect(self.sig_lock_rmw, fptr, &[self.mem_base, ea, val, szv, opv]);
+        let call = self.b.ins().call_indirect(
+            self.sig_lock_rmw,
+            fptr,
+            &[self.mem_base, ea, val, szv, opv],
+        );
         self.b.inst_results(call)[0]
     }
 
@@ -1216,7 +1394,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             let slot_ptr = self.b.ins().iadd(slots_base, byte_off);
             let slot_va = self.b.ins().load(types::I32, mf_trusted(), slot_ptr, 0);
             let va_ok = self.b.ins().icmp(IntCC::Equal, slot_va, target_va);
-            let not_self = self.b.ins().icmp_imm(IntCC::NotEqual, target_va, self.entry_va as i64);
+            let not_self = self
+                .b
+                .ins()
+                .icmp_imm(IntCC::NotEqual, target_va, self.entry_va as i64);
             let fn_ptr = self.b.ins().load(types::I64, mf_trusted(), slot_ptr, 8);
             let fn_ok = self.b.ins().icmp_imm(IntCC::NotEqual, fn_ptr, 0);
             let ok0 = self.b.ins().band(va_ok, not_self);
@@ -1229,7 +1410,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
 
             self.b.switch_to_block(hit_blk);
             self.b.seal_block(hit_blk);
-            let call = self.b.ins().call_indirect(self.sig_jit_fn, fn_ptr, &[self.cpu, self.mem_base]);
+            let call =
+                self.b
+                    .ins()
+                    .call_indirect(self.sig_jit_fn, fn_ptr, &[self.cpu, self.mem_base]);
             let got = self.b.inst_results(call)[0];
             self.b.ins().return_(&[got]);
 
@@ -1256,7 +1440,9 @@ impl<'a, 'b> Lowerer<'a, 'b> {
         self.b.seal_block(do_yield);
         let gv = self.helper_gv(HelperId::YieldCheck);
         let fptr = self.b.ins().symbol_value(types::I64, gv);
-        self.b.ins().call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
+        self.b
+            .ins()
+            .call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
         self.b.ins().jump(cont, &[]);
         self.b.switch_to_block(cont);
         self.b.seal_block(cont);
@@ -1362,9 +1548,13 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     self.push16(v);
                 } else {
                     let v = if matches!(ins.op0_kind(), OpKind::Immediate8to32) {
-                        self.b.ins().iconst(types::I32, ins.immediate8to32() as u32 as i64)
+                        self.b
+                            .ins()
+                            .iconst(types::I32, ins.immediate8to32() as u32 as i64)
                     } else if matches!(ins.op0_kind(), OpKind::Immediate8) {
-                        self.b.ins().iconst(types::I32, (ins.immediate8() as i8 as i32 as u32) as i64)
+                        self.b
+                            .ins()
+                            .iconst(types::I32, (ins.immediate8() as i8 as i32 as u32) as i64)
                     } else {
                         self.read_op_sized(ins, 0, 4)
                     };
@@ -1411,7 +1601,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
             Mnemonic::Pushfd | Mnemonic::Pushf => {
                 self.flush_eflags_to_cpu();
-                let fl = self.b.ins().load(types::I32, mf_trusted(), self.cpu, OFF_EFLAGS);
+                let fl = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, OFF_EFLAGS);
                 let fl = self.b.ins().bor_imm(fl, 0x202); // reserved bit 1 + IF
                 if m == Mnemonic::Pushf {
                     self.push16(fl);
@@ -1421,7 +1614,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 Ok(false)
             }
             Mnemonic::Popfd | Mnemonic::Popf => {
-                let fl = if m == Mnemonic::Popf { self.pop16() } else { self.pop32() };
+                let fl = if m == Mnemonic::Popf {
+                    self.pop16()
+                } else {
+                    self.pop32()
+                };
                 self.b.ins().store(mf_trusted(), fl, self.cpu, OFF_EFLAGS);
                 self.reload_eflags_from_cpu();
                 Ok(false)
@@ -1651,16 +1848,30 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 } else {
                     let eax = self.read_gpr32(0);
                     let edx = self.read_gpr32(2);
-                    self.b.ins().store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
-                    self.b.ins().store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
                     let szv = self.b.ins().iconst(types::I32, sz as i64);
                     let sgn = self.b.ins().iconst(types::I32, 0);
                     let gv = self.helper_gv(HelperId::MulExt);
                     let fptr = self.b.ins().symbol_value(types::I64, gv);
-                    let call = self.b.ins().call_indirect(self.sig_mul_ext, fptr, &[self.cpu, rhs, szv, sgn]);
+                    let call = self.b.ins().call_indirect(
+                        self.sig_mul_ext,
+                        fptr,
+                        &[self.cpu, rhs, szv, sgn],
+                    );
                     let ov = self.b.inst_results(call)[0];
-                    let neax = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
-                    let nedx = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
+                    let neax =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+                    let nedx =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
                     self.write_gpr32(0, neax);
                     self.write_gpr32(2, nedx);
                     self.b.def_var(self.cf, ov);
@@ -1692,16 +1903,30 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     } else {
                         let eax = self.read_gpr32(0);
                         let edx = self.read_gpr32(2);
-                        self.b.ins().store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
-                        self.b.ins().store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
+                        self.b
+                            .ins()
+                            .store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
+                        self.b
+                            .ins()
+                            .store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
                         let szv = self.b.ins().iconst(types::I32, sz as i64);
                         let sgn = self.b.ins().iconst(types::I32, 1);
                         let gv = self.helper_gv(HelperId::MulExt);
                         let fptr = self.b.ins().symbol_value(types::I64, gv);
-                        let call = self.b.ins().call_indirect(self.sig_mul_ext, fptr, &[self.cpu, rhs, szv, sgn]);
+                        let call = self.b.ins().call_indirect(
+                            self.sig_mul_ext,
+                            fptr,
+                            &[self.cpu, rhs, szv, sgn],
+                        );
                         let ov = self.b.inst_results(call)[0];
-                        let neax = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
-                        let nedx = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
+                        let neax =
+                            self.b
+                                .ins()
+                                .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+                        let nedx =
+                            self.b
+                                .ins()
+                                .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
                         self.write_gpr32(0, neax);
                         self.write_gpr32(2, nedx);
                         self.b.def_var(self.cf, ov);
@@ -1741,7 +1966,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                         let sgn_hi = self.b.ins().sshr_imm(eax, 31);
                         let hi_ok = self.b.ins().icmp(IntCC::Equal, edx, sgn_hi);
                         let not_m1 = self.b.ins().icmp_imm(IntCC::NotEqual, div, -1i64);
-                        let not_min = self.b.ins().icmp_imm(IntCC::NotEqual, eax, 0x8000_0000u32 as i64);
+                        let not_min =
+                            self.b
+                                .ins()
+                                .icmp_imm(IntCC::NotEqual, eax, 0x8000_0000u32 as i64);
                         let no_ovf = self.b.ins().bor(not_m1, not_min);
                         let ok0 = self.b.ins().band(nz, hi_ok);
                         self.b.ins().band(ok0, no_ovf)
@@ -1770,15 +1998,30 @@ impl<'a, 'b> Lowerer<'a, 'b> {
 
                     self.b.switch_to_block(slow_blk);
                     self.b.seal_block(slow_blk);
-                    self.b.ins().store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
-                    self.b.ins().store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
                     let szv = self.b.ins().iconst(types::I32, 4);
-                    let sgn = self.b.ins().iconst(types::I32, if m == Mnemonic::Idiv { 1 } else { 0 });
+                    let sgn = self
+                        .b
+                        .ins()
+                        .iconst(types::I32, if m == Mnemonic::Idiv { 1 } else { 0 });
                     let gv = self.helper_gv(HelperId::Div32);
                     let fptr = self.b.ins().symbol_value(types::I64, gv);
-                    self.b.ins().call_indirect(self.sig_div32, fptr, &[self.cpu, div, szv, sgn]);
-                    let neax = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
-                    let nedx = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
+                    self.b
+                        .ins()
+                        .call_indirect(self.sig_div32, fptr, &[self.cpu, div, szv, sgn]);
+                    let neax =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+                    let nedx =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
                     self.write_gpr32(0, neax);
                     self.write_gpr32(2, nedx);
                     self.b.ins().jump(cont_blk, &[]);
@@ -1786,15 +2029,30 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     self.b.switch_to_block(cont_blk);
                     self.b.seal_block(cont_blk);
                 } else {
-                    self.b.ins().store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
-                    self.b.ins().store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), edx, self.cpu, GPR_OFFSETS[2]);
                     let szv = self.b.ins().iconst(types::I32, sz as i64);
-                    let sgn = self.b.ins().iconst(types::I32, if m == Mnemonic::Idiv { 1 } else { 0 });
+                    let sgn = self
+                        .b
+                        .ins()
+                        .iconst(types::I32, if m == Mnemonic::Idiv { 1 } else { 0 });
                     let gv = self.helper_gv(HelperId::Div32);
                     let fptr = self.b.ins().symbol_value(types::I64, gv);
-                    self.b.ins().call_indirect(self.sig_div32, fptr, &[self.cpu, div, szv, sgn]);
-                    let neax = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
-                    let nedx = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
+                    self.b
+                        .ins()
+                        .call_indirect(self.sig_div32, fptr, &[self.cpu, div, szv, sgn]);
+                    let neax =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+                    let nedx =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
                     self.write_gpr32(0, neax);
                     self.write_gpr32(2, nedx);
                 }
@@ -1868,18 +2126,42 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
 
             // ---------------- SETcc & CMOVcc ----------------
-            Mnemonic::Seto | Mnemonic::Setno | Mnemonic::Setb | Mnemonic::Setae | Mnemonic::Sete
-            | Mnemonic::Setne | Mnemonic::Setbe | Mnemonic::Seta | Mnemonic::Sets | Mnemonic::Setns
-            | Mnemonic::Setp | Mnemonic::Setnp | Mnemonic::Setl | Mnemonic::Setge | Mnemonic::Setle
+            Mnemonic::Seto
+            | Mnemonic::Setno
+            | Mnemonic::Setb
+            | Mnemonic::Setae
+            | Mnemonic::Sete
+            | Mnemonic::Setne
+            | Mnemonic::Setbe
+            | Mnemonic::Seta
+            | Mnemonic::Sets
+            | Mnemonic::Setns
+            | Mnemonic::Setp
+            | Mnemonic::Setnp
+            | Mnemonic::Setl
+            | Mnemonic::Setge
+            | Mnemonic::Setle
             | Mnemonic::Setg => {
                 let cc = Self::mnemonic_cc(m).unwrap();
                 let v = self.eval_cc(cc);
                 self.write_op_sized(ins, 0, v, 1);
                 Ok(false)
             }
-            Mnemonic::Cmovo | Mnemonic::Cmovno | Mnemonic::Cmovb | Mnemonic::Cmovae | Mnemonic::Cmove
-            | Mnemonic::Cmovne | Mnemonic::Cmovbe | Mnemonic::Cmova | Mnemonic::Cmovs | Mnemonic::Cmovns
-            | Mnemonic::Cmovp | Mnemonic::Cmovnp | Mnemonic::Cmovl | Mnemonic::Cmovge | Mnemonic::Cmovle
+            Mnemonic::Cmovo
+            | Mnemonic::Cmovno
+            | Mnemonic::Cmovb
+            | Mnemonic::Cmovae
+            | Mnemonic::Cmove
+            | Mnemonic::Cmovne
+            | Mnemonic::Cmovbe
+            | Mnemonic::Cmova
+            | Mnemonic::Cmovs
+            | Mnemonic::Cmovns
+            | Mnemonic::Cmovp
+            | Mnemonic::Cmovnp
+            | Mnemonic::Cmovl
+            | Mnemonic::Cmovge
+            | Mnemonic::Cmovle
             | Mnemonic::Cmovg => {
                 let cc = Self::mnemonic_cc(m).unwrap();
                 let cond = self.eval_cc(cc);
@@ -1925,20 +2207,28 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let zf = self.b.use_var(self.zf);
                 let sf = self.b.use_var(self.sf);
                 let mut ah = self.b.ins().bor_imm(cf, 0x02);
-                let t = self.b.ins().ishl_imm(pf, 2); ah = self.b.ins().bor(ah, t);
-                let t = self.b.ins().ishl_imm(af, 4); ah = self.b.ins().bor(ah, t);
-                let t = self.b.ins().ishl_imm(zf, 6); ah = self.b.ins().bor(ah, t);
-                let t = self.b.ins().ishl_imm(sf, 7); ah = self.b.ins().bor(ah, t);
+                let t = self.b.ins().ishl_imm(pf, 2);
+                ah = self.b.ins().bor(ah, t);
+                let t = self.b.ins().ishl_imm(af, 4);
+                ah = self.b.ins().bor(ah, t);
+                let t = self.b.ins().ishl_imm(zf, 6);
+                ah = self.b.ins().bor(ah, t);
+                let t = self.b.ins().ishl_imm(sf, 7);
+                ah = self.b.ins().bor(ah, t);
                 self.write_reg(Register::AH, ah);
                 Ok(false)
             }
             Mnemonic::Sahf => {
                 let ah = self.read_reg(Register::AH);
                 let cf = self.b.ins().band_imm(ah, 1);
-                let pf = self.b.ins().ushr_imm(ah, 2); let pf = self.b.ins().band_imm(pf, 1);
-                let af = self.b.ins().ushr_imm(ah, 4); let af = self.b.ins().band_imm(af, 1);
-                let zf = self.b.ins().ushr_imm(ah, 6); let zf = self.b.ins().band_imm(zf, 1);
-                let sf = self.b.ins().ushr_imm(ah, 7); let sf = self.b.ins().band_imm(sf, 1);
+                let pf = self.b.ins().ushr_imm(ah, 2);
+                let pf = self.b.ins().band_imm(pf, 1);
+                let af = self.b.ins().ushr_imm(ah, 4);
+                let af = self.b.ins().band_imm(af, 1);
+                let zf = self.b.ins().ushr_imm(ah, 6);
+                let zf = self.b.ins().band_imm(zf, 1);
+                let sf = self.b.ins().ushr_imm(ah, 7);
+                let sf = self.b.ins().band_imm(sf, 1);
                 self.b.def_var(self.cf, cf);
                 self.b.def_var(self.pf, pf);
                 self.b.def_var(self.af, af);
@@ -1954,9 +2244,21 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
 
             // ---------------- String Operations ----------------
-            Mnemonic::Movsb | Mnemonic::Movsw | Mnemonic::Movsd | Mnemonic::Stosb | Mnemonic::Stosw
-            | Mnemonic::Stosd | Mnemonic::Lodsb | Mnemonic::Lodsw | Mnemonic::Lodsd | Mnemonic::Cmpsb
-            | Mnemonic::Cmpsw | Mnemonic::Cmpsd | Mnemonic::Scasb | Mnemonic::Scasw | Mnemonic::Scasd => {
+            Mnemonic::Movsb
+            | Mnemonic::Movsw
+            | Mnemonic::Movsd
+            | Mnemonic::Stosb
+            | Mnemonic::Stosw
+            | Mnemonic::Stosd
+            | Mnemonic::Lodsb
+            | Mnemonic::Lodsw
+            | Mnemonic::Lodsd
+            | Mnemonic::Cmpsb
+            | Mnemonic::Cmpsw
+            | Mnemonic::Cmpsd
+            | Mnemonic::Scasb
+            | Mnemonic::Scasw
+            | Mnemonic::Scasd => {
                 let (op, esz) = match m {
                     Mnemonic::Movsb => (0u32, 1u32),
                     Mnemonic::Movsw => (0, 2),
@@ -1987,7 +2289,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let repv = self.b.ins().iconst(types::I32, rep as i64);
                 let gv = self.helper_gv(HelperId::RepString);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_rep, fptr, &[self.cpu, self.mem_base, opv, szv, repv]);
+                self.b.ins().call_indirect(
+                    self.sig_rep,
+                    fptr,
+                    &[self.cpu, self.mem_base, opv, szv, repv],
+                );
                 self.reload_all_touched_from_cpu();
                 Ok(false)
             }
@@ -1999,13 +2305,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 if ins.op0_kind() == OpKind::Memory {
                     let ea = self.compute_ea32(ins);
                     let eax = self.read_gpr32(0);
-                    self.b.ins().store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
+                    self.b
+                        .ins()
+                        .store(mf_trusted(), eax, self.cpu, GPR_OFFSETS[0]);
                     self.flush_eflags_to_cpu();
                     let szv = self.b.ins().iconst(types::I32, sz as i64);
                     let gv = self.helper_gv(HelperId::LockCmpxchg);
                     let fptr = self.b.ins().symbol_value(types::I64, gv);
-                    self.b.ins().call_indirect(self.sig_cmpxchg, fptr, &[self.cpu, self.mem_base, ea, new_val, szv]);
-                    let neax = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+                    self.b.ins().call_indirect(
+                        self.sig_cmpxchg,
+                        fptr,
+                        &[self.cpu, self.mem_base, ea, new_val, szv],
+                    );
+                    let neax =
+                        self.b
+                            .ins()
+                            .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
                     self.write_gpr32(0, neax);
                     self.reload_eflags_from_cpu();
                 } else {
@@ -2033,7 +2348,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.flush_all_touched_to_cpu();
                 let gv = self.helper_gv(HelperId::LockCmpxchg8b);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_cmpxchg8b, fptr, &[self.cpu, self.mem_base, ea]);
+                self.b.ins().call_indirect(
+                    self.sig_cmpxchg8b,
+                    fptr,
+                    &[self.cpu, self.mem_base, ea],
+                );
                 self.reload_all_touched_from_cpu();
                 Ok(false)
             }
@@ -2046,7 +2365,11 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     let szv = self.b.ins().iconst(types::I32, sz as i64);
                     let gv = self.helper_gv(HelperId::LockXadd);
                     let fptr = self.b.ins().symbol_value(types::I64, gv);
-                    let call = self.b.ins().call_indirect(self.sig_xadd, fptr, &[self.cpu, self.mem_base, ea, src, szv]);
+                    let call = self.b.ins().call_indirect(
+                        self.sig_xadd,
+                        fptr,
+                        &[self.cpu, self.mem_base, ea, src, szv],
+                    );
                     let old = self.b.inst_results(call)[0];
                     self.write_op_sized(ins, 1, old, sz);
                     self.reload_eflags_from_cpu();
@@ -2065,16 +2388,26 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.flush_all_touched_to_cpu();
                 let gv = self.helper_gv(HelperId::Cpuid);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
+                self.b
+                    .ins()
+                    .call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
                 self.reload_all_touched_from_cpu();
                 Ok(false)
             }
             Mnemonic::Rdtsc | Mnemonic::Rdtscp => {
                 let gv = self.helper_gv(HelperId::Rdtsc);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
-                let lo = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
-                let hi = self.b.ins().load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
+                self.b
+                    .ins()
+                    .call_indirect(self.sig_cpu_only, fptr, &[self.cpu]);
+                let lo = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[0]);
+                let hi = self
+                    .b
+                    .ins()
+                    .load(types::I32, mf_trusted(), self.cpu, GPR_OFFSETS[2]);
                 self.write_gpr32(0, lo);
                 self.write_gpr32(2, hi);
                 Ok(false)
@@ -2101,9 +2434,21 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.emit_tail(tv);
                 Ok(true)
             }
-            Mnemonic::Jo | Mnemonic::Jno | Mnemonic::Jb | Mnemonic::Jae | Mnemonic::Je
-            | Mnemonic::Jne | Mnemonic::Jbe | Mnemonic::Ja | Mnemonic::Js | Mnemonic::Jns
-            | Mnemonic::Jp | Mnemonic::Jnp | Mnemonic::Jl | Mnemonic::Jge | Mnemonic::Jle
+            Mnemonic::Jo
+            | Mnemonic::Jno
+            | Mnemonic::Jb
+            | Mnemonic::Jae
+            | Mnemonic::Je
+            | Mnemonic::Jne
+            | Mnemonic::Jbe
+            | Mnemonic::Ja
+            | Mnemonic::Js
+            | Mnemonic::Jns
+            | Mnemonic::Jp
+            | Mnemonic::Jnp
+            | Mnemonic::Jl
+            | Mnemonic::Jge
+            | Mnemonic::Jle
             | Mnemonic::Jg => {
                 let cc = Self::mnemonic_cc(m).unwrap();
                 let cond = self.eval_cc(cc);
@@ -2228,17 +2573,18 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             }
             Mnemonic::Call => {
                 let ret_v = self.b.ins().iconst(types::I32, next_pc as i64);
-                let direct_target = if matches!(ins.op0_kind(), OpKind::NearBranch32 | OpKind::NearBranch16) {
-                    let t = ins.near_branch_target() as u32;
-                    // Special PIC idiom: `call $+5` simply pushes `next_pc` and falls through!
-                    if t == next_pc {
-                        self.push32(ret_v);
-                        return Ok(false);
-                    }
-                    Some(t)
-                } else {
-                    None
-                };
+                let direct_target =
+                    if matches!(ins.op0_kind(), OpKind::NearBranch32 | OpKind::NearBranch16) {
+                        let t = ins.near_branch_target() as u32;
+                        // Special PIC idiom: `call $+5` simply pushes `next_pc` and falls through!
+                        if t == next_pc {
+                            self.push32(ret_v);
+                            return Ok(false);
+                        }
+                        Some(t)
+                    } else {
+                        None
+                    };
                 let target_v = match direct_target {
                     Some(t) => self.b.ins().iconst(types::I32, t as i64),
                     None => self.read_op32(ins, 0),
@@ -2277,7 +2623,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
 
                 self.b.switch_to_block(fast_blk);
                 self.b.seal_block(fast_blk);
-                let call_inst = self.b.ins().call_indirect(self.sig_jit_fn, fn_ptr, &[self.cpu, self.mem_base]);
+                let call_inst =
+                    self.b
+                        .ins()
+                        .call_indirect(self.sig_jit_fn, fn_ptr, &[self.cpu, self.mem_base]);
                 let got_ret = self.b.inst_results(call_inst)[0];
                 let ret_ok = self.b.ins().icmp(IntCC::Equal, got_ret, ret_v);
                 self.b.ins().brif(ret_ok, cont_blk, &[], tail_blk, &[]);
@@ -2286,14 +2635,22 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.b.seal_block(tail_blk);
                 let gv_t = self.helper_gv(HelperId::CallGuest);
                 let fptr_t = self.b.ins().symbol_value(types::I64, gv_t);
-                self.b.ins().call_indirect(self.sig_call_guest, fptr_t, &[self.cpu, self.mem_base, got_ret, ret_v]);
+                self.b.ins().call_indirect(
+                    self.sig_call_guest,
+                    fptr_t,
+                    &[self.cpu, self.mem_base, got_ret, ret_v],
+                );
                 self.b.ins().jump(cont_blk, &[]);
 
                 self.b.switch_to_block(slow_blk);
                 self.b.seal_block(slow_blk);
                 let gv = self.helper_gv(HelperId::CallGuest);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_call_guest, fptr, &[self.cpu, self.mem_base, target_v, ret_v]);
+                self.b.ins().call_indirect(
+                    self.sig_call_guest,
+                    fptr,
+                    &[self.cpu, self.mem_base, target_v, ret_v],
+                );
                 self.b.ins().jump(cont_blk, &[]);
 
                 self.b.switch_to_block(cont_blk);
@@ -2326,8 +2683,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let mid = self.b.ins().iconst(types::I32, m as u32 as i64);
                 let gv = self.helper_gv(HelperId::Unimpl);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_unimpl, fptr, &[self.cpu, pcv, mid]);
-                self.b.ins().trap(cranelift_codegen::ir::TrapCode::unwrap_user(1));
+                self.b
+                    .ins()
+                    .call_indirect(self.sig_unimpl, fptr, &[self.cpu, pcv, mid]);
+                self.b
+                    .ins()
+                    .trap(cranelift_codegen::ir::TrapCode::unwrap_user(1));
                 Ok(true)
             }
 
@@ -2338,8 +2699,12 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 self.flush_all_touched_to_cpu();
                 let gv = self.helper_gv(HelperId::Unimpl);
                 let fptr = self.b.ins().symbol_value(types::I64, gv);
-                self.b.ins().call_indirect(self.sig_unimpl, fptr, &[self.cpu, pcv, mid]);
-                self.b.ins().trap(cranelift_codegen::ir::TrapCode::unwrap_user(2));
+                self.b
+                    .ins()
+                    .call_indirect(self.sig_unimpl, fptr, &[self.cpu, pcv, mid]);
+                self.b
+                    .ins()
+                    .trap(cranelift_codegen::ir::TrapCode::unwrap_user(2));
                 Ok(true)
             }
         }
@@ -2426,7 +2791,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     let a64 = self.b.ins().uextend(types::I64, ma);
                     let shifted = self.b.ins().ushr(a64, sh);
                     let s32 = self.b.ins().ireduce(types::I32, shifted);
-                    let in_rng = self.b.ins().icmp_imm(IntCC::UnsignedLessThanOrEqual, cnt, bits as i64);
+                    let in_rng =
+                        self.b
+                            .ins()
+                            .icmp_imm(IntCC::UnsignedLessThanOrEqual, cnt, bits as i64);
                     let zero = self.b.ins().iconst(types::I32, 0);
                     let b = self.b.ins().band_imm(s32, 1);
                     self.b.ins().select(in_rng, b, zero)
@@ -2436,7 +2804,10 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                     let cm1 = self.b.ins().uextend(types::I64, c_minus_1);
                     let shifted = self.b.ins().ushr(a64, cm1);
                     let s32 = self.b.ins().ireduce(types::I32, shifted);
-                    let in_rng = self.b.ins().icmp_imm(IntCC::UnsignedLessThanOrEqual, cnt, bits as i64);
+                    let in_rng =
+                        self.b
+                            .ins()
+                            .icmp_imm(IntCC::UnsignedLessThanOrEqual, cnt, bits as i64);
                     let zero = self.b.ins().iconst(types::I32, 0);
                     let b = self.b.ins().band_imm(s32, 1);
                     self.b.ins().select(in_rng, b, zero)
@@ -2799,17 +3170,49 @@ pub fn compile_function_for_isa(
             b.import_signature(s)
         };
 
-        let sig_call_guest = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32], None);
+        let sig_call_guest = mk_sig(
+            &mut b,
+            &[types::I64, types::I64, types::I32, types::I32],
+            None,
+        );
         let sig_jit_fn = mk_sig(&mut b, &[types::I64, types::I64], Some(types::I32));
-        let sig_div32 = mk_sig(&mut b, &[types::I64, types::I32, types::I32, types::I32], None);
-        let sig_mul_ext = mk_sig(&mut b, &[types::I64, types::I32, types::I32, types::I32], Some(types::I32));
-        let sig_rep = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32, types::I32], None);
+        let sig_div32 = mk_sig(
+            &mut b,
+            &[types::I64, types::I32, types::I32, types::I32],
+            None,
+        );
+        let sig_mul_ext = mk_sig(
+            &mut b,
+            &[types::I64, types::I32, types::I32, types::I32],
+            Some(types::I32),
+        );
+        let sig_rep = mk_sig(
+            &mut b,
+            &[types::I64, types::I64, types::I32, types::I32, types::I32],
+            None,
+        );
         let sig_cpu_only = mk_sig(&mut b, &[types::I64], None);
-        let sig_cmpxchg = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32, types::I32], None);
+        let sig_cmpxchg = mk_sig(
+            &mut b,
+            &[types::I64, types::I64, types::I32, types::I32, types::I32],
+            None,
+        );
         let sig_cmpxchg8b = mk_sig(&mut b, &[types::I64, types::I64, types::I32], None);
-        let sig_xadd = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32, types::I32], Some(types::I32));
-        let sig_lock_rmw = mk_sig(&mut b, &[types::I64, types::I32, types::I32, types::I32, types::I32], Some(types::I32));
-        let sig_u32_u32 = mk_sig(&mut b, &[types::I64, types::I64, types::I32, types::I32], None);
+        let sig_xadd = mk_sig(
+            &mut b,
+            &[types::I64, types::I64, types::I32, types::I32, types::I32],
+            Some(types::I32),
+        );
+        let sig_lock_rmw = mk_sig(
+            &mut b,
+            &[types::I64, types::I32, types::I32, types::I32, types::I32],
+            Some(types::I32),
+        );
+        let sig_u32_u32 = mk_sig(
+            &mut b,
+            &[types::I64, types::I64, types::I32, types::I32],
+            None,
+        );
         let sig_unimpl = mk_sig(&mut b, &[types::I64, types::I32, types::I32], None);
 
         let mut blocks = HashMap::with_capacity(decoded.block_starts.len());
@@ -2941,7 +3344,10 @@ pub fn compile_function(decoded: &DecodedFunction) -> Result<CompiledCode, Strin
 /// that invokes a host C shim. When `invoke_shim_ptr != 0`, routes through
 /// `ac_jit_invoke_shim(fn_ptr)` (serialized under the machine lock); when
 /// `invoke_shim_ptr == 0` (lock-free / self-synchronized shim), calls `fn_ptr()` directly.
-pub fn compile_host_shim_trampoline(fn_ptr: usize, invoke_shim_ptr: usize) -> Result<Vec<u8>, String> {
+pub fn compile_host_shim_trampoline(
+    fn_ptr: usize,
+    invoke_shim_ptr: usize,
+) -> Result<Vec<u8>, String> {
     let isa = host_isa();
     let mut sig = Signature::new(CallConv::SystemV);
     sig.params.push(AbiParam::new(types::I64));
@@ -3012,8 +3418,8 @@ mod tests {
         let code: &[u8] = &[
             0x8B, 0x44, 0x24, 0x04, // mov eax, [esp+4]
             0x03, 0x44, 0x24, 0x08, // add eax, [esp+8]
-            0xD1, 0xE0,             // shl eax, 1
-            0xC3,                   // ret
+            0xD1, 0xE0, // shl eax, 1
+            0xC3, // ret
         ];
         let (_img, pe) = make_code_pe(code);
         let dec = crate::decoder::decode_function(&pe, 0x0040_1000, |_| false).unwrap();
@@ -3028,12 +3434,12 @@ mod tests {
     fn compile_sse2_and_x87_to_aarch64() {
         // xorps xmm0, xmm0; addps xmm0, xmm1; fld1; fadd st(0), st(0); fstp dword ptr [eax]; ret
         let code: &[u8] = &[
-            0x0F, 0x57, 0xC0,       // xorps xmm0, xmm0
-            0x0F, 0x58, 0xC1,       // addps xmm0, xmm1
-            0xD9, 0xE8,             // fld1
-            0xD8, 0xC0,             // fadd st(0), st(0)
-            0xD9, 0x18,             // fstp dword ptr [eax]
-            0xC3,                   // ret
+            0x0F, 0x57, 0xC0, // xorps xmm0, xmm0
+            0x0F, 0x58, 0xC1, // addps xmm0, xmm1
+            0xD9, 0xE8, // fld1
+            0xD8, 0xC0, // fadd st(0), st(0)
+            0xD9, 0x18, // fstp dword ptr [eax]
+            0xC3, // ret
         ];
         let (_img, pe) = make_code_pe(code);
         let dec = crate::decoder::decode_function(&pe, 0x0040_1000, |_| false).unwrap();
@@ -3057,7 +3463,8 @@ mod tests {
             let raw = std::fs::read(path).expect("read PE");
             let pe_off = u32::from_le_bytes(raw[0x3c..0x40].try_into().unwrap()) as usize;
             let nsec = u16::from_le_bytes(raw[pe_off + 6..pe_off + 8].try_into().unwrap()) as usize;
-            let opt_sz = u16::from_le_bytes(raw[pe_off + 20..pe_off + 22].try_into().unwrap()) as usize;
+            let opt_sz =
+                u16::from_le_bytes(raw[pe_off + 20..pe_off + 22].try_into().unwrap()) as usize;
             let opt = pe_off + 24;
             let img_sz = u32::from_le_bytes(raw[opt + 56..opt + 60].try_into().unwrap()) as usize;
             let hdr_sz = u32::from_le_bytes(raw[opt + 60..opt + 64].try_into().unwrap()) as usize;
@@ -3071,7 +3478,10 @@ mod tests {
                 let rva = u32::from_le_bytes(raw[s + 12..s + 16].try_into().unwrap()) as usize;
                 let rsz = u32::from_le_bytes(raw[s + 16..s + 20].try_into().unwrap()) as usize;
                 let roff = u32::from_le_bytes(raw[s + 20..s + 24].try_into().unwrap()) as usize;
-                let n = rsz.min(if vsz == 0 { rsz } else { vsz }).min(raw.len().saturating_sub(roff)).min(img_sz.saturating_sub(rva));
+                let n = rsz
+                    .min(if vsz == 0 { rsz } else { vsz })
+                    .min(raw.len().saturating_sub(roff))
+                    .min(img_sz.saturating_sub(rva));
                 img[rva..rva + n].copy_from_slice(&raw[roff..roff + n]);
             }
             let pe = unsafe { MappedPe32::from_memory(base, img.as_ptr(), img.len()) };
@@ -3087,7 +3497,9 @@ mod tests {
         let mut total_bytes = 0usize;
         for line in text.lines() {
             let s = line.trim();
-            if s.is_empty() { continue; }
+            if s.is_empty() {
+                continue;
+            }
             let va = u32::from_str_radix(s.trim_start_matches("0x"), 16).unwrap();
             let pe = if va >= 0x1800_0000 {
                 match bink_mapped.as_ref() {

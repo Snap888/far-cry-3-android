@@ -224,7 +224,9 @@ where
     }
 
     if !instructions.contains_key(&entry) {
-        return Err(format!("failed to decode entry instruction at 0x{entry:08x}"));
+        return Err(format!(
+            "failed to decode entry instruction at 0x{entry:08x}"
+        ));
     }
 
     Ok(DecodedFunction {

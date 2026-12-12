@@ -114,7 +114,11 @@ pub fn parity8(v: u8) -> u32 {
 
 pub fn sub_flags(a: u32, b: u32, size: u32) -> u32 {
     let bits = size * 8;
-    let mask = if bits == 32 { u32::MAX } else { (1u32 << bits) - 1 };
+    let mask = if bits == 32 {
+        u32::MAX
+    } else {
+        (1u32 << bits) - 1
+    };
     let sign = 1u32 << (bits - 1);
     let ua = a & mask;
     let ub = b & mask;
@@ -141,7 +145,11 @@ pub fn sub_flags(a: u32, b: u32, size: u32) -> u32 {
 
 pub fn add_flags(a: u32, b: u32, size: u32) -> u32 {
     let bits = size * 8;
-    let mask = if bits == 32 { u32::MAX } else { (1u32 << bits) - 1 };
+    let mask = if bits == 32 {
+        u32::MAX
+    } else {
+        (1u32 << bits) - 1
+    };
     let sign = 1u32 << (bits - 1);
     let ua = a & mask;
     let ub = b & mask;
@@ -247,7 +255,12 @@ pub unsafe extern "C" fn ac_jit_div32(c: *mut RecompCpu, divisor: u32, size: u32
 
 /// 8/16/32-bit one-operand MUL and IMUL. Returns 1 if CF/OF should be set, else 0.
 #[no_mangle]
-pub unsafe extern "C" fn ac_jit_mul_ext(c: *mut RecompCpu, rhs: u32, size: u32, signed: u32) -> u32 {
+pub unsafe extern "C" fn ac_jit_mul_ext(
+    c: *mut RecompCpu,
+    rhs: u32,
+    size: u32,
+    signed: u32,
+) -> u32 {
     let cpu = &mut *c;
     match (size, signed != 0) {
         (1, false) => {
@@ -392,8 +405,14 @@ pub unsafe extern "C" fn ac_jit_rep_string(
             3 => {
                 // CMPS: [esi] - [edi]
                 let (a, b) = match elem_size {
-                    1 => (rd8(mem_base, cpu.c_esi) as u32, rd8(mem_base, cpu.c_edi) as u32),
-                    2 => (rd16(mem_base, cpu.c_esi) as u32, rd16(mem_base, cpu.c_edi) as u32),
+                    1 => (
+                        rd8(mem_base, cpu.c_esi) as u32,
+                        rd8(mem_base, cpu.c_edi) as u32,
+                    ),
+                    2 => (
+                        rd16(mem_base, cpu.c_esi) as u32,
+                        rd16(mem_base, cpu.c_edi) as u32,
+                    ),
                     _ => (rd32(mem_base, cpu.c_esi), rd32(mem_base, cpu.c_edi)),
                 };
                 cpu.c_esi = cpu.c_esi.wrapping_add(step);
@@ -445,7 +464,15 @@ pub unsafe extern "C" fn ac_jit_cpuid(c: *mut RecompCpu) {
     } else if leaf == 1 {
         cpu.c_eax = 0x00000F29;
         cpu.c_ebx = 0x00040800;
-        cpu.c_edx = (1 << 0) | (1 << 4) | (1 << 5) | (1 << 8) | (1 << 15) | (1 << 23) | (1 << 24) | (1 << 25) | (1 << 26);
+        cpu.c_edx = (1 << 0)
+            | (1 << 4)
+            | (1 << 5)
+            | (1 << 8)
+            | (1 << 15)
+            | (1 << 23)
+            | (1 << 24)
+            | (1 << 25)
+            | (1 << 26);
     } else if leaf == 0x80000000 {
         cpu.c_eax = 0x80000001;
     }
@@ -454,9 +481,14 @@ pub unsafe extern "C" fn ac_jit_cpuid(c: *mut RecompCpu) {
 /// Virtual 1 GHz RDTSC via CLOCK_MONOTONIC (matching `guest_prelude.h`).
 #[no_mangle]
 pub unsafe extern "C" fn ac_jit_rdtsc(c: *mut RecompCpu) {
-    let mut ts = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut ts);
-    let ticks = (ts.tv_sec as u64).wrapping_mul(1_000_000_000).wrapping_add(ts.tv_nsec as u64);
+    let ticks = (ts.tv_sec as u64)
+        .wrapping_mul(1_000_000_000)
+        .wrapping_add(ts.tv_nsec as u64);
     let cpu = &mut *c;
     cpu.c_eax = ticks as u32;
     cpu.c_edx = (ticks >> 32) as u32;
@@ -607,7 +639,13 @@ pub unsafe extern "C" fn ac_jit_lock_xadd(
 /// Atomic RMW for `XCHG [mem]` and `LOCK ADD/SUB/INC/DEC/AND/OR/XOR/BTS/BTR/BTC [mem]`.
 /// `op`: 0=Xchg, 1=Add, 2=Sub, 3=And, 4=Or, 5=Xor. Returns the previous value (zero-extended).
 #[no_mangle]
-pub unsafe extern "C" fn ac_jit_lock_rmw(mem_base: usize, va: u32, val: u32, size: u32, op: u32) -> u32 {
+pub unsafe extern "C" fn ac_jit_lock_rmw(
+    mem_base: usize,
+    va: u32,
+    val: u32,
+    size: u32,
+    op: u32,
+) -> u32 {
     let ptr = g2h(mem_base, va);
     match size {
         1 => {

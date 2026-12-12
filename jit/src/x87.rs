@@ -78,7 +78,13 @@ pub const X87_FLDENV: u32 = 63;
 pub const X87_FNSAVE: u32 = 64;
 pub const X87_FRSTOR: u32 = 65;
 
-pub const fn pack_x87(op: u32, width_or_sub: u32, st_idx: u32, is_mem: bool, dst_is_sti: bool) -> u32 {
+pub const fn pack_x87(
+    op: u32,
+    width_or_sub: u32,
+    st_idx: u32,
+    is_mem: bool,
+    dst_is_sti: bool,
+) -> u32 {
     (op & 0xFF)
         | ((width_or_sub & 0xF) << 8)
         | ((st_idx & 0x7) << 12)
@@ -151,7 +157,11 @@ unsafe fn read_f80(mem_base: usize, ea: u32) -> f64 {
     }
     let unbiased = exp - 16383;
     let frac = (mant as f64) * (2.0f64).powi(unbiased - 63);
-    if sign != 0 { -frac } else { frac }
+    if sign != 0 {
+        -frac
+    } else {
+        frac
+    }
 }
 
 /// Convert f64 to 80-bit x87 extended precision (10 bytes little-endian).
@@ -480,9 +490,15 @@ pub unsafe extern "C" fn ac_jit_x87_op(c: *mut RecompCpu, mem_base: usize, tag: 
             cpu.set_st(0, rem);
             let qi = q as i64;
             let mut sw = cpu.c_flag_a & !((1 << 14) | (1 << 10) | (1 << 9) | (1 << 8));
-            if (qi & 1) != 0 { sw |= 1 << 9; }  // C1 = Q0
-            if (qi & 2) != 0 { sw |= 1 << 14; } // C3 = Q1
-            if (qi & 4) != 0 { sw |= 1 << 8; }  // C0 = Q2
+            if (qi & 1) != 0 {
+                sw |= 1 << 9;
+            } // C1 = Q0
+            if (qi & 2) != 0 {
+                sw |= 1 << 14;
+            } // C3 = Q1
+            if (qi & 4) != 0 {
+                sw |= 1 << 8;
+            } // C0 = Q2
             cpu.c_flag_a = sw;
         }
         X87_FRNDINT => {
@@ -575,14 +591,14 @@ pub unsafe extern "C" fn ac_jit_x87_op(c: *mut RecompCpu, mem_base: usize, tag: 
             let zf = (fl & FLAG_ZF) != 0;
             let pf = (fl & FLAG_PF) != 0;
             let take = match width {
-                0 => cf,          // FCMOVB
-                1 => zf,          // FCMOVE
-                2 => cf || zf,    // FCMOVBE
-                3 => pf,          // FCMOVU
-                4 => !cf,         // FCMOVNB
-                5 => !zf,         // FCMOVNE
-                6 => !cf && !zf,  // FCMOVNBE
-                _ => !pf,         // FCMOVNU
+                0 => cf,         // FCMOVB
+                1 => zf,         // FCMOVE
+                2 => cf || zf,   // FCMOVBE
+                3 => pf,         // FCMOVU
+                4 => !cf,        // FCMOVNB
+                5 => !zf,        // FCMOVNE
+                6 => !cf && !zf, // FCMOVNBE
+                _ => !pf,        // FCMOVNU
             };
             if take {
                 let v = cpu.st(sti);

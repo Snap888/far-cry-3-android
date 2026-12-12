@@ -25,11 +25,17 @@ use std::time::Instant;
 // Offline host AOT binary stubs for C-runtime callbacks declared in `libacjit`
 // (never invoked during offline AOT compilation; only present when linked with `runtime/src/`).
 #[no_mangle]
-pub extern "C" fn ac_jit_try_host(_va: u32, _ret: u32, _next: *mut u32) -> i32 { 0 }
+pub extern "C" fn ac_jit_try_host(_va: u32, _ret: u32, _next: *mut u32) -> i32 {
+    0
+}
 #[no_mangle]
-pub extern "C" fn ac_jit_is_eh_va(_va: u32) -> i32 { 0 }
+pub extern "C" fn ac_jit_is_eh_va(_va: u32) -> i32 {
+    0
+}
 #[no_mangle]
-pub extern "C" fn ac_jit_resolve_host_shim(_va: u32) -> usize { 0 }
+pub extern "C" fn ac_jit_resolve_host_shim(_va: u32) -> usize {
+    0
+}
 #[no_mangle]
 pub extern "C" fn ac_jit_invoke_shim(_fn_ptr: usize) {}
 #[no_mangle]
@@ -236,8 +242,7 @@ fn map_pe32(name: &str, raw: &[u8], forced_base: Option<u32>) -> Result<VirtualP
     let code_end = ((pe.code_hi - base) as usize).min(soi);
     let mut off = code_start;
     while off + 4 <= code_end {
-        let prev_pad = off == code_start
-            || matches!(image[off - 1], 0xCC | 0x90 | 0xC3);
+        let prev_pad = off == code_start || matches!(image[off - 1], 0xCC | 0x90 | 0xC3);
         if prev_pad {
             let b0 = image[off];
             let b1 = image[off + 1];
@@ -493,7 +498,10 @@ fn main() {
     }
 
     let (exe_path, bin_dir) = if input.is_file() {
-        let dir = input.parent().unwrap_or_else(|| Path::new(".")).to_path_buf();
+        let dir = input
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .to_path_buf();
         (input.clone(), dir)
     } else if input.is_dir() {
         let candidate_bin = if let Some(p) = find_ci(&input, "farcry3.exe") {
@@ -637,13 +645,7 @@ mod tests {
         let arena = WxArena::new();
         let main_table = CodeTable::new();
         let eh_table = CodeTable::new();
-        let loaded = load_from_slice(
-            &host_bytes,
-            pe.len() as u64,
-            &arena,
-            &main_table,
-            &eh_table,
-        );
+        let loaded = load_from_slice(&host_bytes, pe.len() as u64, &arena, &main_table, &eh_table);
         assert!(loaded >= 2);
         assert!(main_table.get(0x0040_1000).is_some());
         assert!(main_table.get(0x0040_1020).is_some());

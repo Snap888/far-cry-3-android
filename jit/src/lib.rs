@@ -152,7 +152,11 @@ impl JitEngine {
         if let Some(f) = self.main_table.get(va) {
             return Some(f);
         }
-        let invoke = if lockfree { 0 } else { ac_jit_invoke_shim as *const () as usize };
+        let invoke = if lockfree {
+            0
+        } else {
+            ac_jit_invoke_shim as *const () as usize
+        };
         let code = crate::lower::compile_host_shim_trampoline(fn_ptr, invoke).ok()?;
         let ptr = self.arena.emit(&code).ok()?;
         let func: AcJitFn = unsafe { core::mem::transmute(ptr) };
@@ -161,7 +165,14 @@ impl JitEngine {
     }
 
     #[inline(always)]
-    unsafe fn run_loop(&self, cpu: *mut RecompCpu, mem_base: usize, target_va: u32, expected_ret: u32, first_unwrapped: bool) {
+    unsafe fn run_loop(
+        &self,
+        cpu: *mut RecompCpu,
+        mem_base: usize,
+        target_va: u32,
+        expected_ret: u32,
+        first_unwrapped: bool,
+    ) {
         let mut va = target_va;
         let mut unwrap_once = first_unwrapped;
 

@@ -124,13 +124,10 @@ pub fn load_from_slice(
     eh_body_table: &CodeTable,
 ) -> u64 {
     let mut cur = Cursor::new(data);
-    let (loaded, _bytes, ok) = load_from_reader(&mut cur, pe_size, arena, main_table, eh_body_table);
+    let (loaded, _bytes, ok) =
+        load_from_reader(&mut cur, pe_size, arena, main_table, eh_body_table);
     if ok {
-        eprintln!(
-            "ac_aot_bundle loaded={} bytes={}",
-            loaded,
-            data.len()
-        );
+        eprintln!("ac_aot_bundle loaded={} bytes={}", loaded, data.len());
     } else if !data.is_empty() {
         eprintln!(
             "ac_aot_bundle skipped (header/pe_size mismatch for pe_size=0x{pe_size:x}; falling back to Lazy JIT)"
@@ -164,7 +161,11 @@ impl DiskCache {
         if let Ok(entries) = fs::read_dir(&dir) {
             for ent in entries.flatten() {
                 if let Some(name) = ent.file_name().to_str() {
-                    if (name.starts_with("acjit-v1-") || name.starts_with("acjit-v2-") || name.starts_with("acjit-v3-")) && name.ends_with(".bin") {
+                    if (name.starts_with("acjit-v1-")
+                        || name.starts_with("acjit-v2-")
+                        || name.starts_with("acjit-v3-"))
+                        && name.ends_with(".bin")
+                    {
                         let _ = fs::remove_file(ent.path());
                     }
                 }

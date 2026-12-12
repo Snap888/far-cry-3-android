@@ -151,7 +151,11 @@ impl WxArena {
         #[cfg(any(target_os = "linux", target_os = "android"))]
         unsafe {
             let name = b"acjit\0";
-            let fd = libc::syscall(libc::SYS_memfd_create, name.as_ptr(), 1usize /* MFD_CLOEXEC */) as libc::c_int;
+            let fd = libc::syscall(
+                libc::SYS_memfd_create,
+                name.as_ptr(),
+                1usize, /* MFD_CLOEXEC */
+            ) as libc::c_int;
             if fd < 0 {
                 return None;
             }
@@ -287,7 +291,14 @@ impl WxArena {
         if slab.needs_mprotect {
             let page_end = (end_off + self.page_size - 1) & !(self.page_size - 1);
             let prot_len = page_end - start_off;
-            if unsafe { libc::mprotect(dst_rx as *mut _, prot_len, libc::PROT_READ | libc::PROT_EXEC) } != 0 {
+            if unsafe {
+                libc::mprotect(
+                    dst_rx as *mut _,
+                    prot_len,
+                    libc::PROT_READ | libc::PROT_EXEC,
+                )
+            } != 0
+            {
                 return Err("mprotect RX failed".into());
             }
         }
