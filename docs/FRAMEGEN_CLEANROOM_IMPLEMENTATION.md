@@ -1,6 +1,6 @@
 # FC3 clean-room frame generation implementation
 
-Status: experimental 2x runtime integration is present on branch `mod_3`. The Android Lazy JIT APK and Vulkan 1.1 shader validation both passed on commit `160390bedd7fc5ba87575e5d420523780ef42519`. A subsequent resource-cleanup hardening change is being validated separately. No on-device result is claimed yet.
+Status: experimental 2x runtime integration is present on branch `mod_3`. Android Lazy JIT APK and Vulkan 1.1 shader validation pass. Tester diagnostics on Adreno 740 + Turnip Gen8 V37 reported `state=ACTIVE`, 1,664 generated frames from 1,665 attempts, one priming frame, and zero unsupported events. This confirms the reconstruction path is being submitted successfully; it does not prove physical display scanout rate or visual quality.
 
 ## License boundary
 
@@ -33,7 +33,8 @@ The integration is attached to `D3D9SwapChainEx::PresentImage`:
 
 - Motion estimation is block-based; it is not a learned optical-flow model. Thin geometry, particles, foliage, HUD elements, disocclusion, fast camera motion, and scene cuts may produce artifacts.
 - Confidence rejection provides a conservative fallback, but a dedicated robust scene-cut detector and temporal occlusion repair are not implemented.
-- GPU generation time, motion confidence, generated-frame count, and bypass reason are not yet exposed as reliable HUD telemetry. The existing HUD FPS value measures the native presentation counter and must not be described as generated FPS.
+- Generated-frame counters and state are reported in runtime diagnostics. `estimated-output` is source Present FPS plus successful reconstruction count per second; it is an estimate, not measured display scanout FPS.
+- `FrameGen CPU-submit us/frame` reports CPU time spent recording DXVK commands for motion estimation (both directions), consistency, reconstruction, history copy, and total. These are not GPU execution timings and must not be used as a proxy for shader duration. GPU timestamp-query instrumentation is still required to isolate actual GPU stage costs.
 - The generated output is RGBA8. Source format support is capability-checked, but format/color-space differences need device validation.
 - The feature may cost more GPU time than it saves in perceived smoothness at high render resolutions. There is no performance claim.
 - Device-loss recovery and all WSI/swap-chain recreation paths need real-device validation.
@@ -50,7 +51,8 @@ Still required:
 2. Vulkan offscreen tests for supported source formats, synchronization/layout transitions, and generated output correctness.
 3. Device testing on Adreno 740 + Turnip: Off vs 2x, image artifacts, stability, latency, GPU cost, and thermal behavior.
 4. Test system Vulkan fallback and swap-chain Reset/resize/resume paths.
-5. Add truthful runtime telemetry before showing generated-frame metrics in the HUD.
+5. Add Vulkan GPU timestamp-query instrumentation for per-stage execution time, with a non-blocking multi-frame readback strategy; do not insert per-frame queue/device idle waits.
+6. Validate physical display cadence with external/Android frame-timeline measurements and assess artifacts during camera/object motion.
 
 ## Explicit non-goals
 
