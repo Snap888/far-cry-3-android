@@ -393,11 +393,11 @@ mod tests {
         put32(&mut file, 0x200, 0x1050); // OriginalFirstThunk
         put32(&mut file, 0x20c, 0x1040); // Name
         put32(&mut file, 0x210, 0x1070); // FirstThunk
-        // Second descriptor is the all-zero terminator.
+                                         // Second descriptor is the all-zero terminator.
         file[0x240..0x248].copy_from_slice(b"FC3.dll\0");
         put32(&mut file, 0x250, 0x1060); // import-by-name RVA
         put32(&mut file, 0x254, 0x8000_002A); // ordinal 42
-        // Null thunk terminator is already zero at 0x258.
+                                              // Null thunk terminator is already zero at 0x258.
         put16(&mut file, 0x260, 7); // hint
         file[0x262..0x26A].copy_from_slice(b"RunGame\0");
 
@@ -409,7 +409,10 @@ mod tests {
         assert_eq!(
             imports[0].symbols,
             vec![
-                PeImportSymbol::Name { hint: 7, name: b"RunGame".to_vec() },
+                PeImportSymbol::Name {
+                    hint: 7,
+                    name: b"RunGame".to_vec()
+                },
                 PeImportSymbol::Ordinal(42),
             ]
         );
@@ -422,7 +425,10 @@ mod tests {
         put32(&mut file, opt + PE32_DATA_DIRECTORY_OFFSET + 8, 0x1000);
         put32(&mut file, opt + PE32_DATA_DIRECTORY_OFFSET + 12, 12);
         let image = Pe32Image::parse(&file).unwrap();
-        assert_eq!(image.parse_imports(&file), Err(PeError::InvalidImportDirectory));
+        assert_eq!(
+            image.parse_imports(&file),
+            Err(PeError::InvalidImportDirectory)
+        );
     }
 
     #[test]
