@@ -250,7 +250,10 @@ impl GuestVm {
                     })
                     .unwrap_or(GUEST_PAGE_COUNT)
             } else {
-                let end = address.0.checked_add(size).ok_or(VmError::AddressOverflow)?;
+                let end = address
+                    .0
+                    .checked_add(size)
+                    .ok_or(VmError::AddressOverflow)?;
                 let rounded_end = align_up(end, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)?;
                 ((rounded_end / GUEST_PAGE_SIZE) as usize).min(GUEST_PAGE_COUNT)
             };
