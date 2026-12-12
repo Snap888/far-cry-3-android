@@ -297,7 +297,13 @@ replace("src/vulkan/vulkan_presenter.cpp", """    m_acquireStatus = m_vkd->vkAcq
     m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
       m_swapchain, 0, sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
     g_wsiPrefetchNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
-      WsiClock::now() - prefetchStart).count()), std::memory_order_relaxed);""")
+      WsiClock::now() - prefetchStart).count()), std::memory_order_relaxed);
+    // A zero-timeout acquire is allowed to return VK_TIMEOUT (not only
+    // VK_NOT_READY). Normalize both to the presenter's retry sentinel so the
+    // next application acquire performs the ordinary blocking wait. Without
+    // this, the presenter can propagate VK_TIMEOUT as a frame-acquire failure.
+    if (m_acquireStatus == VK_TIMEOUT)
+      m_acquireStatus = VK_NOT_READY;""")
 replace("src/vulkan/vulkan_presenter.cpp", """    m_fpsLimiter.delay(vsync);
     return status;""", """    const auto limiterStart = WsiClock::now();
     m_fpsLimiter.delay(vsync);
