@@ -32,6 +32,13 @@ struct DxvkFrameGenReconstructParams {
   float minimumConfidence;
 };
 
+static_assert(sizeof(DxvkFrameGenMotionParams) == 16,
+  "FrameGen motion push constants must match GLSL layout");
+static_assert(sizeof(DxvkFrameGenConsistencyParams) == 24,
+  "FrameGen consistency push constants must match GLSL layout");
+static_assert(sizeof(DxvkFrameGenReconstructParams) == 16,
+  "FrameGen reconstruction push constants must match GLSL layout");
+
 /**
  * Host-side compute dispatch for the clean-room FrameGen shader stages.
  *
