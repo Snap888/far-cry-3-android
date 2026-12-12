@@ -104,7 +104,7 @@
     <string name="overlay_exit_cancel">Cancel</string>
     <string name="overlay_exit_confirm">Exit</string>
     <string name="set_present_mode">Presentation mode</string>
-    <string name="set_present_mode_vals">FIFO (synchronized)|MAILBOX (latest frame)</string>
+    <string name="set_present_mode_vals">Auto (driver default)|FIFO (synchronized)|MAILBOX (latest frame)</string>
     <string name="set_framegen">Frame generation</string>
     <string name="set_framegen_vals">Off|2× (experimental)</string>
 </resources>
