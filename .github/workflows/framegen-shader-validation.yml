@@ -1,0 +1,56 @@
+name: FrameGen shader validation
+
+on:
+  push:
+    branches: [mod_3]
+    paths:
+      - "gfx/dxvk9/framegen/**"
+      - "gfx/dxvk9/prepare.py"
+      - "gfx/dxvk9/shaders.py"
+      - ".github/workflows/framegen-shader-validation.yml"
+  pull_request:
+    paths:
+      - "gfx/dxvk9/framegen/**"
+      - "gfx/dxvk9/prepare.py"
+      - "gfx/dxvk9/shaders.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-framegen-shaders:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Vulkan shader tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools spirv-tools
+
+      - name: Verify DXVK preparation wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -F 'framegen/motion_estimate.comp' gfx/dxvk9/prepare.py
+          grep -F 'framegen/reconstruct_midpoint.comp' gfx/dxvk9/prepare.py
+          grep -F '"src/dxvk/shaders"' gfx/dxvk9/shaders.py
+
+      - name: Compile and validate FrameGen compute shaders
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build/framegen-shaders
+          for shader in gfx/dxvk9/framegen/*.comp; do
+            name="$(basename "${shader%.comp}")"
+            echo "::group::${name}"
+            glslangValidator --quiet --target-env vulkan1.1 "${shader}" -o "build/framegen-shaders/${name}.spv"
+            spirv-val --target-env vulkan1.1 "build/framegen-shaders/${name}.spv"
+            test -s "build/framegen-shaders/${name}.spv"
+            echo "::endgroup::"
+          done
+
+      - name: Report validated shader artifacts
+        run: sha256sum build/framegen-shaders/*.spv
