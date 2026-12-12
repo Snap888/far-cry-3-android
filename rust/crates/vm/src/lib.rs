@@ -1403,6 +1403,7 @@ mod ffi_tests {
         image[0x2300..0x2304].copy_from_slice(&0x6400u32.to_le_bytes());
         image[0x2304..0x2308].copy_from_slice(&0x6404u32.to_le_bytes());
         image[0x2308..0x230C].copy_from_slice(&0x6500u32.to_le_bytes());
+        image[0x230C..0x2310].copy_from_slice(&0u32.to_le_bytes());
         image[0x2310..0x2314].copy_from_slice(&4u32.to_le_bytes());
         image[0x2400..0x2404].copy_from_slice(&[1, 2, 3, 4]);
 
