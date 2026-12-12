@@ -92,7 +92,8 @@ int tm_mem_commit(uint32_t va, uint32_t size) {
     return 0;
 }
 
-#ifndef FC3_RUST_VM\nstatic int range_state_is(uint32_t first, uint32_t n, int st) {
+#ifndef FC3_RUST_VM
+static int range_state_is(uint32_t first, uint32_t n, int st) {
     for (uint32_t i = 0; i < n; i++) if (pg_state[first + i] != st) return 0;
     return 1;
 }
@@ -111,7 +112,8 @@ static uint32_t find_free(uint32_t size, int top_down) {
     return 0;
 }
 
-#ifndef FC3_RUST_VM\n/* Rolling hint for the common bottom-up case so successive allocations do not
+#ifndef FC3_RUST_VM
+/* Rolling hint for the common bottom-up case so successive allocations do not
  * rescan the whole used prefix. */
 static uint32_t g_alloc_hint = TM_ALLOC_LO;
 
@@ -129,14 +131,18 @@ static uint32_t find_free_hint(uint32_t size) {
     return 0;
 }
 
-#endif\n\n#define MEM_COMMIT   0x1000u
+#endif
+
+#define MEM_COMMIT   0x1000u
 #define MEM_RESERVE  0x2000u
 #define MEM_DECOMMIT 0x4000u
 #define MEM_RELEASE  0x8000u
 #define MEM_RESET    0x80000u
 #define MEM_TOP_DOWN 0x100000u
 
-#endif\n\nuint32_t tm_vm_alloc(uint32_t addr, uint32_t size, uint32_t type, uint32_t prot) {
+#endif
+
+uint32_t tm_vm_alloc(uint32_t addr, uint32_t size, uint32_t type, uint32_t prot) {
     if (!size) return 0;
     pthread_mutex_lock(&vm_mu);
     uint32_t result = 0;
