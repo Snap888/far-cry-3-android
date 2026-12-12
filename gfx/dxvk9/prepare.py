@@ -57,6 +57,13 @@ replace("src/d3d9/d3d9_swapchain.cpp",
         '    const uint32_t presentCount = frameGenHasHistory ? 2u : (SyncInterval > 0 ? SyncInterval : 1u);\n'
         '    bool frameGenReady = false;\n')
 replace("src/d3d9/d3d9_swapchain.cpp",
+        '    // Bump our frame id.\n    ++m_frameId;\n\n    for (uint32_t i = 0; i < SyncInterval || i < 1; i++) {',
+        '    // Bump our frame id.\n'
+        '    ++m_frameId;\n\n'
+        '    for (uint32_t i = 0; i < presentCount; i++) {\n'
+        '      if (frameGenHasHistory && i == 1 && !frameGenReady) break;')
+
+replace("src/d3d9/d3d9_swapchain.cpp",
         '      m_context->beginRecording(\n        m_device->createCommandList());\n\n      VkRect2D srcRect = {',
         '      m_context->beginRecording(\n        m_device->createCommandList());\n'
         '      if (frameGenRequested && i == 0)\n'
