@@ -66,6 +66,7 @@ Branch: `rust`, based on `mod_2`.
 - Extended the patched-pcrecomp C syntax probe to compile the Rust-enabled loader in both AOT and `AC_LAZY_JIT` configurations.
 - Hardened TLS block allocation against reversed template ranges, integer overflow and zero-length memory operations.
 - Added cleanup for TLS thread initialization when the per-thread TLS vector allocation fails, avoiding a write through a null guest address.
+- Connected `fc3-runtime-core::GuestMemory` to the Rust VM FFI for TLS block initialization: Rust validates the TLS ranges, copies the template, zeroes the requested tail and clears the TLS index. The C guest heap still allocates the per-thread block and TEB vector.
 - Fixed a literal escaped newline in `tools/build_android_so.sh` that prevented the opt-in Android Rust build path from running correctly. Added `sh -n` validation to CI.
 
 ### Compatibility and safety boundary
@@ -77,7 +78,7 @@ Branch: `rust`, based on `mod_2`.
 - No user-facing strings were added; localization packages did not need changes.
 
 ### Validation
-- CI run [#49018398349](https://github.com/Snap888/far-cry-3-android/actions/runs/49018398349) passed: workspace tests (including PE image mapping, relocations, TLS metadata/callbacks, named/ordinal/forwarded export parsing and VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS/export FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c` in AOT and Lazy JIT modes, Android build-script shell syntax validation, and strict Clippy.
+- CI run [#49018935887](https://github.com/Snap888/far-cry-3-android/actions/runs/49018935887) passed: workspace tests (including PE image mapping, relocations, TLS metadata/callbacks, named/ordinal/forwarded export parsing and VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS/export FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c` in AOT and Lazy JIT modes, Android build-script shell syntax validation, and strict Clippy.
 - The CMake integration and full `libfc3recomp.so` build with `FC3_RUST_VM=ON` have not yet been run because they require the full DXVK/game recomp build inputs.
 - An APK build and on-device gameplay smoke test remain pending.
 
@@ -85,4 +86,4 @@ Branch: `rust`, based on `mod_2`.
 1. Run the full Android CMake/Ninja build with `RUST_VM=1` and verify the final `libfc3recomp.so` links into the app package.
 2. Build an APK with the Rust VM opt-in and test fixed-address image allocation, heap allocations, decommit/recommit zeroing, query/protect, release/reuse, and concurrent guest threads on device.
 3. Keep the C fallback until those tests pass; then decide whether to enable Rust VM by default.
-4. Implement PE forwarder resolution and move TLS per-thread block allocation into Rust while preserving the C shim resolver and missing-import diagnostics.
+4. Implement PE forwarder resolution and port TLS per-thread allocation/TEB vector ownership into Rust while preserving the C shim resolver and missing-import diagnostics.
