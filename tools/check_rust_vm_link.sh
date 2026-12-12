@@ -39,6 +39,7 @@ extern "C" int fc3_rust_pe_bind_mapped_imports(
     const std::uint8_t *, std::size_t, std::uint32_t, Fc3PeImportCallback, void *);
 extern "C" int fc3_rust_pe_apply_relocations(
     std::uint8_t *, std::size_t, std::uint32_t, std::uint32_t);
+extern "C" int fc3_rust_pe_map_image(const std::uint8_t *, std::size_t, std::uint8_t *, std::size_t);
 
 extern "C" std::uint32_t noop_import_callback(
     const char *, const char *, std::uint16_t, std::uint32_t, std::uint32_t, void *) {
@@ -61,6 +62,10 @@ int fc3_rust_pe_import_link_probe() {
 extern "C" __attribute__((visibility("default")))
 int fc3_rust_pe_relocation_link_probe() {
     return fc3_rust_pe_apply_relocations(nullptr, 0, 0, 0);
+}
+extern "C" __attribute__((visibility("default")))
+int fc3_rust_pe_map_link_probe() {
+    return fc3_rust_pe_map_image(nullptr, 0, nullptr, 0);
 }
 EOF
 
