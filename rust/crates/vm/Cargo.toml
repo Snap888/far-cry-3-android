@@ -5,5 +5,5 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
-[dependencies]
+[lib]\ncrate-type = ["rlib", "staticlib"]\n\n[dependencies]
 fc3-abi = { path = "../abi" }
