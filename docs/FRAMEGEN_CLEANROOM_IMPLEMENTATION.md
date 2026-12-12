@@ -19,10 +19,10 @@ The D3D9 presentation path is `src/d3d9/d3d9_swapchain.cpp`, `D3D9SwapChainEx::P
 This is the only appropriate presentation integration point in the current pinned tree. Do not add a second Vulkan device, queue, or loader.
 
 ## Implemented foundation (not a runtime feature)
-- `gfx/dxvk9/framegen/motion_estimate.comp` is an independently authored compute shader that estimates 8x8 tile motion using coarse integer search and local refinement.
-- It computes match uniqueness as well as photometric error; ambiguous/flat blocks are rejected instead of being reported as confident zero-motion vectors.
-- `gfx/dxvk9/prepare.py` copies this shader into the pinned DXVK shader tree. The existing `shaders.py` step compiles it for Vulkan 1.1 and validates its SPIR-V alongside DXVK shaders.
-- The shader is currently compile-validated only. It is not yet instantiated or dispatched by `DxvkContext`; there is no generated-frame output, interpolation pass, menu setting, or HUD telemetry yet.
+- `gfx/dxvk9/framegen/motion_estimate.comp` estimates 8x8 tile motion using coarse integer search, local refinement, photometric error, and best-vs-second-best uniqueness. Ambiguous/flat blocks are rejected.
+- `gfx/dxvk9/framegen/reconstruct_midpoint.comp` is a conservative midpoint reconstruction stage. It uses the motion field to warp both source frames and falls back to the current real frame in low-confidence regions.
+- `gfx/dxvk9/prepare.py` copies both shaders into the pinned DXVK shader tree. The existing `shaders.py` step compiles them for Vulkan 1.1 and validates their SPIR-V alongside DXVK shaders.
+- Both stages are currently compile-validation inputs only. They are not instantiated or dispatched by `DxvkContext`; the host-side resources, image-format capability checks, bidirectional motion/disocclusion pass, presentation scheduling, menu setting, and HUD telemetry remain unimplemented.
 
 ## Required backend design
 - Keep all Vulkan ownership with DXVK. Backend resources must use the same `DxvkDevice`, queue, allocator, and command stream.
