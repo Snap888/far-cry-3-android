@@ -679,7 +679,7 @@ static uint32_t load_module(const tm_lifted_module *m) {
     uint32_t rel_rva = le32(dd + 5 * 8), rel_sz = le32(dd + 5 * 8 + 4);
 #endif
 #ifdef FC3_RUST_VM
-    (void)nsec; (void)optsz; (void)size_hdr;
+    (void)nsec; (void)optsz; (void)size_hdr; (void)exp_rva;
 #endif
     uint32_t base = m->base;
     if (!tm_vm_alloc(base, size, 0x3000, 4)) { free(file); TM_ERR("lifted module %s: range %08X busy", m->dll, base); return 0xFFFFFFFFu; }
