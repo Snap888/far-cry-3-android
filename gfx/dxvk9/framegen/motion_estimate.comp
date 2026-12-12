@@ -163,6 +163,15 @@ void main() {
             }
         }
 
+        // If even the 4 px refinement cannot find a remotely plausible match,
+        // the final confidence gate would reject this tile anyway. Avoid the
+        // eight pixel-level probes in disoccluded/fully changed regions.
+        if (bestError > 0.18) {
+            uint index = tile.y * params.tilesPerRow + tile.x;
+            tiles[index].motionConfidence = vec4(vec2(bestMotion), 0.0, bestError);
+            return;
+        }
+
         // Stage 3: pixel-accurate local refinement (8 candidates).
         ivec2 refined = bestMotion;
         for (int y = -1; y <= 1; ++y) {
