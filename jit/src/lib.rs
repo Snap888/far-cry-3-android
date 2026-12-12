@@ -22,14 +22,13 @@ use core::ffi::{c_char, CStr};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
-use std::time::Instant;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 static AOT_BUNDLE_PTR: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
 static AOT_BUNDLE_LEN: AtomicUsize = AtomicUsize::new(0);
 
-/* Low-overhead per-thread Lazy-JIT sampler. One guest dispatch in 256 is timed;
- * samples are grouped by guest function VA and drained on the Present/game thread. */
+/* Low-overhead per-thread Lazy-JIT sampler. One guest dispatch in 256 is timed with
+ * CLOCK_THREAD_CPUTIME_ID; samples are grouped by guest function VA. */
 const JIT_PROFILE_SLOTS: usize = 64;
 const JIT_PROFILE_MASK: u64 = 255;
 
@@ -37,8 +36,8 @@ const JIT_PROFILE_MASK: u64 = 255;
 struct JitProfileSlot { va: u32, samples: u32, total_ns: u64 }
 impl JitProfileSlot { const EMPTY: Self = Self { va: 0, samples: 0, total_ns: 0 }; }
 
-struct JitProfileState { slots: [JitProfileSlot; JIT_PROFILE_SLOTS], dropped: u32 }
-impl JitProfileState { const fn new() -> Self { Self { slots: [JitProfileSlot::EMPTY; JIT_PROFILE_SLOTS], dropped: 0 } } }
+struct JitProfileState { slots: [JitProfileSlot; JIT_PROFILE_SLOTS] }
+impl JitProfileState { const fn new() -> Self { Self { slots: [JitProfileSlot::EMPTY; JIT_PROFILE_SLOTS] } } }
 
 std::thread_local! {
     static JIT_PROFILE_CALLS: Cell<u64> = const { Cell::new(0) };
@@ -76,7 +75,6 @@ fn jit_profile_record(va: u32, elapsed_ns: u64) {
                 return;
             }
         }
-        state.dropped = state.dropped.saturating_add(1);
     });
 }
 
@@ -91,9 +89,9 @@ unsafe fn call_guest_profiled(f: AcJitFn, cpu: *mut RecompCpu, mem_base: usize, 
         next & JIT_PROFILE_MASK == 0
     });
     if sample {
-        let start = Instant::now();
+        let start = tm_thread_cpu_ns();
         let next = f(cpu, mem_base);
-        jit_profile_record(va, start.elapsed().as_nanos().min(u64::MAX as u128) as u64);
+        jit_profile_record(va, tm_thread_cpu_ns().saturating_sub(start));
         next
     } else {
         f(cpu, mem_base)
@@ -109,6 +107,7 @@ extern "C" {
     fn ac_jit_invoke_shim(fn_ptr: usize);
     fn ac_jit_is_eh_va(va: u32) -> i32;
     fn ac_jit_fatal_unresolved(va: u32, from: u32) -> !;
+    fn tm_thread_cpu_ns() -> u64;
 }
 
 struct JitEngine {

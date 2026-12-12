@@ -598,9 +598,14 @@ static tm_waiter *g_mach_head, *g_mach_tail;
 /* Diagnostics (TM_FRAME_LOG, see sc_Present in the bridge): per thread, the time it spent
  * waiting for the machine (kind 0) and inside host file reads (kind 1). */
 static __thread uint64_t t_diag_ns[4];
-static int g_diag = -1;
+static pthread_once_t g_diag_once = PTHREAD_ONCE_INIT;
+static int g_diag;
+static void tm_diag_init(void) {
+    const char *e = getenv("TM_FRAME_LOG");
+    g_diag = e && *e && atoi(e) > 0 ? atoi(e) : 0;
+}
 int tm_diag_on(void) {
-    if (g_diag < 0) { const char *e = getenv("TM_FRAME_LOG"); g_diag = e && *e && atoi(e) > 0 ? atoi(e) : 0; }
+    pthread_once(&g_diag_once, tm_diag_init);
     return g_diag;
 }
 void tm_diag_add(int kind, uint64_t ns) { t_diag_ns[kind & 3] += ns; }
@@ -631,7 +636,7 @@ void tm_machine_lock(void) {
         w->granted = 0; w->next = NULL;
         if (g_mach_tail) g_mach_tail->next = w; else g_mach_head = w;
         g_mach_tail = w;
-        uint64_t t0 = g_diag > 0 ? tm_now_ns() : 0;
+        uint64_t t0 = tm_diag_on() > 0 ? tm_now_ns() : 0;
         while (!w->granted) pthread_cond_wait(&w->cv, &g_mach_mu);
         if (t0) t_diag_ns[0] += tm_now_ns() - t0;
     }
@@ -661,13 +666,15 @@ void tm_machine_unlock(void) {
 
 int tm_machine_held(void) { return t_holds; }
 
+static pthread_once_t g_parallel_jit_once = PTHREAD_ONCE_INIT;
+static int g_parallel_jit = 1;
+static void tm_parallel_jit_init(void) {
+    const char *e = getenv("TM_PARALLEL_JIT");
+    g_parallel_jit = !(e && *e == '0');
+}
 int tm_parallel_jit_enabled(void) {
-    static int v = -1;
-    if (v < 0) {
-        const char *e = getenv("TM_PARALLEL_JIT");
-        v = !(e && *e == '0');
-    }
-    return v;
+    pthread_once(&g_parallel_jit_once, tm_parallel_jit_init);
+    return g_parallel_jit;
 }
 
 void ac_jit_invoke_shim(tm_shim_fn fn) {
@@ -833,6 +840,13 @@ static tm_waiter *g_sync_waiters;     /* threads blocked in tm_sync_wait*, under
 
 uint64_t tm_now_ns(void) {
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
+}
+
+/* CPU time of the calling host thread; used by the sampled Lazy-JIT profiler. */
+uint64_t tm_thread_cpu_ns(void) {
+    struct timespec ts;
+    if (clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) != 0) return 0;
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 

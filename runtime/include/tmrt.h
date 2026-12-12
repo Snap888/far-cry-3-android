@@ -256,6 +256,7 @@ int  tm_sync_wait_keys(const void *const *keys, int nkeys, uint32_t ms_deadline_
 /* wait on cv with ms timeout (0xFFFFFFFF = infinite); returns 0 on timeout */
 int  tm_sync_wait(uint32_t ms_deadline_rel, uint64_t start_ns);
 uint64_t tm_now_ns(void);
+uint64_t tm_thread_cpu_ns(void);  /* CLOCK_THREAD_CPUTIME_ID for JIT profiling */
 uint32_t tm_guest_tick_ms(void);                  /* the guest's GetTickCount clock (message and input timestamps) */
 
 /* input.c: platform input state (fed by the platform layer). */
