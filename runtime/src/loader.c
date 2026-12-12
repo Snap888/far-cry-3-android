@@ -456,6 +456,42 @@ int tm_load_image(const char *path) {
     return 0;
 }
 
+#ifdef FC3_RUST_VM
+typedef struct {
+    uint32_t lo, hi;
+    int missing;
+} tm_rust_import_context;
+
+static uint32_t tm_rust_import_resolve(
+    const char *dll, const char *symbol, uint16_t ordinal,
+    uint32_t kind, uint32_t iat_va, void *opaque) {
+    tm_rust_import_context *ctx = (tm_rust_import_context *)opaque;
+    char name[256];
+    if (kind) snprintf(name, sizeof name, "#%u", ordinal);
+    else snprintf(name, sizeof name, "%s", symbol ? symbol : "");
+    uint32_t va = tm_import_va(dll, name, 1);
+    if (!tm_proc_address(dll, name)) {
+        if (ctx->missing < 40) TM_WARN("  missing import: %s!%s", dll, name);
+        ctx->missing++;
+    }
+    wr32(iat_va, va);
+    if (iat_va < ctx->lo) ctx->lo = iat_va;
+    if (iat_va + 4 > ctx->hi) ctx->hi = iat_va + 4;
+    return 1;
+}
+
+static int bind_imports_rust_at(
+    uint32_t base, uint32_t size, uint32_t *lo_out, uint32_t *hi_out, int *missing_out) {
+    tm_rust_import_context ctx = { .lo = 0xFFFFFFFFu, .hi = 0, .missing = 0 };
+    int bound = fc3_rust_pe_bind_mapped_imports(
+        (const uint8_t *)G2H(base), size, base, tm_rust_import_resolve, &ctx);
+    if (bound < 0) return -1;
+    if (lo_out) *lo_out = ctx.lo;
+    if (hi_out) *hi_out = ctx.hi;
+    if (missing_out) *missing_out = ctx.missing;
+    return bound;
+}
+#else
 /* Write synthetic shim VAs into the import address table of the image at base. */
 static int bind_imports_at(uint32_t base, uint32_t *lo_out, uint32_t *hi_out, int *missing_out) {
     uint32_t pe = base + rd32(base + 0x3C);
@@ -489,6 +525,7 @@ static int bind_imports_at(uint32_t base, uint32_t *lo_out, uint32_t *hi_out, in
     if (missing_out) *missing_out = missing;
     return bound;
 }
+#endif
 
 int tm_bind_imports(void) {
     uint32_t lo, hi; int missing;
