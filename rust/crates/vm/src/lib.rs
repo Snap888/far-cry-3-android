@@ -718,6 +718,71 @@ pub struct Fc3PeTlsInfo {
     pub zero_fill: u32,
 }
 
+/// Enumerate mapped PE32 exports and invoke a C registration callback.
+///
+/// # Safety
+/// image must reference image_len readable bytes and callback must remain valid for this call.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_for_each_export(
+    image: *const u8,
+    image_len: usize,
+    image_base: u32,
+    callback: Option<
+        extern "C" fn(u32, *const core::ffi::c_char, u32, *const core::ffi::c_char, *mut core::ffi::c_void) -> u32,
+    >,
+    context: *mut core::ffi::c_void,
+) -> i32 {
+    if image.is_null() || image_len == 0 || image_len > isize::MAX as usize {
+        return -1;
+    }
+    let Some(callback) = callback else {
+        return -1;
+    };
+    let Ok(mapped_size) = u32::try_from(image_len) else {
+        return -1;
+    };
+    if image_base.checked_add(mapped_size).is_none() {
+        return -1;
+    }
+    let exports = {
+        let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
+        match fc3_pe_loader::parse_mapped_exports(bytes) {
+            Ok(exports) => exports,
+            Err(_) => return -1,
+        }
+    };
+    let mut count = 0i32;
+    for export in exports {
+        let name = match export.name {
+            Some(name) => match std::ffi::CString::new(name) {
+                Ok(name) => Some(name),
+                Err(_) => return -1,
+            },
+            None => None,
+        };
+        let forwarder = match export.forwarder {
+            Some(forwarder) => match std::ffi::CString::new(forwarder) {
+                Ok(value) => Some(value),
+                Err(_) => return -1,
+            },
+            None => None,
+        };
+        let Some(address) = image_base.checked_add(export.address_rva) else {
+            return -1;
+        };
+        let name_ptr = name.as_ref().map_or(core::ptr::null(), |value| value.as_ptr());
+        let forwarder_ptr = forwarder.as_ref().map_or(core::ptr::null(), |value| value.as_ptr());
+        if callback(export.ordinal, name_ptr, address, forwarder_ptr, context) == 0 {
+            return -1;
+        }
+        count = match count.checked_add(1) {
+            Some(value) => value,
+            None => return -1,
+        };
+    }
+    count
+}
+
 /// Read and validate TLS metadata from an already-mapped PE32 image.
 ///
 /// # Safety
