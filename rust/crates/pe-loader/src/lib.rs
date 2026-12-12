@@ -822,6 +822,118 @@ pub enum PeImportSymbol {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PeExportSymbol {
+    pub ordinal: u32,
+    pub name: Option<Vec<u8>>,
+    pub address_rva: u32,
+    pub forwarder: Option<Vec<u8>>,
+}
+
+/// Enumerate named and ordinal PE32 exports from a mapped image.
+pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError> {
+    const EXPORT_DIRECTORY_INDEX: usize = 0;
+    const EXPORT_DIRECTORY_SIZE: u32 = 40;
+    const MAX_EXPORT_FUNCTIONS: u32 = 65_536;
+    const MAX_EXPORT_NAMES: u32 = 65_536;
+
+    if image.len() < 0x40 || &image[..2] != DOS_MAGIC {
+        return Err(PeError::InvalidDosSignature);
+    }
+    let pe_offset = read_u32(image, DOS_E_LFANEW_OFFSET)? as usize;
+    let coff = pe_offset.checked_add(4).ok_or(PeError::IntegerOverflow)?;
+    if read_u32(image, pe_offset)? != PE_MAGIC {
+        return Err(PeError::InvalidPeSignature);
+    }
+    if read_u16(image, coff)? != IMAGE_FILE_MACHINE_I386 {
+        return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
+    }
+    let optional_size = read_u16(image, coff + 16)? as usize;
+    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    if optional_size < PE32_DATA_DIRECTORY_OFFSET + 8
+        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
+    {
+        return Err(PeError::Truncated("mapped PE32 export header"));
+    }
+    let size_of_image = read_u32(image, optional + 56)?;
+    if size_of_image == 0 || size_of_image as usize > image.len() {
+        return Err(PeError::InvalidImageLayout);
+    }
+    let directory_count = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET - 4)? as usize;
+    if directory_count <= EXPORT_DIRECTORY_INDEX {
+        return Ok(Vec::new());
+    }
+    let export_rva = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET)?;
+    let export_size = read_u32(image, optional + PE32_DATA_DIRECTORY_OFFSET + 4)?;
+    if export_rva == 0 && export_size == 0 {
+        return Ok(Vec::new());
+    }
+    if export_rva == 0 || export_size < EXPORT_DIRECTORY_SIZE {
+        return Err(PeError::InvalidExportDirectory);
+    }
+    let export_end = export_rva.checked_add(export_size).ok_or(PeError::IntegerOverflow)?;
+    if export_end > size_of_image {
+        return Err(PeError::DirectoryOutOfImage(EXPORT_DIRECTORY_INDEX));
+    }
+    let base_ordinal = mapped_u32(image, size_of_image, export_rva + 16)?;
+    let function_count = mapped_u32(image, size_of_image, export_rva + 20)?;
+    let name_count = mapped_u32(image, size_of_image, export_rva + 24)?;
+    let functions_rva = mapped_u32(image, size_of_image, export_rva + 28)?;
+    let names_rva = mapped_u32(image, size_of_image, export_rva + 32)?;
+    let ordinals_rva = mapped_u32(image, size_of_image, export_rva + 36)?;
+    if function_count > MAX_EXPORT_FUNCTIONS || name_count > MAX_EXPORT_NAMES || name_count > function_count {
+        return Err(PeError::InvalidExportDirectory);
+    }
+    let table_range = |rva: u32, count: u32, stride: u32| -> Result<(), PeError> {
+        let bytes = count.checked_mul(stride).ok_or(PeError::IntegerOverflow)?;
+        let end = rva.checked_add(bytes).ok_or(PeError::IntegerOverflow)?;
+        if end > size_of_image {
+            return Err(PeError::InvalidExportDirectory);
+        }
+        Ok(())
+    };
+    table_range(functions_rva, function_count, 4)?;
+    table_range(names_rva, name_count, 4)?;
+    table_range(ordinals_rva, name_count, 2)?;
+
+    let mut names = vec![None; function_count as usize];
+    for index in 0..name_count {
+        let name_rva = mapped_u32(image, size_of_image, names_rva + index * 4)?;
+        let function_index = mapped_u16(image, size_of_image, ordinals_rva + index * 2)? as u32;
+        if function_index >= function_count || names[function_index as usize].is_some() {
+            return Err(PeError::InvalidExportDirectory);
+        }
+        names[function_index as usize] = Some(mapped_c_string(image, size_of_image, name_rva, 4096)?.to_vec());
+    }
+
+    let mut exports = Vec::new();
+    for index in 0..function_count {
+        let address_rva = mapped_u32(image, size_of_image, functions_rva + index * 4)?;
+        if address_rva == 0 {
+            continue;
+        }
+        let ordinal = base_ordinal.checked_add(index).ok_or(PeError::IntegerOverflow)?;
+        let forwarder = if address_rva >= export_rva && address_rva < export_end {
+            let remaining = (export_end - address_rva) as usize;
+            let forwarder = mapped_c_string(image, size_of_image, address_rva, remaining.min(4096))?;
+            Some(forwarder.to_vec())
+        } else {
+            if address_rva >= size_of_image {
+                return Err(PeError::InvalidExportDirectory);
+            }
+            None
+        };
+        exports.push(PeExportSymbol {
+            ordinal,
+            name: names[index as usize].take(),
+            address_rva,
+            forwarder,
+        });
+    }
+    Ok(exports)
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PeImportModule {
     pub name: Vec<u8>,
     pub original_first_thunk: u32,
@@ -862,6 +974,7 @@ pub enum PeError {
     InvalidImportDirectory,
     InvalidRelocationDirectory,
     InvalidTlsDirectory,
+    InvalidExportDirectory,
     UnterminatedTlsCallbacks,
     UnsupportedRelocationType(u16),
     UnterminatedImportDescriptors,
@@ -1107,6 +1220,46 @@ mod tests {
             apply_mapped_relocations(&mut image, 0x1000).unwrap_err(),
             PeError::DirectoryOutOfImage(5)
         );
+    }
+
+    #[test]
+    fn parses_mapped_named_ordinal_and_forwarded_exports() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        put32(&mut image, 0x3c, 0x80);
+        put32(&mut image, 0x80, PE_MAGIC);
+        put16(&mut image, 0x84, IMAGE_FILE_MACHINE_I386);
+        put16(&mut image, 0x86, 1);
+        put16(&mut image, 0x94, 0xE0);
+        let opt = 0x98;
+        put16(&mut image, opt, PE32_OPTIONAL_MAGIC);
+        put32(&mut image, opt + 56, 0x3000);
+        put32(&mut image, opt + 92, 16);
+        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET, 0x2000);
+        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 4, 0x100);
+        put32(&mut image, 0x2000 + 16, 10);
+        put32(&mut image, 0x2000 + 20, 3);
+        put32(&mut image, 0x2000 + 24, 1);
+        put32(&mut image, 0x2000 + 28, 0x2080);
+        put32(&mut image, 0x2000 + 32, 0x2090);
+        put32(&mut image, 0x2000 + 36, 0x20A0);
+        put32(&mut image, 0x2080, 0x1100);
+        put32(&mut image, 0x2084, 0x20B0);
+        put32(&mut image, 0x2088, 0x1200);
+        put32(&mut image, 0x2090, 0x20C0);
+        put16(&mut image, 0x20A0, 2);
+        image[0x20B0..0x20C0].copy_from_slice(b"OTHER.dll.Func\0");
+        image[0x20C0..0x20C8].copy_from_slice(b"RunGame\0");
+
+        let exports = parse_mapped_exports(&image).unwrap();
+        assert_eq!(exports.len(), 3);
+        assert_eq!(exports[0].ordinal, 10);
+        assert_eq!(exports[0].address_rva, 0x1100);
+        assert_eq!(exports[0].name, None);
+        assert_eq!(exports[1].ordinal, 11);
+        assert_eq!(exports[1].forwarder.as_deref(), Some(&b"OTHER.dll.Func"[..]));
+        assert_eq!(exports[2].ordinal, 12);
+        assert_eq!(exports[2].name.as_deref(), Some(&b"RunGame"[..]));
     }
 
     #[test]
