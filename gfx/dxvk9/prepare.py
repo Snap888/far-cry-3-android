@@ -335,6 +335,53 @@ replace("src/vulkan/vulkan_presenter.cpp", 'namespace dxvk::vk {\n', """namespac
   }
 """)
 replace("src/vulkan/vulkan_presenter.cpp", "sync.acquire, VK_NULL_HANDLE, &m_imageIndex);", "sync.acquire, acAcquireFence(m_vkd), &m_imageIndex);\n    acAcquireWait(m_vkd, m_acquireStatus);")
+# Select a deterministic Android present mode when requested in the launcher.
+# MAILBOX is optional; Presenter::pickPresentMode falls back to Vulkan-guaranteed FIFO.
+replace("src/d3d9/d3d9_swapchain.cpp", '#include "d3d9_swapchain.h"\\n',
+        '#include "d3d9_swapchain.h"\\n#include <cstdlib>\\n#include <cstring>\\n')
+replace("src/d3d9/d3d9_swapchain.cpp", '''  uint32_t D3D9SwapChainEx::PickPresentModes(
+          BOOL                      Vsync,
+          VkPresentModeKHR*         pDstModes) {
+    uint32_t n = 0;
+
+    if (Vsync) {
+      if (m_parent->GetOptions()->tearFree == Tristate::False)
+        pDstModes[n++] = VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+      pDstModes[n++] = VK_PRESENT_MODE_FIFO_KHR;
+    } else {
+      if (m_parent->GetOptions()->tearFree != Tristate::True)
+        pDstModes[n++] = VK_PRESENT_MODE_IMMEDIATE_KHR;
+      pDstModes[n++] = VK_PRESENT_MODE_MAILBOX_KHR;
+    }
+
+    return n;
+  }''', '''  uint32_t D3D9SwapChainEx::PickPresentModes(
+          BOOL                      Vsync,
+          VkPresentModeKHR*         pDstModes) {
+    const char* requested = std::getenv("FC3_PRESENT_MODE");
+    if (requested && std::strcmp(requested, "FIFO") == 0) {
+      pDstModes[0] = VK_PRESENT_MODE_FIFO_KHR;
+      return 1;
+    }
+    if (requested && std::strcmp(requested, "MAILBOX") == 0) {
+      // MAILBOX is optional. Presenter::pickPresentMode guarantees FIFO fallback.
+      pDstModes[0] = VK_PRESENT_MODE_MAILBOX_KHR;
+      return 1;
+    }
+
+    uint32_t n = 0;
+    if (Vsync) {
+      if (m_parent->GetOptions()->tearFree == Tristate::False)
+        pDstModes[n++] = VK_PRESENT_MODE_FIFO_RELAXED_KHR;
+      pDstModes[n++] = VK_PRESENT_MODE_FIFO_KHR;
+    } else {
+      if (m_parent->GetOptions()->tearFree != Tristate::True)
+        pDstModes[n++] = VK_PRESENT_MODE_IMMEDIATE_KHR;
+      pDstModes[n++] = VK_PRESENT_MODE_MAILBOX_KHR;
+    }
+    return n;
+  }''')
+
 # Report render-target feedback loops (a texture sampled while it is the bound render
 # target or depth buffer) once per texture: on tilers these are where stale data shows up.
 replace("src/d3d9/d3d9_device.cpp", '''        m_activeHazardsRT |= 1 << rtIdx;
