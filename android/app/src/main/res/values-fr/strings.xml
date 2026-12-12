@@ -101,4 +101,17 @@
     <string name="overlay_exit_confirm_message">Le jeu et l’application vont se fermer. Continuer ?</string>
     <string name="overlay_exit_cancel">Annuler</string>
     <string name="overlay_exit_confirm">Quitter</string>
+    <string name="btn_graphics">GRAPHISMES</string>
+    <string name="graphics_info">Choisissez une résolution 16:9 et une qualité graphique. Les paramètres sont enregistrés dans GamerProfile.xml.</string>
+    <string name="graphics_resolution">Résolution</string>
+    <string name="graphics_quality">Qualité graphique</string>
+    <string name="graphics_quality_levels">Faible|Moyenne|Élevée|Très élevée|Maximum</string>
+    <string name="graphics_vsync">Synchronisation verticale</string>
+    <string name="graphics_fullscreen">Plein écran</string>
+    <string name="graphics_show_fps">Afficher les FPS en jeu</string>
+    <string name="graphics_on">Activé</string>
+    <string name="graphics_off">Désactivé</string>
+    <string name="graphics_save">ENREGISTRER LES GRAPHISMES</string>
+    <string name="graphics_saved">Paramètres graphiques enregistrés.</string>
+    <string name="graphics_save_failed">Impossible d’enregistrer les paramètres graphiques : %1$s</string>
 </resources>
