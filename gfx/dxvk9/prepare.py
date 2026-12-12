@@ -26,7 +26,7 @@ shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "reconstruct_midpoint.
 shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "motion_consistency.comp",
              args.output / "src/dxvk/shaders/framegen_motion_consistency.comp")
 # Compile the clean-room host-side motion dispatch into the pinned DXVK target.
-for source in ("framegen_backend.h", "framegen_backend.cpp"):
+for source in ("framegen_backend.h", "framegen_backend.cpp", "framegen_runtime.h", "framegen_runtime.cpp"):
     shutil.copy2(pathlib.Path(__file__).parent / "framegen" / source,
                  args.output / "src/dxvk" / source)
 for header in ("vulkan_android.h", "vulkan_xlib.h"):
@@ -38,6 +38,39 @@ def replace(path, old, new):
     if old not in text:
         raise SystemExit("Patch mismatch: " + path)
     file.write_text(text.replace(old, new))
+
+# Attach the opt-in runtime to the D3D9 swap chain. The feature stays off unless
+# FC3_FRAMEGEN=1 is set; unsupported devices safely keep the ordinary present path.
+replace("src/d3d9/d3d9_swapchain.h",
+        '#include "d3d9_device.h"\n',
+        '#include "d3d9_device.h"\n#include "../dxvk/framegen_runtime.h"\n')
+replace("src/d3d9/d3d9_swapchain.h",
+        '  Rc m_context;\n',
+        '  Rc m_context;\n  DxvkFrameGenRuntime m_frameGen;\n')
+replace("src/d3d9/d3d9_swapchain.cpp",
+        '  // Bump our frame id.\n  ++m_frameId;\n  for (uint32_t i = 0; i < SyncInterval || i < 1; i++) {',
+        '  const bool frameGenRequested = env::getEnvVar("FC3_FRAMEGEN") == "1" && SyncInterval <= 1;\n'
+        '  const bool frameGenHasHistory = frameGenRequested && m_frameGen.hasHistoryFor(swapImage);\n'
+        '  const uint32_t presentCount = frameGenHasHistory ? 2u : (SyncInterval > 0 ? SyncInterval : 1u);\n'
+        '  bool frameGenReady = false;\n'
+        '  // Bump our frame id.\n  ++m_frameId;\n'
+        '  for (uint32_t i = 0; i < presentCount; i++) {\n'
+        '    if (frameGenHasHistory && i == 1 && !frameGenReady) break;')
+replace("src/d3d9/d3d9_swapchain.cpp",
+        '    m_context->beginRecording(\n      m_device->createCommandList());\n',
+        '    m_context->beginRecording(\n      m_device->createCommandList());\n'
+        '    if (frameGenRequested && i == 0)\n'
+        '      frameGenReady = m_frameGen.prepareFrame(m_context.ptr(), m_device.ptr(), swapImage, swapImageView);\n'
+        '    auto presentView = (frameGenReady && i == 0) ? m_frameGen.outputView() : swapImageView;\n')
+replace("src/d3d9/d3d9_swapchain.cpp",
+        '      swapImageView, srcRect);',
+        '      presentView, srcRect);')
+replace("src/d3d9/d3d9_swapchain.cpp",
+        '    if (i + 1 >= SyncInterval)\n      m_context->signal(m_frameLatencySignal, m_frameId);',
+        '    if (i + 1 >= presentCount)\n      m_context->signal(m_frameLatencySignal, m_frameId);')
+replace("src/d3d9/d3d9_swapchain.cpp",
+        '  CreateBackBuffers(m_presentParams.BackBufferCount);\n  return D3D_OK;\n}',
+        '  CreateBackBuffers(m_presentParams.BackBufferCount);\n  m_frameGen.reset();\n  return D3D_OK;\n}')
 
 replace("src/util/util_bit.h", "#pragma once", "#pragma once\n#include <cstdint>")
 replace("src/d3d9/d3d9_device.cpp", "enabled.core.features.textureCompressionBC = VK_TRUE;", "enabled.core.features.textureCompressionBC = supported.core.features.textureCompressionBC;")
