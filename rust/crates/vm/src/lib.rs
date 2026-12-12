@@ -734,6 +734,12 @@ pub unsafe extern "C" fn fc3_rust_pe_bind_mapped_imports(
     let Some(callback) = callback else {
         return -1;
     };
+    let Ok(mapped_size) = u32::try_from(image_len) else {
+        return -1;
+    };
+    if image_base.checked_add(mapped_size).is_none() {
+        return -1;
+    }
     let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
     let Ok(modules) = fc3_pe_loader::parse_mapped_imports(bytes) else {
         return -1;
@@ -744,10 +750,13 @@ pub unsafe extern "C" fn fc3_rust_pe_bind_mapped_imports(
             return -1;
         };
         for (index, symbol) in module.symbols.into_iter().enumerate() {
-            let Some(iat_rva) = module
-                .first_thunk
-                .checked_add((index as u32).checked_mul(4).unwrap_or(u32::MAX))
-            else {
+            let Ok(index) = u32::try_from(index) else {
+                return -1;
+            };
+            let Some(iat_offset) = index.checked_mul(4) else {
+                return -1;
+            };
+            let Some(iat_rva) = module.first_thunk.checked_add(iat_offset) else {
                 return -1;
             };
             let Some(iat_va) = image_base.checked_add(iat_rva) else {
