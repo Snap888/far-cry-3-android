@@ -60,6 +60,9 @@ Branch: `rust`, based on `mod_2`.
 - Added a Rust PE32 image mapper that zeroes image gaps/virtual tails and copies headers plus raw-backed section data with checked file and image bounds. Both the main EXE and lifted DLLs use it in Rust VM mode; C mapping remains the default-build fallback.
 - Added bounded PE32 HIGHLOW relocation processing and routed lifted DLL relocation application through Rust in Rust VM mode.
 - Added TLS directory parsing with checked template/index/callback addresses, a 256-callback limit and required terminator. Rust supplies TLS metadata to C and enumerates callbacks through a C callback after releasing the mapped-image borrow.
+- Added a bounded mapped-image export parser for ordinal-only, named, aliased and forwarded exports. The Rust-mode lifted-DLL loader now consumes this export list through a C registration callback instead of walking the PE export tables directly.
+- Forwarded exports are detected and reported, but are not yet resolved/registered; ordinary named exports retain the existing AOT/Lazy-JIT registration paths.
+- Extended the patched-pcrecomp C syntax probe to compile the Rust-enabled loader in both AOT and `AC_LAZY_JIT` configurations.
 - Hardened TLS block allocation against reversed template ranges, integer overflow and zero-length memory operations.
 - Fixed a literal escaped newline in `tools/build_android_so.sh` that prevented the opt-in Android Rust build path from running correctly. Added `sh -n` validation to CI.
 
@@ -72,7 +75,7 @@ Branch: `rust`, based on `mod_2`.
 - No user-facing strings were added; localization packages did not need changes.
 
 ### Validation
-- CI run [#49017236040](https://github.com/Snap888/far-cry-3-android/actions/runs/49017236040) passed: workspace tests (including mapped PE section mapping, relocations, TLS metadata and callback traversal, plus VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c`, Android build-script shell syntax validation, and strict Clippy.
+- CI run [#49018028725](https://github.com/Snap888/far-cry-3-android/actions/runs/49018028725) passed: workspace tests (including PE image mapping, relocations, TLS metadata/callbacks, named/ordinal/forwarded export parsing and VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS/export FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c` in AOT and Lazy JIT modes, Android build-script shell syntax validation, and strict Clippy.
 - The CMake integration and full `libfc3recomp.so` build with `FC3_RUST_VM=ON` have not yet been run because they require the full DXVK/game recomp build inputs.
 - An APK build and on-device gameplay smoke test remain pending.
 
@@ -80,4 +83,4 @@ Branch: `rust`, based on `mod_2`.
 1. Run the full Android CMake/Ninja build with `RUST_VM=1` and verify the final `libfc3recomp.so` links into the app package.
 2. Build an APK with the Rust VM opt-in and test fixed-address image allocation, heap allocations, decommit/recommit zeroing, query/protect, release/reuse, and concurrent guest threads on device.
 3. Keep the C fallback until those tests pass; then decide whether to enable Rust VM by default.
-4. Port PE export enumeration/forwarder handling and TLS per-thread block allocation into Rust while preserving the C shim resolver and missing-import diagnostics.
+4. Implement PE forwarder resolution and move TLS per-thread block allocation into Rust while preserving the C shim resolver and missing-import diagnostics.
