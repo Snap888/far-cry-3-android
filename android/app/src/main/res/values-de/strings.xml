@@ -147,4 +147,12 @@
     <string name="graphics_gamma">Gamma</string>
     <string name="graphics_msaa_levels">Aus|2x|4x|8x</string>
     <string name="graphics_ssao_levels">Aus|Niedrig|Mittel|Hoch</string>
+    <string name="graphics_refresh_rate">Bildwiederholrate</string>
+    <string name="graphics_use_d3d11">Direct3D 11 verwenden</string>
+    <string name="graphics_d3d11_multithread">Multithreaded D3D11-Rendering</string>
+    <string name="graphics_letterbox">Breitbild-Balken</string>
+    <string name="graphics_widescreen_fov">Breitbild-Sichtfeld</string>
+    <string name="graphics_subresolution">Rendering mit niedrigerer Auflösung aktivieren</string>
+    <string name="graphics_subresolution_scale">Interner Auflösungsmaßstab</string>
+    <string name="graphics_fov_scale">Breitbild-Sichtfeldskalierung</string>
 </resources>
