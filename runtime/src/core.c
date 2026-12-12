@@ -613,7 +613,13 @@ void tm_machine_lock(void) {
     if (t_holds) tm_fatal("machine lock re-entered");
 #ifdef AC_LAZY_JIT
     if (tm_parallel_jit_enabled()) {
+        /* Parallel JIT threads do not hold the machine mutex while executing guest code,
+         * but host shims still briefly acquire it. Record only actual lock wait time so
+         * the frame profiler can distinguish guest CPU work from shim contention. */
+        uint64_t waitStart = tm_diag_on() ? tm_now_ns() : 0;
         pthread_mutex_lock(&g_mach_mu);
+        if (waitStart)
+            t_diag_ns[0] += tm_now_ns() - waitStart;
         t_holds = 1;
         return;
     }

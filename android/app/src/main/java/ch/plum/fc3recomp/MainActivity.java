@@ -705,6 +705,8 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String envs = getIntent().getStringExtra("env");
         envs = envs == null ? "" : ";" + envs + ";";
         if (!envs.contains(";TM_MAX_FPS=")) nativeSetEnv("TM_MAX_FPS", Launcher.get(prefs, "fps"));
+        // Keep lightweight per-frame diagnostics enabled by default; explicit launch env can disable them.
+        if (!envs.contains(";TM_FRAME_LOG=")) nativeSetEnv("TM_FRAME_LOG", "1");
         // DXVK selects the requested Vulkan present mode when it creates the swapchain.
         String presentMode = Launcher.get(prefs, "present_mode");
         if (!"auto".equalsIgnoreCase(presentMode) && !envs.contains(";FC3_PRESENT_MODE="))

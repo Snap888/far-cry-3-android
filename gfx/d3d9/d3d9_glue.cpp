@@ -20,6 +20,7 @@
 #include <thread>
 #include <mutex>
 #include <condition_variable>
+#include <time.h>
 #ifdef __ANDROID__
 #include <dlfcn.h>
 #include <unistd.h>
@@ -62,7 +63,17 @@ static bool g_paused = false;
  * to the start of the next (the game's CPU work + all other D3D calls) and time inside Present
  * (DXVK submission + waiting for a swap-chain image / vsync). */
 static uint64_t ft_now() { return (uint64_t)std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
-static uint64_t ft_prev_end, ft_start, ft_cpu, ft_present, ft_win_start; static uint32_t ft_frames;
+/* CLOCK_THREAD_CPUTIME_ID excludes time when the game thread is descheduled or asleep.
+ * Comparing it with wall time exposes CPU saturation versus hidden waits. */
+static uint64_t ft_thread_cpu_now() {
+    timespec ts{};
+    return clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) == 0
+        ? uint64_t(ts.tv_sec) * 1000000000ull + uint64_t(ts.tv_nsec) : 0;
+}
+static uint64_t ft_prev_end, ft_start, ft_cpu, ft_present, ft_win_start;
+static uint64_t ft_prev_thread_cpu_end, ft_thread_cpu, ft_machine_wait, ft_file_read;
+static uint64_t ft_thread_cpu_delta;
+static uint32_t ft_frames;
 #ifdef __ANDROID__
 /* Android ADPF (APerformanceHintManager, API 31+, resolved via dlsym so API 29 stays supported):
  * tells the SoC PowerHAL our frame budget (16.67 ms at 60 fps) and actual CPU work time per frame
@@ -108,6 +119,9 @@ static void adpf_report(uint64_t work_ns, int target_fps) {
 #endif
 static void before_present() {
     ft_start = ft_now();
+    const uint64_t threadCpu = ft_thread_cpu_now();
+    ft_thread_cpu_delta = (threadCpu && ft_prev_thread_cpu_end && threadCpu >= ft_prev_thread_cpu_end)
+        ? threadCpu - ft_prev_thread_cpu_end : 0;
     std::unique_lock<std::mutex> lk(g_pause_mu);
     if (!g_paused) return;
     int held = tm_machine_held();
@@ -124,13 +138,21 @@ static void after_present() {
         uint64_t end = ft_now();
         if (ft_prev_end) {
             last_cpu_ns = (ft_start > ft_prev_end) ? (ft_start - ft_prev_end) : 0;
-            ft_cpu += last_cpu_ns; ft_present += end - ft_start; ft_frames++;
+            ft_cpu += last_cpu_ns; ft_present += end - ft_start;
+            ft_thread_cpu += ft_thread_cpu_delta;
+            ft_machine_wait += tm_diag_take(0);
+            ft_file_read += tm_diag_take(1);
+            ft_frames++;
         }
         if (!ft_win_start) ft_win_start = end;
         if (on && end - ft_win_start >= 5000000000ull && ft_frames) {
             double s = (end - ft_win_start) / 1e9;
             const double sourceFps = ft_frames / s;
             TM_INFO("frames: %.1f fps, game+D3D %.1f ms, Present %.1f ms per frame", sourceFps, ft_cpu / 1e6 / ft_frames, ft_present / 1e6 / ft_frames);
+            TM_INFO("game thread CPU %.2f ms/frame, machine-lock wait %.3f ms/frame, file reads %.3f ms/frame",
+                double(ft_thread_cpu) / 1e6 / ft_frames,
+                double(ft_machine_wait) / 1e6 / ft_frames,
+                double(ft_file_read) / 1e6 / ft_frames);
             if (const char* fg = getenv("FC3_FRAMEGEN"); fg && *fg == '1') {
                 uint64_t attempts = 0, generated = 0, primed = 0, unsupported = 0;
                 uint32_t state = 0;
@@ -185,9 +207,12 @@ static void after_present() {
             acBridgeLockStats(&lns, &lin, &lout, &lk, &lsh);
             TM_INFO("buffer locks: %.0f per frame (%.0f shadowed), copied in %.1f KB, out %.1f KB, %.2f ms per frame", double(lk) / ft_frames,
                     double(lsh) / ft_frames, lin / 1024.0 / ft_frames, lout / 1024.0 / ft_frames, lns / 1e6 / ft_frames);
-            ft_cpu = ft_present = 0; ft_frames = 0; ft_win_start = end;
+            ft_cpu = ft_present = ft_thread_cpu = 0;
+            ft_machine_wait = ft_file_read = 0;
+            ft_frames = 0; ft_win_start = end;
         }
         ft_prev_end = end;
+        ft_prev_thread_cpu_end = ft_thread_cpu_now();
     }
     static int fps = -1;
     if (fps < 0) { const char* e = getenv("TM_MAX_FPS"); fps = e ? atoi(e) : 0; if (g_max_fps.load() <= 0) g_max_fps = fps; }

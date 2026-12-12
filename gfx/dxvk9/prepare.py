@@ -310,7 +310,7 @@ replace("src/vulkan/vulkan_presenter.cpp", """    m_fpsLimiter.delay(vsync);
     g_wsiLimiterNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
       WsiClock::now() - limiterStart).count()), std::memory_order_relaxed);
     if ((g_wsiSamples.fetch_add(1, std::memory_order_relaxed) + 1) % 120 == 0) {
-      const double divisor = 120000.0; // nanoseconds -> average milliseconds per frame
+      const double divisor = 120000000.0; // 120 frames * 1e6 ns/ms -> average milliseconds per frame
       Logger::info(str::format("DXVK WSI avg/120 frames: acquire=",
         double(g_wsiAcquireNs.exchange(0, std::memory_order_relaxed)) / divisor,
         " ms queuePresent=", double(g_wsiQueuePresentNs.exchange(0, std::memory_order_relaxed)) / divisor,
