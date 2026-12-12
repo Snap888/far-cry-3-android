@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Abbrechen</string>
     <string name="overlay_exit_confirm">Beenden</string>
     <string name="btn_graphics">GRAFIK</string>
-    <string name="graphics_info">Wähle eine 16:9-Auflösung und Grafikqualität. Die Einstellungen werden in GamerProfile.xml gespeichert.</string>
+    <string name="graphics_info">Legen Sie die interne Renderauflösung fest und bearbeiten Sie jede Grafikoption einzeln. Änderungen werden in GamerProfile.xml gespeichert und beim nächsten Spielstart übernommen.</string>
     <string name="graphics_resolution">Interne Renderauflösung</string>
     <string name="graphics_quality">Grafikqualität</string>
     <string name="graphics_quality_levels">Niedrig|Mittel|Hoch|Sehr hoch|Maximum</string>
@@ -145,4 +145,6 @@
     <string name="graphics_brightness">Helligkeit</string>
     <string name="graphics_contrast">Kontrast</string>
     <string name="graphics_gamma">Gamma</string>
+    <string name="graphics_msaa_levels">Aus|2x|4x|8x</string>
+    <string name="graphics_ssao_levels">Aus|Niedrig|Mittel|Hoch</string>
 </resources>
