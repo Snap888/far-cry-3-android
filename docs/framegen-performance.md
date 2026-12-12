@@ -1,21 +1,24 @@
 # FrameGen motion-search optimization
 
-The motion estimator now uses a three-stage coarse-to-fine search per 8x8 tile:
+The current estimator uses an adaptive coarse-to-fine search per 8x8 tile:
 
-1. A broad 8-pixel grid covers the configured search window (up to +/-16 px).
-2. A 2-pixel grid refines the best coarse candidate.
-3. A 1-pixel neighborhood selects the final vector.
+1. A four-sample zero-motion test rejects unchanged tiles immediately.
+2. A 17-candidate sparse radial search covers the configured +/-16 px window.
+3. Ambiguous or high-error sparse matches fall back to the complete 8 px grid.
+4. A four-pixel refinement and, when the match is plausible, pixel-level refinement
+   select the final vector.
 
-At the default +/-16 px radius this evaluates at most 57 candidate offsets per tile,
-instead of 89 in the previous uniform 4-pixel coarse grid plus local refinement
-(about 36% fewer block-error evaluations). Each candidate still uses the same four
-distributed luma samples and the existing confidence/photometric rejection.
+The sparse pass is not a fixed quality reduction: ambiguous tiles retain the dense
+fallback. A tile whose error remains above 0.18 after the four-pixel refinement is
+written with zero confidence and skips the final eight pixel-level probes. Such a
+tile would be rejected by the reconstruction confidence gate; this avoids spending
+more search work on a match that is still photometrically unusable. The tradeoff is
+that a very narrow valid minimum discoverable only by pixel-level refinement will
+not be recovered in these high-error regions.
 
-This is a compute-work reduction, not a claim of a 36% frame-time or FPS increase.
-The coarser first stage can miss a narrow local minimum between its sample points;
-device testing must compare motion stability and visual artifacts during fast pans,
-thin geometry, foliage, and scene transitions. If those cases regress, the next
-iteration should use a configurable search pattern or restore the previous shader.
+This is a compute-work reduction, not a claim of a matching frame-time or FPS gain.
+Device testing must compare vector stability and ghosting during fast pans, thin
+geometry, foliage, disocclusion, animated objects, and abrupt lighting changes.
 
 CPU-submit telemetry measures command recording only. On devices that advertise
 timestampComputeAndGraphics, FrameGen now also records Vulkan timestamp pairs around
