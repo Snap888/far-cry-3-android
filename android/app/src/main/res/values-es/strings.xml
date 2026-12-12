@@ -101,4 +101,6 @@
     <string name="overlay_exit_confirm_message">El juego y la aplicación se cerrarán. ¿Continuar?</string>
     <string name="overlay_exit_cancel">Cancelar</string>
     <string name="overlay_exit_confirm">Salir</string>
+    <string name="set_framegen">Generación de fotogramas</string>
+    <string name="set_framegen_vals">Desactivada|2× (experimental)</string>
 </resources>
