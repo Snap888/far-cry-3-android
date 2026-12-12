@@ -1069,6 +1069,37 @@ mod ffi_tests {
     }
 
     #[test]
+    fn ffi_pe_relocation_applies_highlow_fixups() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        image[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        image[0x80..0x84].copy_from_slice(&0x0000_4550u32.to_le_bytes());
+        image[0x84..0x86].copy_from_slice(&0x014cu16.to_le_bytes());
+        image[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+        image[0x94..0x96].copy_from_slice(&0xE0u16.to_le_bytes());
+        let opt = 0x98;
+        image[opt..opt + 2].copy_from_slice(&0x10Bu16.to_le_bytes());
+        image[opt + 28..opt + 32].copy_from_slice(&0x0040_0000u32.to_le_bytes());
+        image[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
+        image[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
+        image[opt + 136..opt + 140].copy_from_slice(&0x2200u32.to_le_bytes());
+        image[opt + 140..opt + 144].copy_from_slice(&12u32.to_le_bytes());
+        image[0x2200..0x2204].copy_from_slice(&0x1000u32.to_le_bytes());
+        image[0x2204..0x2208].copy_from_slice(&12u32.to_le_bytes());
+        image[0x2208..0x220A].copy_from_slice(&0x3020u16.to_le_bytes());
+        image[0x1020..0x1024].copy_from_slice(&0x0040_1234u32.to_le_bytes());
+
+        let applied = unsafe {
+            fc3_rust_pe_apply_relocations(image.as_mut_ptr(), image.len(), 0x0050_0000, 0x0040_0000)
+        };
+        assert_eq!(applied, 1);
+        assert_eq!(
+            u32::from_le_bytes(image[0x1020..0x1024].try_into().unwrap()),
+            0x0050_1234
+        );
+    }
+
+    #[test]
     fn ffi_mapped_import_enumerator_calls_c_resolver_for_names_and_ordinals() {
         let mut image = vec![0u8; 0x3000];
         image[0..2].copy_from_slice(b"MZ");
