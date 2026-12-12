@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Abbrechen</string>
     <string name="overlay_exit_confirm">Beenden</string>
     <string name="set_present_mode">Präsentationsmodus</string>
-    <string name="set_present_mode_vals">FIFO (synchronisiert)|MAILBOX (neuestes Bild)</string>
+    <string name="set_present_mode_vals">Auto (Treiberstandard)|FIFO (synchronisiert)|MAILBOX (neuestes Bild)</string>
     <string name="set_framegen">Frame-Generierung</string>
     <string name="set_framegen_vals">Aus|2× (experimentell)</string>
 </resources>
