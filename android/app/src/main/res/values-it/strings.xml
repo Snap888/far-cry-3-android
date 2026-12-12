@@ -101,4 +101,17 @@
     <string name="overlay_exit_confirm_message">Il gioco e l’app verranno chiusi. Continuare?</string>
     <string name="overlay_exit_cancel">Annulla</string>
     <string name="overlay_exit_confirm">Esci</string>
+    <string name="btn_graphics">GRAFICA</string>
+    <string name="graphics_info">Scegli una risoluzione 16:9 e la qualità grafica. Le impostazioni vengono salvate in GamerProfile.xml.</string>
+    <string name="graphics_resolution">Risoluzione</string>
+    <string name="graphics_quality">Qualità grafica</string>
+    <string name="graphics_quality_levels">Bassa|Media|Alta|Molto alta|Massima</string>
+    <string name="graphics_vsync">Sincronizzazione verticale</string>
+    <string name="graphics_fullscreen">Schermo intero</string>
+    <string name="graphics_show_fps">Mostra FPS nel gioco</string>
+    <string name="graphics_on">Attivo</string>
+    <string name="graphics_off">Disattivo</string>
+    <string name="graphics_save">SALVA GRAFICA</string>
+    <string name="graphics_saved">Impostazioni grafiche salvate.</string>
+    <string name="graphics_save_failed">Impossibile salvare le impostazioni grafiche: %1$s</string>
 </resources>
