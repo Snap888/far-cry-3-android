@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build libacrecomp.so for arm64-v8a with the NDK and drop it into jniLibs.
+# Build libfc3recomp.so for arm64-v8a with the NDK and drop it into jniLibs.
 #   tools/build_android_so.sh [GEN_DIR] [ninja-target...]
 # env: ANDROID_SDK (default /sdk), GUEST_OPT (default -O1), JOBS (default 6),
 #      RUST_VM=1 to opt into the Rust VirtualAlloc backend.
@@ -26,5 +26,5 @@ $CMAKE -S $ROOT/android/native -B $BD -G Ninja -DCMAKE_MAKE_PROGRAM=$SDK/cmake/3
 if [ $# -gt 0 ]; then $SDK/cmake/3.31.6/bin/ninja -C $BD -j${JOBS:-6} "$@"; exit $?; fi
 $SDK/cmake/3.31.6/bin/ninja -C $BD -j${JOBS:-6}
 mkdir -p $ROOT/android/app/src/main/jniLibs/arm64-v8a
-$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-debug -o $ROOT/android/app/src/main/jniLibs/arm64-v8a/libacrecomp.so $BD/libacrecomp.so
-ls -la $BD/libacrecomp.so $ROOT/android/app/src/main/jniLibs/arm64-v8a/
+$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-debug -o $ROOT/android/app/src/main/jniLibs/arm64-v8a/libfc3recomp.so $BD/libfc3recomp.so
+ls -la $BD/libfc3recomp.so $ROOT/android/app/src/main/jniLibs/arm64-v8a/
