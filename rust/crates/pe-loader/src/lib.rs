@@ -219,8 +219,7 @@ impl Pe32Image {
                 let delta = rva.checked_sub(section.virtual_address)?;
                 let offset = section.raw_offset.checked_add(delta)?;
                 let file_end = offset.checked_add(len)?;
-                return Some(offset as usize)
-                    .filter(|_| file_end <= section.raw_offset + section.raw_size);
+                return (file_end <= section.raw_offset + section.raw_size).then_some(offset as usize);
             }
         }
         None
