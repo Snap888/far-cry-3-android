@@ -27,10 +27,21 @@ extern "C" void tm_rust_vm_host_release(std::uint32_t, std::uint32_t) {}
 
 extern "C" std::uint32_t fc3_rust_vm_alloc(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
 extern "C" int fc3_rust_vm_free(std::uint32_t, std::uint32_t, std::uint32_t);
+struct Fc3PeImageInfo {
+    std::uint32_t image_base, entry_point, size_of_image, size_of_headers;
+    std::uint32_t import_rva, import_size, resource_rva, resource_size;
+    std::uint32_t tls_rva, tls_size, iat_rva, iat_size, section_count;
+};
+extern "C" int fc3_rust_pe_validate(const std::uint8_t *, std::size_t, Fc3PeImageInfo *);
 
 extern "C" __attribute__((visibility("default")))
 std::uint32_t fc3_rust_vm_link_probe() {
     return fc3_rust_vm_alloc(0, 4096, 0x3000, 4);
+}
+extern "C" __attribute__((visibility("default")))
+int fc3_rust_pe_link_probe() {
+    Fc3PeImageInfo info{};
+    return fc3_rust_pe_validate(nullptr, 0, &info);
 }
 EOF
 
