@@ -417,6 +417,9 @@ int tm_load_image(const char *path) {
     g_image.image_base = image_base;
     g_image.size_of_image = image_size;
 #endif
+#ifdef FC3_RUST_VM
+    (void)nsec; (void)optsz; (void)size_hdr; (void)imp_rva;
+#endif
     uint32_t base = g_image.image_base;
     if (!tm_vm_alloc(base, g_image.size_of_image, 0x3000, 4)) { free(file); TM_ERR("image range %08X busy", base); return -1; }
     tm_vm_mark_image(base, g_image.size_of_image);
@@ -599,6 +602,9 @@ static uint32_t load_module(const tm_lifted_module *m) {
     const uint8_t *dd = opt + 96;
     exp_rva = le32(dd + 0);
     uint32_t rel_rva = le32(dd + 5 * 8), rel_sz = le32(dd + 5 * 8 + 4);
+#endif
+#ifdef FC3_RUST_VM
+    (void)nsec; (void)optsz; (void)size_hdr;
 #endif
     uint32_t base = m->base;
     if (!tm_vm_alloc(base, size, 0x3000, 4)) { free(file); TM_ERR("lifted module %s: range %08X busy", m->dll, base); return 0xFFFFFFFFu; }
