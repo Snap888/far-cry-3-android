@@ -734,17 +734,7 @@ pub unsafe extern "C" fn fc3_rust_pe_get_tls_info(
     let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
     match fc3_pe_loader::parse_mapped_tls(bytes) {
         Ok(Some(info)) => {
-            let Some(directory_rva) = (|| {
-                let pe = u32::from_le_bytes(bytes[0x3c..0x40].try_into().ok()?);
-                let optional = (pe as usize).checked_add(4 + 20)?;
-                Some(u32::from_le_bytes(
-                    bytes[optional + 96 + 9 * 8..optional + 96 + 9 * 8 + 4]
-                        .try_into()
-                        .ok()?,
-                ))
-            })() else {
-                return -1;
-            };
+            let directory_rva = info.directory_rva;
             unsafe {
                 out.write(Fc3PeTlsInfo {
                     directory_rva,
