@@ -64,6 +64,7 @@ extern int fc3_rust_vm_free(uint32_t, uint32_t, uint32_t);
 extern int fc3_rust_vm_query(uint32_t, tm_rust_vm_mbi *);
 extern int fc3_rust_vm_protect(uint32_t, uint32_t, uint32_t, uint32_t *);
 extern void fc3_rust_vm_mark_image(uint32_t, uint32_t);
+extern size_t fc3_rust_vm_copy_committed_pages(uint8_t *, size_t);
 
 /* Called by Rust while its VM mutex is held. These helpers must never re-enter tm_vm_*. */
 int tm_rust_vm_host_commit(uint32_t va, uint32_t size) {
@@ -523,10 +524,23 @@ static void *memdump_thread(void *arg) {
     int mem = open("/proc/self/mem", O_RDONLY);
     if (!bin || !idx) { TM_ERR("memdump: cannot write to %s", dir); if (bin) fclose(bin); if (idx) fclose(idx); if (mem >= 0) close(mem); return NULL; }
     static uint8_t page[4096], zero[4096];
+#ifdef FC3_RUST_VM
+    uint8_t *committed_pages = malloc(NPAGES);
+    if (!committed_pages || fc3_rust_vm_copy_committed_pages(committed_pages, NPAGES) != NPAGES) {
+        free(committed_pages);
+        fclose(bin); fclose(idx);
+        if (mem >= 0) close(mem);
+        return NULL;
+    }
+#endif
     uint64_t off = 0, run_va = 0, run_len = 0, total = 0;
     for (uint32_t pg = 0x10; pg < NPAGES; pg++) {
         int ok = 0;
+#ifdef FC3_RUST_VM
+        if (committed_pages[pg]) {
+#else
         if (pg_state[pg] == PS_COMMITTED) {
+#endif
             uintptr_t host = (uintptr_t)g_mem_base + ((uintptr_t)pg << 12);
             ssize_t r = mem >= 0 ? pread(mem, page, 4096, (off_t)host) : -1;
             ok = r == 4096 && memcmp(page, zero, 4096) != 0;
@@ -543,6 +557,9 @@ static void *memdump_thread(void *arg) {
     if (run_len) fprintf(idx, "%08llX %llX %llX\n", (unsigned long long)run_va, (unsigned long long)run_len, (unsigned long long)off);
     fclose(bin); fclose(idx);
     if (mem >= 0) close(mem);
+#ifdef FC3_RUST_VM
+    free(committed_pages);
+#endif
     char q[700];
     snprintf(q, sizeof q, "%s/memdump-%d.idx", dir, n);
     rename(p, q);                                   /* the index appears when the dump is complete */
