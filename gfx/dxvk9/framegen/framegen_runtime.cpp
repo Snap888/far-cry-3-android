@@ -14,6 +14,11 @@ std::atomic<uint64_t> g_frameGenPrimed{0};
 std::atomic<uint64_t> g_frameGenUnsupported{0};
 std::atomic<uint32_t> g_frameGenState{0}; // 0 idle/off, 1 priming, 2 active, 3 unsupported
 // CPU-side command-recording cost only; these are not GPU execution timestamps.
+std::atomic<uint64_t> g_frameGenGpuMotionNs{0};
+std::atomic<uint64_t> g_frameGenGpuConsistencyNs{0};
+std::atomic<uint64_t> g_frameGenGpuReconstructNs{0};
+std::atomic<uint64_t> g_frameGenGpuHistoryCopyNs{0};
+std::atomic<uint64_t> g_frameGenGpuSamples{0};
 std::atomic<uint64_t> g_frameGenMotionSubmitNs{0};
 std::atomic<uint64_t> g_frameGenConsistencySubmitNs{0};
 std::atomic<uint64_t> g_frameGenReconstructSubmitNs{0};
@@ -46,6 +51,44 @@ extern "C" void dxvkFrameGenGetTiming(
   if (totalSubmitNs) *totalSubmitNs = g_frameGenTotalSubmitNs.load(std::memory_order_relaxed);
 }
 
+extern "C" void dxvkFrameGenGetGpuTiming(
+    uint64_t* motionNs, uint64_t* consistencyNs, uint64_t* reconstructNs,
+    uint64_t* historyCopyNs, uint64_t* samples) {
+  if (motionNs) *motionNs = g_frameGenGpuMotionNs.load(std::memory_order_relaxed);
+  if (consistencyNs) *consistencyNs = g_frameGenGpuConsistencyNs.load(std::memory_order_relaxed);
+  if (reconstructNs) *reconstructNs = g_frameGenGpuReconstructNs.load(std::memory_order_relaxed);
+  if (historyCopyNs) *historyCopyNs = g_frameGenGpuHistoryCopyNs.load(std::memory_order_relaxed);
+  if (samples) *samples = g_frameGenGpuSamples.load(std::memory_order_relaxed);
+}
+
+void DxvkFrameGenRuntime::collectGpuTimings(GpuTimingSlot& slot) {
+  if (!slot.pending)
+    return;
+  DxvkQueryData beginData[GpuTimingStageCount] = { };
+  DxvkQueryData endData[GpuTimingStageCount] = { };
+  for (uint32_t i = 0; i < GpuTimingStageCount; i++) {
+    const auto beginStatus = slot.start[i]->getData(beginData[i]);
+    const auto endStatus = slot.end[i]->getData(endData[i]);
+    if (beginStatus == DxvkGpuQueryStatus::Pending || endStatus == DxvkGpuQueryStatus::Pending)
+      return;
+    if (beginStatus != DxvkGpuQueryStatus::Available || endStatus != DxvkGpuQueryStatus::Available) {
+      slot.pending = false;
+      return;
+    }
+  }
+  uint64_t elapsed[GpuTimingStageCount] = { };
+  for (uint32_t i = 0; i < GpuTimingStageCount; i++) {
+    const uint64_t ticks = endData[i].timestamp.time - beginData[i].timestamp.time;
+    elapsed[i] = uint64_t(double(ticks) * double(m_timestampPeriod));
+  }
+  g_frameGenGpuMotionNs.fetch_add(elapsed[0], std::memory_order_relaxed);
+  g_frameGenGpuConsistencyNs.fetch_add(elapsed[1], std::memory_order_relaxed);
+  g_frameGenGpuReconstructNs.fetch_add(elapsed[2], std::memory_order_relaxed);
+  g_frameGenGpuHistoryCopyNs.fetch_add(elapsed[3], std::memory_order_relaxed);
+  g_frameGenGpuSamples.fetch_add(1, std::memory_order_relaxed);
+  slot.pending = false;
+}
+
 void DxvkFrameGenRuntime::reset() {
   g_frameGenState.store(0, std::memory_order_relaxed);
   m_historyValid = false;
@@ -65,6 +108,13 @@ void DxvkFrameGenRuntime::reset() {
   m_forwardMotion = nullptr;
   m_backwardMotion = nullptr;
   m_consistentMotion = nullptr;
+  for (auto& slot : m_gpuTimingSlots) {
+    slot.pending = false;
+    for (auto& query : slot.start) query = nullptr;
+    for (auto& query : slot.end) query = nullptr;
+  }
+  m_gpuTimingCursor = 0;
+  m_timestampPeriod = 0.0f;
 }
 
 bool DxvkFrameGenRuntime::hasHistoryFor(const Rc<DxvkImage>& currentImage) const {
@@ -218,6 +268,32 @@ bool DxvkFrameGenRuntime::createResources(
   if (m_forwardMotion == nullptr || m_backwardMotion == nullptr || m_consistentMotion == nullptr)
     return false;
 
+  const auto& limits = device->properties().core.properties.limits;
+  if (limits.timestampComputeAndGraphics && limits.timestampPeriod > 0.0f) {
+    m_timestampPeriod = limits.timestampPeriod;
+    bool queryAllocationOk = true;
+    for (auto& slot : m_gpuTimingSlots) {
+      for (uint32_t i = 0; i < GpuTimingStageCount; i++) {
+        slot.start[i] = device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP, 0, 0);
+        slot.end[i] = device->createGpuQuery(VK_QUERY_TYPE_TIMESTAMP, 0, 0);
+        queryAllocationOk &= slot.start[i] != nullptr && slot.end[i] != nullptr;
+      }
+    }
+    if (!queryAllocationOk) {
+      for (auto& slot : m_gpuTimingSlots) {
+        for (auto& query : slot.start) query = nullptr;
+        for (auto& query : slot.end) query = nullptr;
+      }
+      m_timestampPeriod = 0.0f;
+      Logger::warn("FC3 FrameGen: GPU timestamp query allocation failed; asynchronous GPU timing disabled");
+    } else {
+      Logger::info(str::format("FC3 FrameGen: asynchronous GPU timestamps enabled (4-frame readback ring)"));
+    }
+  } else {
+    m_timestampPeriod = 0.0f;
+    Logger::info("FC3 FrameGen: GPU timestamp queries unsupported; CPU-submit timing remains available");
+  }
+
   m_device = device;
   m_extent = source.extent;
   m_sourceFormat = source.format;
@@ -315,30 +391,48 @@ bool DxvkFrameGenRuntime::prepareFrame(
     int32_t(source.extent.width), int32_t(source.extent.height), tilesPerRow, 0.05f
   };
 
+  GpuTimingSlot* gpuTiming = nullptr;
+  if (m_timestampPeriod > 0.0f) {
+    auto& candidate = m_gpuTimingSlots[m_gpuTimingCursor++ % GpuTimingRingSize];
+    collectGpuTimings(candidate);
+    if (!candidate.pending)
+      gpuTiming = &candidate;
+  }
   const auto totalSubmitStart = FrameGenClock::now();
   auto stageStart = FrameGenClock::now();
+  if (gpuTiming) context->writeTimestamp(gpuTiming->start[0]);
   DxvkFrameGenBackend::dispatchMotionEstimator(
     context, m_motionShader, m_historyView, currentView, m_sampler, m_forwardMotion, motionParams);
   DxvkFrameGenBackend::dispatchMotionEstimator(
     context, m_motionShader, currentView, m_historyView, m_sampler, m_backwardMotion, motionParams);
+  if (gpuTiming) context->writeTimestamp(gpuTiming->end[0]);
   g_frameGenMotionSubmitNs.fetch_add(frameGenElapsedNs(stageStart), std::memory_order_relaxed);
 
   stageStart = FrameGenClock::now();
+  if (gpuTiming) context->writeTimestamp(gpuTiming->start[1]);
   DxvkFrameGenBackend::dispatchMotionConsistency(
     context, m_consistencyShader, m_forwardMotion, m_backwardMotion,
     m_consistentMotion, consistencyParams);
+  if (gpuTiming) context->writeTimestamp(gpuTiming->end[1]);
   g_frameGenConsistencySubmitNs.fetch_add(frameGenElapsedNs(stageStart), std::memory_order_relaxed);
 
   stageStart = FrameGenClock::now();
+  if (gpuTiming) context->writeTimestamp(gpuTiming->start[2]);
   DxvkFrameGenBackend::dispatchMidpointReconstruction(
     context, m_reconstructShader, m_historyView, currentView, m_sampler,
     m_consistentMotion, m_backwardMotion, m_outputStorageView, reconstructParams);
+  if (gpuTiming) context->writeTimestamp(gpuTiming->end[2]);
   g_frameGenReconstructSubmitNs.fetch_add(frameGenElapsedNs(stageStart), std::memory_order_relaxed);
 
   // Keep history in the same DXVK command stream, after all reads of the old frame.
   const auto copyStart = FrameGenClock::now();
+  if (gpuTiming) context->writeTimestamp(gpuTiming->start[3]);
   context->copyImage(m_historyImage, subresource, offset,
                      currentImage, subresource, offset, source.extent);
+  if (gpuTiming) {
+    context->writeTimestamp(gpuTiming->end[3]);
+    gpuTiming->pending = true;
+  }
   g_frameGenHistoryCopyNs.fetch_add(frameGenElapsedNs(copyStart), std::memory_order_relaxed);
   g_frameGenTotalSubmitNs.fetch_add(frameGenElapsedNs(totalSubmitStart), std::memory_order_relaxed);
   g_frameGenGenerated.fetch_add(1, std::memory_order_relaxed);
