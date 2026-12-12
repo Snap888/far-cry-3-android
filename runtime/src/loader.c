@@ -666,7 +666,7 @@ static uint32_t load_module(const tm_lifted_module *m) {
     const uint8_t *opt = file + pe + 24;
     uint32_t entry, pref, size, size_hdr, exp_rva;
 #ifdef FC3_RUST_VM
-    entry = peinfo.entry_point - peinfo.image_base;
+    entry = peinfo.entry_point ? peinfo.entry_point - peinfo.image_base : 0;
     pref = peinfo.image_base;
     size = peinfo.size_of_image;
     size_hdr = peinfo.size_of_headers;
