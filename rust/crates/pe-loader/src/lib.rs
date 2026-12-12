@@ -848,9 +848,18 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
         return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
     }
     let optional_size = read_u16(image, coff + 16)? as usize;
-    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    let optional = coff
+        .checked_add(COFF_HEADER_SIZE)
+        .ok_or(PeError::IntegerOverflow)?;
     if optional_size < PE32_DATA_DIRECTORY_OFFSET + 8
-        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || image
+            .get(
+                optional
+                    ..optional
+                        .checked_add(optional_size)
+                        .ok_or(PeError::IntegerOverflow)?,
+            )
+            .is_none()
         || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
     {
         return Err(PeError::Truncated("mapped PE32 export header"));
@@ -871,7 +880,9 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
     if export_rva == 0 || export_size < EXPORT_DIRECTORY_SIZE {
         return Err(PeError::InvalidExportDirectory);
     }
-    let export_end = export_rva.checked_add(export_size).ok_or(PeError::IntegerOverflow)?;
+    let export_end = export_rva
+        .checked_add(export_size)
+        .ok_or(PeError::IntegerOverflow)?;
     if export_end > size_of_image {
         return Err(PeError::DirectoryOutOfImage(EXPORT_DIRECTORY_INDEX));
     }
@@ -881,7 +892,10 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
     let functions_rva = mapped_u32(image, size_of_image, export_rva + 28)?;
     let names_rva = mapped_u32(image, size_of_image, export_rva + 32)?;
     let ordinals_rva = mapped_u32(image, size_of_image, export_rva + 36)?;
-    if function_count > MAX_EXPORT_FUNCTIONS || name_count > MAX_EXPORT_NAMES || name_count > function_count {
+    if function_count > MAX_EXPORT_FUNCTIONS
+        || name_count > MAX_EXPORT_NAMES
+        || name_count > function_count
+    {
         return Err(PeError::InvalidExportDirectory);
     }
     let table_range = |rva: u32, count: u32, stride: u32| -> Result<(), PeError> {
@@ -903,7 +917,8 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
         if function_index >= function_count || names[function_index as usize].is_some() {
             return Err(PeError::InvalidExportDirectory);
         }
-        names[function_index as usize] = Some(mapped_c_string(image, size_of_image, name_rva, 4096)?.to_vec());
+        names[function_index as usize] =
+            Some(mapped_c_string(image, size_of_image, name_rva, 4096)?.to_vec());
     }
 
     let mut exports = Vec::new();
@@ -912,10 +927,13 @@ pub fn parse_mapped_exports(image: &[u8]) -> Result<Vec<PeExportSymbol>, PeError
         if address_rva == 0 {
             continue;
         }
-        let ordinal = base_ordinal.checked_add(index).ok_or(PeError::IntegerOverflow)?;
+        let ordinal = base_ordinal
+            .checked_add(index)
+            .ok_or(PeError::IntegerOverflow)?;
         let forwarder = if address_rva >= export_rva && address_rva < export_end {
             let remaining = (export_end - address_rva) as usize;
-            let forwarder = mapped_c_string(image, size_of_image, address_rva, remaining.min(4096))?;
+            let forwarder =
+                mapped_c_string(image, size_of_image, address_rva, remaining.min(4096))?;
             Some(forwarder.to_vec())
         } else {
             if address_rva >= size_of_image {
@@ -1257,7 +1275,10 @@ mod tests {
         assert_eq!(exports[0].address_rva, 0x1100);
         assert_eq!(exports[0].name, None);
         assert_eq!(exports[1].ordinal, 11);
-        assert_eq!(exports[1].forwarder.as_deref(), Some(&b"OTHER.dll.Func"[..]));
+        assert_eq!(
+            exports[1].forwarder.as_deref(),
+            Some(&b"OTHER.dll.Func"[..])
+        );
         assert_eq!(exports[2].ordinal, 12);
         assert_eq!(exports[2].name.as_deref(), Some(&b"RunGame"[..]));
     }
