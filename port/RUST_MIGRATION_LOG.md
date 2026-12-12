@@ -1,29 +1,32 @@
 # Rust Migration Log
 
-## 2026-12-12 — Foundation bootstrap
+## 2026-12-12 — Workspace, ABI and first runtime subsystem
 
 Branch: rust, based on mod_2.
 
 ### Added
-- Root Cargo workspace containing the existing jit crate and new fc3-abi crate.
-- Initial ABI primitives: checked 32-bit guest addresses/ranges, guest call-frame calculations, stable runtime status codes.
-- Re-export of the existing JIT RecompCpu definition as the temporary authoritative register-state layout.
-- ABI unit tests for overflow handling, x86 stack layout and CPU-state size/alignment/offsets.
-- GitHub Actions workflow for formatting, ABI tests, JIT compilation and ABI linting.
+- Root Cargo workspace containing existing jit plus fc3-abi and fc3-runtime-core crates.
+- ABI primitives for checked 32-bit guest addresses/ranges, x86 call-frame calculations and stable internal runtime status codes.
+- Temporary reuse of the existing JIT RecompCpu structure as the authoritative CPU register layout, with size/alignment/offset regression assertions.
+- First Rust runtime subsystem: checked guest-memory reads/writes for 8/16/32/64-bit little-endian values, byte ranges and fills.
+- Bounds/overflow validation and unit tests for guest memory.
+- GitHub Actions workflow for Rust formatting, ABI tests, runtime-core tests, JIT compilation and ABI linting.
 
 ### Deliberately unchanged
-- Existing C runtime and its exported ABI.
+- Existing C runtime and its exported ABI; Rust memory code is not wired into live gameplay yet.
 - Android application, JNI and native build.
 - DXVK, D3D9 bridge, Vulkan/Turnip and audio backend.
 - Localization resources and user settings.
 
-### Validation status
-- GitHub Actions is configured; remote CI result is pending.
-- Android APK has not been rebuilt in this bootstrap step.
+### Validation
+- First CI run exposed formatting differences in the ABI crate; corrected and pushed a follow-up.
+- The corrected CI run is in progress; results are not yet available.
+- APK has not been rebuilt in this stage.
 - No C/C++ runtime subsystem has been switched to Rust yet.
 
 ### Next
-1. Run CI and resolve workspace/build issues.
-2. Extract the CPU ABI definition into fc3-abi and make ac-jit depend on it, removing the temporary reverse dependency.
-3. Add C header layout probes and compare them with Rust at build/test time.
-4. Implement a checked guest-memory abstraction and begin replacing one leaf runtime module behind the existing C ABI.
+1. Confirm CI passes for all workspace members.
+2. Extract RecompCpu into fc3-abi and invert the dependency so ac-jit depends on the ABI crate.
+3. Add C header layout probes and compare them with Rust in CI.
+4. Add FFI adapters for the existing C guest-memory mapping, retaining C as the fallback.
+5. Port allocator/VM operations, then loader and handles behind existing exported C ABI functions.
