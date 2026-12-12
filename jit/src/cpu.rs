@@ -1,8 +1,6 @@
 //! Exact C-ABI layout matching `recomp_cpu_t` in `third_party/pcrecomp/runtime/recomp32/recomp_types.h`
 //! when built with `RECOMP_CPU_STRUCT` and `RECOMP_X87_WINDOW`. Zero copyrighted game bytes.
 
-pub const RECOMP_X87_SLOTS: usize = 256;
-
 // Standard x86 EFLAGS bit positions (stored in `RecompCpu.c_flag_k` in Lazy JIT mode).
 pub const FLAG_CF: u32 = 1 << 0;
 pub const FLAG_PF: u32 = 1 << 2;
