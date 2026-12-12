@@ -28,3 +28,20 @@ timestamp queries leave FrameGen operational and retain CPU-submit telemetry.
 GPU timestamps measure execution on the Vulkan queue, not compositor scanout or
 actual display refresh. The estimated output FPS remains a reconstruction-rate
 estimate and must not be presented as measured display FPS.
+
+
+## Motion-estimation GPU optimization
+
+The next search revision keeps the broad 8 px grid over the +/-16 px window,
+but ranks those 25 candidates with two luma samples rather than four. It then
+uses eight 4 px refinement candidates and eight pixel-level candidates, both
+with the full four-sample error. A tile with a near-exact zero-motion match
+(error below 0.0025) skips both refinement passes.
+
+The maximum candidate count is now 41 per tile and direction (25 + 8 + 8),
+down from 57. Broad-stage texture samples fall from 100 to 50 per direction;
+fine-stage samples remain unchanged. Static tiles can skip the 16 fine
+candidates entirely. This is a deliberate speed/accuracy tradeoff: two-sample
+coarse ranking can choose a different basin in repetitive textures, and the
+static shortcut is only appropriate for near-identical zero-motion tiles.
+Validate fast pans, foliage, thin geometry, and scene transitions on device.
