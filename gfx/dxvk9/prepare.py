@@ -265,6 +265,53 @@ replace("src/d3d9/d3d9_swapchain.cpp", "    SyncFrameLatency();\n", """    SyncF
 """)
 # AC_VK_ACQFENCE=1 (experiment): acquire swap chain images with a fence as well and wait for it on the
 # CPU, so the image is never written while the compositor may still read it.
+replace("src/vulkan/vulkan_presenter.cpp", '#include "vulkan_presenter.h"\n', '#include "vulkan_presenter.h"\n#include <atomic>\n#include <chrono>\n')
+replace("src/vulkan/vulkan_presenter.cpp", 'namespace dxvk::vk {\n', """namespace dxvk::vk {
+  using WsiClock = std::chrono::steady_clock;
+  static std::atomic<uint64_t> g_wsiAcquireNs{0}, g_wsiQueuePresentNs{0},
+    g_wsiPrefetchNs{0}, g_wsiLimiterNs{0};
+  static std::atomic<uint32_t> g_wsiSamples{0};
+""")
+replace("src/vulkan/vulkan_presenter.cpp", """    if (m_acquireStatus == VK_NOT_READY) {
+      m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
+        m_swapchain, std::numeric_limits<uint64_t>::max(),
+        sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
+    }""", """    if (m_acquireStatus == VK_NOT_READY) {
+      const auto start = WsiClock::now();
+      m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
+        m_swapchain, std::numeric_limits<uint64_t>::max(),
+        sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
+      g_wsiAcquireNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+        WsiClock::now() - start).count()), std::memory_order_relaxed);
+    }""")
+replace("src/vulkan/vulkan_presenter.cpp", """    VkResult status = m_vkd->vkQueuePresentKHR(m_device.queue, &info);""", """    const auto queueStart = WsiClock::now();
+    VkResult status = m_vkd->vkQueuePresentKHR(m_device.queue, &info);
+    g_wsiQueuePresentNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+      WsiClock::now() - queueStart).count()), std::memory_order_relaxed);""")
+replace("src/vulkan/vulkan_presenter.cpp", """    m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
+      m_swapchain, std::numeric_limits<uint64_t>::max(),
+      sync.acquire, VK_NULL_HANDLE, &m_imageIndex);""", """    // Prefetch without blocking the Present call. If no image is immediately
+    // available, acquireNextImage() performs the normal blocking acquire when
+    // the application actually needs the next back buffer.
+    const auto prefetchStart = WsiClock::now();
+    m_acquireStatus = m_vkd->vkAcquireNextImageKHR(m_vkd->device(),
+      m_swapchain, 0, sync.acquire, VK_NULL_HANDLE, &m_imageIndex);
+    g_wsiPrefetchNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+      WsiClock::now() - prefetchStart).count()), std::memory_order_relaxed);""")
+replace("src/vulkan/vulkan_presenter.cpp", """    m_fpsLimiter.delay(vsync);
+    return status;""", """    const auto limiterStart = WsiClock::now();
+    m_fpsLimiter.delay(vsync);
+    g_wsiLimiterNs.fetch_add(uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+      WsiClock::now() - limiterStart).count()), std::memory_order_relaxed);
+    if ((g_wsiSamples.fetch_add(1, std::memory_order_relaxed) + 1) % 120 == 0) {
+      const double divisor = 120000.0; // nanoseconds -> average milliseconds per frame
+      Logger::info(str::format("DXVK WSI avg/120 frames: acquire=",
+        double(g_wsiAcquireNs.exchange(0, std::memory_order_relaxed)) / divisor,
+        " ms queuePresent=", double(g_wsiQueuePresentNs.exchange(0, std::memory_order_relaxed)) / divisor,
+        " ms preAcquire=", double(g_wsiPrefetchNs.exchange(0, std::memory_order_relaxed)) / divisor,
+        " ms limiter=", double(g_wsiLimiterNs.exchange(0, std::memory_order_relaxed)) / divisor, " ms"));
+    }
+    return status;""")
 replace("src/vulkan/vulkan_presenter.cpp", 'namespace dxvk::vk {\n', """namespace dxvk::vk {
 
   static VkFence acAcquireFence(const Rc<DeviceFn>& vkd) {
