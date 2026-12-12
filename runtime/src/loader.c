@@ -831,6 +831,10 @@ int tm_tls_thread_init(uint32_t teb) {
     if (tsize) memcpy(G2H(block), G2H(g_image.tls_tmpl_start), tsize);
     if (g_image.tls_zero_fill) memset(G2H(block + tsize), 0, g_image.tls_zero_fill);
     uint32_t arr = tm_galloc(64 * 4);
+    if (!arr) {
+        tm_gfree(block);
+        return -1;
+    }
     wr32(arr, block);
     wr32(teb + 0x2C, arr);
     return 0;
