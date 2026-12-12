@@ -1,6 +1,9 @@
 #pragma once
 
 #include "framegen_backend.h"
+#include "dxvk_gpu_query.h"
+
+#include <array>
 
 namespace dxvk {
 
@@ -41,7 +44,19 @@ private:
   Rc<DxvkBuffer> m_backwardMotion;
   Rc<DxvkBuffer> m_consistentMotion;
 
+  static constexpr uint32_t GpuTimingRingSize = 4;
+  static constexpr uint32_t GpuTimingStageCount = 4;
+  struct GpuTimingSlot {
+    std::array<Rc<DxvkGpuQuery>, GpuTimingStageCount> start;
+    std::array<Rc<DxvkGpuQuery>, GpuTimingStageCount> end;
+    bool pending = false;
+  };
+  std::array<GpuTimingSlot, GpuTimingRingSize> m_gpuTimingSlots;
+  uint32_t m_gpuTimingCursor = 0;
+  float m_timestampPeriod = 0.0f;
+
   bool createResources(DxvkDevice* device, const Rc<DxvkImage>& currentImage);
+  void collectGpuTimings(GpuTimingSlot& slot);
 };
 
 }
