@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["jit", "rust/crates/abi", "rust/crates/runtime-core", "rust/crates/pe-loader"]
+members = ["jit", "rust/crates/abi", "rust/crates/runtime-core", "rust/crates/pe-loader", "rust/crates/vm"]
 default-members = ["jit", "rust/crates/abi", "rust/crates/runtime-core"]
 
 [workspace.package]
