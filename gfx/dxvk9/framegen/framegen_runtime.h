@@ -45,7 +45,7 @@ private:
   Rc<DxvkBuffer> m_consistentMotion;
 
   static constexpr uint32_t GpuTimingRingSize = 4;
-  static constexpr uint32_t GpuTimingStageCount = 4;
+  static constexpr uint32_t GpuTimingStageCount = 5;
   struct GpuTimingSlot {
     std::array<Rc<DxvkGpuQuery>, GpuTimingStageCount> start;
     std::array<Rc<DxvkGpuQuery>, GpuTimingStageCount> end;
