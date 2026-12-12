@@ -1,0 +1,117 @@
+package ch.plum.fc3recomp;
+
+import android.app.Activity;
+import android.graphics.Point;
+import android.view.Display;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.TransformerFactory;
+import javax.xml.transform.dom.DOMSource;
+import javax.xml.transform.stream.StreamResult;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+
+/** Far Cry 3 GamerProfile.xml graphics settings. Unknown XML nodes/attributes are preserved. */
+final class GamerProfile {
+    static final String[] QUALITY_LABELS={"Низкие","Средние","Высокие","Очень высокие","Максимальные"};
+    static final String[] QUALITY_IDS={"low","medium","high","veryhigh","maximum"};
+    static final class Settings {
+        int width=1280,height=720,quality=1;
+        boolean vsync=false,fullscreen=true,showFps=false;
+    }
+    private GamerProfile(){}
+    static String[] resolutions(Activity a) {
+        Point p=new Point();
+        Display d=a.getWindowManager().getDefaultDisplay();
+        d.getRealSize(p);
+        int maxW=Math.max(p.x,p.y), maxH=Math.min(p.x,p.y);
+        int nativeW=Math.min(maxW,(maxH*16)/9);
+        nativeW=(nativeW/2)*2;
+        java.util.TreeSet<String> out=new java.util.TreeSet<>((x,y)->{
+            String[] ax=x.split("x"), ay=y.split("x");
+            return Integer.compare(Integer.parseInt(ax[0]),Integer.parseInt(ay[0]));
+        });
+        for(int w=640;w<=nativeW;w+=160){
+            int h=(w*9)/16;
+            if(h>=360 && w<=nativeW && h<=maxH) out.add(w+"x"+h);
+        }
+        out.add(nativeW+"x"+((nativeW*9)/16));
+        return out.toArray(new String[0]);
+    }
+    static Settings load(File file, Activity a) {
+        Settings s=new Settings();
+        if(!file.isFile()) return s;
+        try {
+            Document d=parse(file); Element r=child(d.getDocumentElement(),"RenderProfile");
+            if(r==null)return s;
+            s.width=integer(r,"ResolutionX",1280); s.height=integer(r,"ResolutionY",720);
+            s.vsync=integer(r,"VSync",0)!=0; s.fullscreen=integer(r,"Fullscreen",1)!=0;
+            s.showFps=integer(r,"ShowFPS",0)!=0;
+            Element c=child(r,"CustomQuality");
+            if(c!=null){ Element q=child(c,"quality"); if(q!=null)s.quality=infer(q); }
+            String chosen=normalize(s.width,s.height,resolutions(a));
+            String[] wh=chosen.split("x"); s.width=Integer.parseInt(wh[0]);s.height=Integer.parseInt(wh[1]);
+        }catch(Exception e){android.util.Log.e("FC3Recomp","GAMERPROFILE_LOAD_FAILED",e);}
+        return s;
+    }
+    static void save(File file,Settings s) throws Exception {
+        if(s.width<640||s.height<360||s.width*9!=s.height*16) throw new java.io.IOException("Resolution must be 16:9 and at least 640x360");
+        Document d=file.isFile()?parse(file):DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
+        Element root=d.getDocumentElement();
+        if(root==null){root=d.createElement("GamerProfile");d.appendChild(root);}
+        Element r=child(root,"RenderProfile");if(r==null){r=d.createElement("RenderProfile");root.appendChild(r);}
+        attr(r,"ResolutionX",s.width);attr(r,"ResolutionY",s.height);
+        attr(r,"Quality","custom");attr(r,"Fullscreen",s.fullscreen?1:0);attr(r,"Borderless",0);
+        attr(r,"VSync",s.vsync?1:0);attr(r,"RefreshRate",60);attr(r,"ShowFPS",s.showFps?1:0);
+        Element c=child(r,"CustomQuality");if(c==null){c=d.createElement("CustomQuality");r.appendChild(c);}
+        Element q=null;org.w3c.dom.NodeList nodes=c.getElementsByTagName("quality");
+        for(int i=0;i<nodes.getLength();i++){Element e=(Element)nodes.item(i);if("custom".equals(e.getAttribute("id"))){q=e;break;}}
+        if(q==null){q=d.createElement("quality");c.appendChild(q);}
+        attr(q,"id","custom");attr(q,"ResolutionX",s.width);attr(q,"ResolutionY",s.height);
+        String[] level=levels(s.quality);
+        String[] names={"EnvironmentQuality","AntiPortalQuality","PortalQuality","PostFxQuality","TextureQuality","TextureResolutionQuality","WaterQuality","DepthPassQuality","VegetationQuality","TerrainQuality","GeometryQuality","AmbientQuality","DeferredAmbientQuality","ShadowQuality"};
+        for(int i=0;i<names.length;i++)attr(q,names[i],level[i]);
+        attr(q,"Hdr",s.quality>=3?1:0);attr(q,"HdrFP32",s.quality>=4?1:0);attr(q,"ReflectionHdr",s.quality>=4?1:0);
+        File parent=file.getAbsoluteFile().getParentFile();if(!parent.isDirectory()&&!parent.mkdirs())throw new java.io.IOException("Cannot create "+parent);
+        File tmp=new File(parent,file.getName()+".tmp");
+        try(FileOutputStream out=new FileOutputStream(tmp)){
+            var t=TransformerFactory.newInstance().newTransformer();t.setOutputProperty(OutputKeys.ENCODING,"UTF-8");t.setOutputProperty(OutputKeys.INDENT,"yes");
+            t.transform(new DOMSource(d),new StreamResult(out));out.flush();out.getFD().sync();
+        }
+        parse(tmp);
+        try{Files.move(tmp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);}
+        catch(Exception e){Files.move(tmp.toPath(),file.toPath(),StandardCopyOption.REPLACE_EXISTING);}
+        parse(file);
+    }
+    static String normalize(int w,int h,String[] supported){
+        String exact=w+"x"+h;for(String x:supported)if(x.equals(exact))return x;
+        String best=supported[0];int delta=Integer.MAX_VALUE;
+        for(String x:supported){int v=Math.abs(Integer.parseInt(x.split("x")[0])-w);if(v<delta){delta=v;best=x;}}
+        return best;
+    }
+    private static String[] levels(int p){
+        String v=p==0?"low":p==1?"medium":p==2?"high":p==3?"veryhigh":"ultra";
+        String sh=p==0?"low":p==1?"low":p==2?"medium":p==3?"high":"veryhigh";
+        return new String[]{v,"default",v,p<=1?"low":p==2?"medium":p==3?"high":"veryhigh",
+            p==0?"low":p==1?"medium":p==2?"high":p==3?"veryhigh":"ultra",
+            p==0?"low":p==1?"medium":p==2?"high":p==3?"veryhigh":"ultra",
+            v,v,v,v,v,v,v,sh};
+    }
+    private static int infer(Element q){
+        String v=q.getAttribute("EnvironmentQuality");
+        if("ultra".equalsIgnoreCase(v))return 4;if("veryhigh".equalsIgnoreCase(v))return 3;
+        if("high".equalsIgnoreCase(v))return 2;if("medium".equalsIgnoreCase(v))return 1;return 0;
+    }
+    private static Document parse(File f)throws Exception{
+        DocumentBuilderFactory b=DocumentBuilderFactory.newInstance();
+        b.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
+        b.setExpandEntityReferences(false);return b.newDocumentBuilder().parse(f);
+    }
+    private static Element child(Element e,String n){if(e==null)return null;for(org.w3c.dom.Node x=e.getFirstChild();x!=null;x=x.getNextSibling())if(x instanceof Element&&n.equals(x.getNodeName()))return(Element)x;return null;}
+    private static int integer(Element e,String n,int d){try{return Integer.parseInt(e.getAttribute(n));}catch(Exception x){return d;}}
+    private static void attr(Element e,String n,Object v){e.setAttribute(n,String.valueOf(v));}
+}
