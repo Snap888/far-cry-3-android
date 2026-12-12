@@ -245,6 +245,22 @@ impl Pe32Image {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PeImportSymbol {
+    Name { hint: u16, name: Vec<u8> },
+    Ordinal(u16),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PeImportModule {
+    pub name: Vec<u8>,
+    pub original_first_thunk: u32,
+    pub timestamp: u32,
+    pub forwarder_chain: u32,
+    pub first_thunk: u32,
+    pub symbols: Vec<PeImportSymbol>,
+}
+
 fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, PeError> {
     let b = bytes
         .get(offset..offset.checked_add(2).ok_or(PeError::IntegerOverflow)?)
@@ -272,6 +288,10 @@ pub enum PeError {
     InvalidEntryPoint,
     IntegerOverflow,
     DirectoryOutOfImage(usize),
+    DirectoryOutOfFile(usize),
+    InvalidImportDirectory,
+    UnterminatedImportDescriptors,
+    UnterminatedThunkTable(u32),
     InvalidSectionRange(usize),
     RvaNotFileBacked(u32),
     UnterminatedString(u32),
