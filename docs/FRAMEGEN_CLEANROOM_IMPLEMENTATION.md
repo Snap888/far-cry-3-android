@@ -1,6 +1,6 @@
 # FC3 clean-room frame generation implementation
 
-Status: first clean-room motion-estimation shader added and wired into the DXVK preparation/validation step; runtime dispatch and frame reconstruction are not yet implemented. FrameGen remains unavailable and must not be exposed as an active setting.
+Status: three clean-room compute stages and the host dispatch backend compile in the Android ARM64 build. The reconstruction stage now consumes both motion directions. The backend is still not called by `D3D9SwapChainEx::PresentImage`; there is no runtime frame generation or user-visible toggle yet.
 
 ## License boundary
 The FC3 port remains MIT. The frame-generation implementation must be authored independently and must not copy SnapFrame source, shader code, or implementation-specific assets. The UI label may say "Snap FrameGen (independent backend)" only after the backend is actually available.
@@ -21,9 +21,9 @@ This is the only appropriate presentation integration point in the current pinne
 ## Implemented foundation (not a runtime feature)
 - `gfx/dxvk9/framegen/motion_estimate.comp` estimates 8x8 tile motion using coarse integer search, local refinement, photometric error, and best-vs-second-best uniqueness. Ambiguous/flat blocks are rejected.
 - `gfx/dxvk9/framegen/motion_consistency.comp` compares forward and backward tile vectors, rejects out-of-bounds destinations and low-confidence reverse matches, and suppresses vectors that fail a round-trip consistency threshold.
-- `gfx/dxvk9/framegen/reconstruct_midpoint.comp` is a conservative midpoint reconstruction stage. It uses the filtered motion field to warp both source frames and falls back to the current real frame in low-confidence regions.
+- `gfx/dxvk9/framegen/reconstruct_midpoint.comp` consumes the forward-consistent and backward motion fields separately. It warps each source independently and falls back to the current real frame if either direction is low-confidence.
 - `gfx/dxvk9/prepare.py` copies all three shaders into the pinned DXVK shader tree. The existing `shaders.py` step compiles them for Vulkan 1.1 and validates their SPIR-V alongside DXVK shaders.
-- `gfx/dxvk9/framegen/framegen_backend.h/.cpp` now provides host-side shader creation/registration and `DxvkContext` dispatch methods for motion estimation, forward/backward consistency, and midpoint reconstruction. Resource slots, push-constant layouts, and dispatch dimensions are explicitly described in C++.
+- `gfx/dxvk9/framegen/framegen_backend.h/.cpp` provides host-side shader creation/registration and `DxvkContext` dispatch methods for motion estimation, forward/backward consistency, and bidirectional midpoint reconstruction. The reconstruction descriptor layout binds the forward-consistent and raw backward fields separately. Resource slots, push-constant layouts, and dispatch dimensions are explicitly described in C++.
 - The backend methods are not yet called from `D3D9SwapChainEx::PresentImage`. Frame history, intermediate resource allocation, image format/usage capability checks, scene-cut detection, two-present scheduling, menu setting, and HUD telemetry remain unimplemented. The backend is an integration primitive, not a user-visible runtime feature.
 
 ## Required backend design
