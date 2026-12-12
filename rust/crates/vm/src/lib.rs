@@ -707,6 +707,102 @@ pub unsafe extern "C" fn fc3_rust_vm_copy_committed_pages(
     GUEST_PAGE_COUNT
 }
 
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct Fc3PeTlsInfo {
+    pub directory_rva: u32,
+    pub template_start: u32,
+    pub template_end: u32,
+    pub index_address: u32,
+    pub callbacks_address: u32,
+    pub zero_fill: u32,
+}
+
+/// Read and validate TLS metadata from an already-mapped PE32 image.
+///
+/// # Safety
+/// image must reference image_len readable bytes and out must be writable.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_get_tls_info(
+    image: *const u8,
+    image_len: usize,
+    out: *mut Fc3PeTlsInfo,
+) -> i32 {
+    if image.is_null() || out.is_null() || image_len == 0 || image_len > isize::MAX as usize {
+        return -1;
+    }
+    let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
+    match fc3_pe_loader::parse_mapped_tls(bytes) {
+        Ok(Some(info)) => {
+            let Some(directory_rva) = (|| {
+                let pe = u32::from_le_bytes(bytes[0x3c..0x40].try_into().ok()?);
+                let optional = (pe as usize).checked_add(4 + 20)?;
+                Some(u32::from_le_bytes(
+                    bytes[optional + 96 + 9 * 8..optional + 96 + 9 * 8 + 4]
+                        .try_into()
+                        .ok()?,
+                ))
+            })() else {
+                return -1;
+            };
+            unsafe {
+                out.write(Fc3PeTlsInfo {
+                    directory_rva,
+                    template_start: info.template_start,
+                    template_end: info.template_end,
+                    index_address: info.index_address,
+                    callbacks_address: info.callbacks_address,
+                    zero_fill: info.zero_fill,
+                });
+            }
+            1
+        }
+        Ok(None) => {
+            unsafe { out.write(Fc3PeTlsInfo::default()) };
+            0
+        }
+        Err(_) => -1,
+    }
+}
+
+/// Invoke a C callback for each validated TLS callback after dropping the image borrow.
+///
+/// # Safety
+/// image must reference image_len readable bytes and callback must remain valid for this call.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_for_each_tls_callback(
+    image: *const u8,
+    image_len: usize,
+    callback: Option<extern "C" fn(u32, *mut core::ffi::c_void) -> u32>,
+    context: *mut core::ffi::c_void,
+) -> i32 {
+    if image.is_null() || image_len == 0 || image_len > isize::MAX as usize {
+        return -1;
+    }
+    let Some(callback) = callback else {
+        return -1;
+    };
+    let callbacks = {
+        let bytes = unsafe { core::slice::from_raw_parts(image, image_len) };
+        match fc3_pe_loader::parse_mapped_tls(bytes) {
+            Ok(Some(info)) => info.callbacks,
+            Ok(None) => Vec::new(),
+            Err(_) => return -1,
+        }
+    };
+    let mut invoked = 0i32;
+    for callback_va in callbacks {
+        if callback(callback_va, context) == 0 {
+            return -1;
+        }
+        invoked = match invoked.checked_add(1) {
+            Some(value) => value,
+            None => return -1,
+        };
+    }
+    invoked
+}
+
 /// Map a PE32 file into a zero-initialized guest image buffer.
 ///
 /// # Safety
