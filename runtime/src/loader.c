@@ -35,6 +35,8 @@ typedef struct {
     uint32_t index_address, callbacks_address, zero_fill;
 } tm_rust_pe_tls_info;
 extern int fc3_rust_pe_get_tls_info(const uint8_t *, size_t, tm_rust_pe_tls_info *);
+extern int fc3_rust_pe_initialize_tls_block(
+    const uint8_t *, size_t, uint8_t *, uint64_t, uint32_t);
 typedef uint32_t (*tm_rust_tls_callback)(uint32_t, void *);
 extern int fc3_rust_pe_for_each_tls_callback(
     const uint8_t *, size_t, tm_rust_tls_callback, void *);
@@ -828,8 +830,17 @@ int tm_tls_thread_init(uint32_t teb) {
     if (total > UINT32_MAX - 16) return -1;
     uint32_t block = tm_galloc(total + 16);
     if (!block) return -1;
+#ifdef FC3_RUST_VM
+    if (fc3_rust_pe_initialize_tls_block(
+            (const uint8_t *)G2H(g_image.image_base), g_image.size_of_image,
+            (uint8_t *)g_mem_base, 0x100000000ULL, block) != 1) {
+        tm_gfree(block);
+        return -1;
+    }
+#else
     if (tsize) memcpy(G2H(block), G2H(g_image.tls_tmpl_start), tsize);
     if (g_image.tls_zero_fill) memset(G2H(block + tsize), 0, g_image.tls_zero_fill);
+#endif
     uint32_t arr = tm_galloc(64 * 4);
     if (!arr) {
         tm_gfree(block);
