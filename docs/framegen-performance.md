@@ -60,9 +60,10 @@ and must be checked for ghosting around moving objects and lighting changes.
 
 ## Confidence-gated sparse motion search
 
-The broad motion-search pass now starts with nine radial candidates: zero motion,
-four cardinal offsets, and four diagonal offsets at the configured search radius.
-This reduces the common broad pass from 25 two-sample candidates to nine.
+The broad motion-search pass now starts with 17 radial candidates: zero motion,
+eight directions at half radius, and eight directions at full radius. This preserves
+a useful middle-distance candidate ring while reducing the common broad pass from
+25 two-sample candidates to 17.
 The estimator computes a runner-up separation score and falls back to the original
 full 8 px grid whenever the sparse result has mean luma error above 0.035 or
 uniqueness below 0.12. Refinement and final confidence rejection remain unchanged.
