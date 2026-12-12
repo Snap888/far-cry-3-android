@@ -10,7 +10,59 @@
 
 #![deny(unsafe_op_in_unsafe_fn)]
 
-pub use ac_jit::cpu::RecompCpu;
+pub const ICALL_TRACE_SIZE: usize = 128;
+
+/// C-compatible x86 guest register file shared by the native runtime and Rust JIT.
+/// Layout mirrors recomp_cpu_t in third_party/pcrecomp/runtime/recomp32/recomp_types.h.
+#[repr(C, align(16))]
+pub struct RecompCpu {
+    pub c_eax: u32,
+    pub c_ecx: u32,
+    pub c_edx: u32,
+    pub c_esp: u32,
+    pub c_ebx: u32,
+    pub c_esi: u32,
+    pub c_edi: u32,
+    pub c_ebp: u32,
+    /// In Lazy JIT mode: packed x86 EFLAGS (`CF|PF|AF|ZF|SF|DF|OF`).
+    pub c_flag_k: u32,
+    /// In Lazy JIT mode: x87 FPU status word (`C0..C3`, TOP bits overlaid on read).
+    pub c_flag_a: u32,
+    pub c_flag_b: u32,
+    pub c_flag_cf: u32,
+    pub c_cur_func: u32,
+    pub c_fs_base: u32,
+    pub c_gs_base: u32,
+    pub c_mxcsr: u32,
+    pub c_icall_trace_idx: u32,
+    pub c_icall_count: u32,
+    pub c_backedges: u32,
+    pub c_fp_sp: i32,
+    pub c_fp_top: i32,
+    pub c_fpu_cw: u16,
+    pub _pad0: u16,
+    pub c_mm: [u64; 8],
+    pub _pad1: u64,
+    pub c_xmm: [[u8; 16]; 8],
+    pub c_icall_trace: [u32; ICALL_TRACE_SIZE],
+    pub c_icall_from: [u32; ICALL_TRACE_SIZE],
+    pub c_host: [*mut c_void; 4],
+    pub c_st_win: [f64; RECOMP_X87_SLOTS],
+    pub c_st_i64_win: [i64; RECOMP_X87_SLOTS],
+}
+
+
+const _: () = {
+    assert!(core::mem::size_of::<RecompCpu>() == 5440);
+    assert!(core::mem::align_of::<RecompCpu>() == 16);
+    assert!(core::mem::offset_of!(RecompCpu, c_eax) == 0);
+    assert!(core::mem::offset_of!(RecompCpu, c_esp) == 12);
+    assert!(core::mem::offset_of!(RecompCpu, c_cur_func) == 48);
+    assert!(core::mem::offset_of!(RecompCpu, c_xmm) == 160);
+    assert!(core::mem::offset_of!(RecompCpu, c_host) == 1312);
+    assert!(core::mem::offset_of!(RecompCpu, c_st_win) == 1344);
+    assert!(core::mem::offset_of!(RecompCpu, c_st_i64_win) == 3392);
+};
 
 /// A 32-bit virtual address in the emulated x86 process.
 #[repr(transparent)]
