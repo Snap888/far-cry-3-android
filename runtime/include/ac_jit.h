@@ -19,6 +19,8 @@ int  ac_jit_add_image(uint32_t base, const uint8_t *ptr, uint32_t size);
 void ac_jit_call(void *cpu, uintptr_t mem_base, uint32_t target_va, uint32_t expected_ret);
 void ac_jit_run_unwrapped(void *cpu, uintptr_t mem_base, uint32_t target_va, uint32_t expected_ret);
 void ac_jit_stats(uint64_t *compiled_out, uint64_t *cached_out);
+typedef struct { uint32_t guest_va; uint32_t samples; uint64_t total_ns; } ac_jit_profile_entry;
+size_t ac_jit_profile_take(ac_jit_profile_entry *out, size_t capacity);
 int  ac_jit_clear_cache(const char *cache_dir);
 
 /* Exported by C runtime for Rust JIT callbacks */

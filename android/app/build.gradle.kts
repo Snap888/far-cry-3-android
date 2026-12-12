@@ -9,8 +9,8 @@ android {
         applicationId = "ch.plum.fc3recomp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.1.9"
+        versionCode = 11
+        versionName = "0.1.10"
         ndk { abiFilters += "arm64-v8a" }
     }
     // libfc3recomp.so (runtime + Lazy JIT or lifted game code) is prebuilt locally with the

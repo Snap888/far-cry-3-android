@@ -27,6 +27,9 @@
 #include <sys/syscall.h>
 #endif
 #include "d3d9_bridge.h"
+#ifdef AC_LAZY_JIT
+#include "ac_jit.h"
+#endif
 extern "C" {
 #include "tmrt.h"
 int tm_machine_held(void);
@@ -153,6 +156,23 @@ static void after_present() {
                 double(ft_thread_cpu) / 1e6 / ft_frames,
                 double(ft_machine_wait) / 1e6 / ft_frames,
                 double(ft_file_read) / 1e6 / ft_frames);
+#ifdef AC_LAZY_JIT
+            if (const char* profile = getenv("FC3_JIT_PROFILE"); profile && *profile == '1') {
+                ac_jit_profile_entry hot[8]{};
+                const size_t count = ac_jit_profile_take(hot, 8);
+                if (count == 0) {
+                    TM_INFO("Lazy JIT profile: no samples on the Present thread");
+                } else {
+                    TM_INFO("Lazy JIT hot guest functions (sample rate 1/256 dispatches):");
+                    for (size_t i = 0; i < count; ++i) {
+                        const double sampledMs = double(hot[i].total_ns) / 1e6;
+                        const double averageUs = hot[i].samples ? double(hot[i].total_ns) / 1000.0 / hot[i].samples : 0.0;
+                        TM_INFO("JIT hot #%zu guest=0x%08X samples=%u sampled=%.2f ms avg=%.2f us",
+                            i + 1, hot[i].guest_va, hot[i].samples, sampledMs, averageUs);
+                    }
+                }
+            }
+#endif
             if (const char* fg = getenv("FC3_FRAMEGEN"); fg && *fg == '1') {
                 uint64_t attempts = 0, generated = 0, primed = 0, unsupported = 0;
                 uint32_t state = 0;

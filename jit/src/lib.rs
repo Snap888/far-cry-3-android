@@ -19,12 +19,86 @@ use crate::cache::{DiskCache, FLAG_EH_BODY};
 use crate::cpu::{AcJitFn, RecompCpu};
 use crate::decoder::MappedPe32;
 use core::ffi::{c_char, CStr};
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::time::Instant;
 use std::sync::{Mutex, OnceLock, RwLock};
 
 static AOT_BUNDLE_PTR: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
 static AOT_BUNDLE_LEN: AtomicUsize = AtomicUsize::new(0);
+
+/* Low-overhead per-thread Lazy-JIT sampler. One guest dispatch in 256 is timed;
+ * samples are grouped by guest function VA and drained on the Present/game thread. */
+const JIT_PROFILE_SLOTS: usize = 64;
+const JIT_PROFILE_MASK: u64 = 255;
+
+#[derive(Clone, Copy)]
+struct JitProfileSlot { va: u32, samples: u32, total_ns: u64 }
+impl JitProfileSlot { const EMPTY: Self = Self { va: 0, samples: 0, total_ns: 0 }; }
+
+struct JitProfileState { slots: [JitProfileSlot; JIT_PROFILE_SLOTS], dropped: u32 }
+impl JitProfileState { const fn new() -> Self { Self { slots: [JitProfileSlot::EMPTY; JIT_PROFILE_SLOTS], dropped: 0 } } }
+
+std::thread_local! {
+    static JIT_PROFILE_CALLS: Cell<u64> = const { Cell::new(0) };
+    static JIT_PROFILE_STATE: RefCell<JitProfileState> = const { RefCell::new(JitProfileState::new()) };
+}
+static JIT_PROFILE_ENABLED: OnceLock<bool> = OnceLock::new();
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct AcJitProfileEntry { pub guest_va: u32, pub samples: u32, pub total_ns: u64 }
+
+#[inline]
+fn jit_profile_enabled() -> bool {
+    *JIT_PROFILE_ENABLED.get_or_init(|| {
+        std::env::var_os("FC3_JIT_PROFILE").map(|v| v != "0").unwrap_or(false)
+    })
+}
+
+#[inline]
+fn jit_profile_record(va: u32, elapsed_ns: u64) {
+    JIT_PROFILE_STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        let start = (va.wrapping_mul(0x9E37_79B1) >> 26) as usize;
+        for probe in 0..JIT_PROFILE_SLOTS {
+            let slot = &mut state.slots[(start + probe) & (JIT_PROFILE_SLOTS - 1)];
+            if slot.va == va {
+                slot.samples = slot.samples.saturating_add(1);
+                slot.total_ns = slot.total_ns.saturating_add(elapsed_ns);
+                return;
+            }
+            if slot.va == 0 {
+                slot.va = va;
+                slot.samples = 1;
+                slot.total_ns = elapsed_ns;
+                return;
+            }
+        }
+        state.dropped = state.dropped.saturating_add(1);
+    });
+}
+
+#[inline(always)]
+unsafe fn call_guest_profiled(f: AcJitFn, cpu: *mut RecompCpu, mem_base: usize, va: u32) -> u32 {
+    if !jit_profile_enabled() {
+        return f(cpu, mem_base);
+    }
+    let sample = JIT_PROFILE_CALLS.with(|calls| {
+        let next = calls.get().wrapping_add(1);
+        calls.set(next);
+        next & JIT_PROFILE_MASK == 0
+    });
+    if sample {
+        let start = Instant::now();
+        let next = f(cpu, mem_base);
+        jit_profile_record(va, start.elapsed().as_nanos().min(u64::MAX as u128) as u64);
+        next
+    } else {
+        f(cpu, mem_base)
+    }
+}
 
 extern "C" {
     /// Implemented in `runtime/src/core.c` when built with `-DAC_LAZY_JIT`.
@@ -170,7 +244,7 @@ impl JitEngine {
                 unwrap_once = false;
                 if let Some(f) = self.find_or_compile(va, true) {
                     (*cpu).c_cur_func = va;
-                    va = f(cpu, mem_base);
+                    va = call_guest_profiled(f, cpu, mem_base, va);
                     continue;
                 }
                 ac_jit_fatal_unresolved(va, (*cpu).c_cur_func);
@@ -181,7 +255,7 @@ impl JitEngine {
                 if va < 0xFFE0_0000 {
                     (*cpu).c_cur_func = va;
                 }
-                va = f(cpu, mem_base);
+                va = if va < 0xFFE0_0000 { call_guest_profiled(f, cpu, mem_base, va) } else { f(cpu, mem_base) };
                 continue;
             }
 
@@ -199,7 +273,7 @@ impl JitEngine {
                 if let Some(f) = self.find_or_compile(exp_va, false) {
                     self.main_table.insert(va, f);
                     (*cpu).c_cur_func = exp_va;
-                    va = f(cpu, mem_base);
+                    va = call_guest_profiled(f, cpu, mem_base, exp_va);
                     continue;
                 }
             }
@@ -215,7 +289,7 @@ impl JitEngine {
             let is_eh = self.is_eh(va);
             if let Some(f) = self.find_or_compile(va, is_eh) {
                 (*cpu).c_cur_func = va;
-                va = f(cpu, mem_base);
+                va = call_guest_profiled(f, cpu, mem_base, va);
                 continue;
             }
 
@@ -366,6 +440,25 @@ pub unsafe extern "C" fn ac_jit_stats(compiled_out: *mut u64, cached_out: *mut u
     if !cached_out.is_null() {
         *cached_out = eng.cached_count.load(Ordering::Relaxed);
     }
+}
+
+/// Drain this host thread's sampled guest-function timings, sorted by sampled CPU time.
+#[no_mangle]
+pub unsafe extern "C" fn ac_jit_profile_take(out: *mut AcJitProfileEntry, capacity: usize) -> usize {
+    if out.is_null() || capacity == 0 || !jit_profile_enabled() { return 0; }
+    JIT_PROFILE_STATE.with(|state| {
+        let mut state = state.borrow_mut();
+        state.slots.sort_unstable_by(|a, b| b.total_ns.cmp(&a.total_ns));
+        let mut written = 0usize;
+        for slot in state.slots.iter().filter(|slot| slot.va != 0 && slot.samples != 0).take(capacity) {
+            out.add(written).write(AcJitProfileEntry {
+                guest_va: slot.va, samples: slot.samples, total_ns: slot.total_ns,
+            });
+            written += 1;
+        }
+        *state = JitProfileState::new();
+        written
+    })
 }
 
 /// Delete all persisted `acjit-v*.bin` cache files in `cache_dir`.
