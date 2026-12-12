@@ -144,7 +144,12 @@ impl Pe32Image {
                     .virtual_address
                     .checked_add(directory.size)
                     .ok_or(PeError::IntegerOverflow)?;
-                if end > size_of_image {
+                if i == 4 {
+                    // IMAGE_DIRECTORY_ENTRY_SECURITY is a file offset, not an RVA.
+                    if end as usize > file.len() {
+                        return Err(PeError::DirectoryOutOfFile(i));
+                    }
+                } else if end > size_of_image {
                     return Err(PeError::DirectoryOutOfImage(i));
                 }
             }
@@ -528,6 +533,23 @@ mod tests {
                 },
                 PeImportSymbol::Ordinal(42),
             ]
+        );
+    }
+
+    #[test]
+    fn treats_security_directory_as_a_file_offset() {
+        let mut file = fixture();
+        let opt = 0x98;
+        let security = opt + PE32_DATA_DIRECTORY_OFFSET + 4 * 8;
+        put32(&mut file, security, 0x300);
+        put32(&mut file, security + 4, 0x80);
+        assert!(Pe32Image::parse(&file).is_ok());
+
+        put32(&mut file, security, 0x3F0);
+        put32(&mut file, security + 4, 0x40);
+        assert_eq!(
+            Pe32Image::parse(&file).unwrap_err(),
+            PeError::DirectoryOutOfFile(4)
         );
     }
 
