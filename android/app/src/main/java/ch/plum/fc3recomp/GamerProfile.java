@@ -63,7 +63,14 @@ final class GamerProfile {
         if(s.width<640||s.height<360||s.width*9!=s.height*16)throw new java.io.IOException("Internal resolution must be 16:9 and at least 640x360");
         Document d=file.isFile()?parse(file):DocumentBuilderFactory.newInstance().newDocumentBuilder().newDocument();
         Element root=d.getDocumentElement();
-        if(root==null){root=d.createElement("GamerProfile");d.appendChild(root);}
+        if(root==null){
+            root=d.createElement("GamerProfile");d.appendChild(root);
+            Element sound=d.createElement("SoundProfile");root.appendChild(sound);
+            attr(sound,"MusicEnabled",1);attr(sound,"MasterVolume",100);attr(sound,"MicEnabled",0);attr(sound,"IncomingVoiceEnabled",0);attr(sound,"Language","russian");
+            Element specific=d.createElement("ProfileSpecificGameProfile");root.appendChild(specific);
+            attr(specific,"Sensitivity",1);attr(specific,"Invert_x",0);attr(specific,"Invert_y",0);attr(specific,"Gamepad_vibration",1);attr(specific,"UseSubtitles",1);attr(specific,"UseGamePad",1);attr(specific,"Autosave",1);
+            root.appendChild(d.createElement("GameProfile"));
+        }
         Element r=child(root,"RenderProfile");if(r==null){r=d.createElement("RenderProfile");root.appendChild(r);}
         attr(r,"ResolutionX",s.width);attr(r,"ResolutionY",s.height);
         attr(r,"Quality","custom");attr(r,"QualityEditor","editor_ps3");
