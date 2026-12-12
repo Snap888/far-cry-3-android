@@ -1,4 +1,5 @@
 #include "framegen_runtime.h"
+#include "../util/log/log.h"
 
 #include <algorithm>
 
@@ -16,6 +17,7 @@ void DxvkFrameGenRuntime::reset() {
   m_historyImage = nullptr;
   m_historyView = nullptr;
   m_outputImage = nullptr;
+  m_outputStorageView = nullptr;
   m_outputView = nullptr;
   m_forwardMotion = nullptr;
   m_backwardMotion = nullptr;
@@ -151,6 +153,11 @@ bool DxvkFrameGenRuntime::createResources(
   outputViewInfo.numLevels = 1;
   outputViewInfo.minLayer = 0;
   outputViewInfo.numLayers = 1;
+  m_outputStorageView = device->createImageView(m_outputImage, outputViewInfo);
+  if (m_outputStorageView == nullptr)
+    return false;
+
+  outputViewInfo.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
   m_outputView = device->createImageView(m_outputImage, outputViewInfo);
   if (m_outputView == nullptr)
     return false;
@@ -236,7 +243,7 @@ bool DxvkFrameGenRuntime::prepareFrame(
     m_consistentMotion, consistencyParams);
   DxvkFrameGenBackend::dispatchMidpointReconstruction(
     context, m_reconstructShader, m_historyView, currentView, m_sampler,
-    m_consistentMotion, m_backwardMotion, m_outputView, reconstructParams);
+    m_consistentMotion, m_backwardMotion, m_outputStorageView, reconstructParams);
 
   // Keep history in the same DXVK command stream, after all reads of the old frame.
   context->copyImage(m_historyImage, subresource, offset,
