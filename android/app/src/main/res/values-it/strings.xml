@@ -147,4 +147,12 @@
     <string name="graphics_gamma">Gamma</string>
     <string name="graphics_msaa_levels">Disattivato|2x|4x|8x</string>
     <string name="graphics_ssao_levels">Disattivato|Bassa|Media|Alta</string>
+    <string name="graphics_refresh_rate">Frequenza di aggiornamento</string>
+    <string name="graphics_use_d3d11">Usa Direct3D 11</string>
+    <string name="graphics_d3d11_multithread">Rendering D3D11 multithread</string>
+    <string name="graphics_letterbox">Bande widescreen</string>
+    <string name="graphics_widescreen_fov">Campo visivo widescreen</string>
+    <string name="graphics_subresolution">Attiva rendering a risoluzione ridotta</string>
+    <string name="graphics_subresolution_scale">Scala risoluzione interna</string>
+    <string name="graphics_fov_scale">Scala campo visivo widescreen</string>
 </resources>
