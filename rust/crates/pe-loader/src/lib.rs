@@ -576,9 +576,18 @@ pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
         return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
     }
     let optional_size = read_u16(image, coff + 16)? as usize;
-    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    let optional = coff
+        .checked_add(COFF_HEADER_SIZE)
+        .ok_or(PeError::IntegerOverflow)?;
     if optional_size < PE32_DATA_DIRECTORY_OFFSET + (TLS_DIRECTORY_INDEX + 1) * 8
-        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || image
+            .get(
+                optional
+                    ..optional
+                        .checked_add(optional_size)
+                        .ok_or(PeError::IntegerOverflow)?,
+            )
+            .is_none()
         || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
     {
         return Err(PeError::Truncated("mapped PE32 TLS header"));
@@ -601,7 +610,9 @@ pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
     if tls_rva == 0 || tls_size < TLS_DIRECTORY_SIZE {
         return Err(PeError::InvalidTlsDirectory);
     }
-    let tls_end = tls_rva.checked_add(TLS_DIRECTORY_SIZE).ok_or(PeError::IntegerOverflow)?;
+    let tls_end = tls_rva
+        .checked_add(TLS_DIRECTORY_SIZE)
+        .ok_or(PeError::IntegerOverflow)?;
     if tls_end > size_of_image {
         return Err(PeError::InvalidTlsDirectory);
     }
@@ -610,13 +621,20 @@ pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
     let index_address = read_u32(image, tls_rva as usize + 8)?;
     let callbacks_address = read_u32(image, tls_rva as usize + 12)?;
     let zero_fill = read_u32(image, tls_rva as usize + 16)?;
-    let image_end = image_base.checked_add(size_of_image).ok_or(PeError::IntegerOverflow)?;
+    let image_end = image_base
+        .checked_add(size_of_image)
+        .ok_or(PeError::IntegerOverflow)?;
 
     if (template_start == 0) != (template_end == 0)
         || (template_start != 0
-            && (template_start < image_base || template_end < template_start || template_end > image_end))
+            && (template_start < image_base
+                || template_end < template_start
+                || template_end > image_end))
         || (index_address != 0
-            && (index_address < image_base || index_address.checked_add(4).is_none_or(|end| end > image_end)))
+            && (index_address < image_base
+                || index_address
+                    .checked_add(4)
+                    .is_none_or(|end| end > image_end)))
         || (callbacks_address != 0
             && (callbacks_address < image_base || callbacks_address >= image_end))
     {
@@ -1038,7 +1056,10 @@ mod tests {
         for i in 0..256 {
             put32(&mut image, 0x2600 + i * 4, 0x0040_1100);
         }
-        assert_eq!(parse_mapped_tls(&image).unwrap_err(), PeError::UnterminatedTlsCallbacks);
+        assert_eq!(
+            parse_mapped_tls(&image).unwrap_err(),
+            PeError::UnterminatedTlsCallbacks
+        );
     }
 
     #[test]
