@@ -155,4 +155,5 @@
     <string name="graphics_subresolution">Включить пониженное разрешение рендеринга</string>
     <string name="graphics_subresolution_scale">Масштаб внутреннего разрешения</string>
     <string name="graphics_fov_scale">Масштаб широкоформатного поля зрения</string>
+    <string name="graphics_quality_levels_default">По умолчанию|Низкие|Средние|Высокие|Очень высокие|Ультра</string>
 </resources>
