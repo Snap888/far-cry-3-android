@@ -484,7 +484,7 @@ int tm_load_image(const char *path) {
         g_image.tls_index_va = rd32(t + 8);
         g_image.tls_callbacks = rd32(t + 12);
         g_image.tls_zero_fill = rd32(t + 16);
-        wr32(g_image.tls_index_va, 0);
+        if (g_image.tls_index_va) wr32(g_image.tls_index_va, 0);
         TM_INFO("static TLS template %08X-%08X zero %u callbacks %08X",
                 g_image.tls_tmpl_start, g_image.tls_tmpl_end,
                 g_image.tls_zero_fill, g_image.tls_callbacks);
@@ -764,12 +764,15 @@ void tm_load_lifted_modules(void) {
 /* ------------------------------------------------ static TLS */
 int tm_tls_thread_init(uint32_t teb) {
     if (!g_image.tls_dir) return 0;
+    if (g_image.tls_tmpl_end < g_image.tls_tmpl_start) return -1;
     uint32_t tsize = g_image.tls_tmpl_end - g_image.tls_tmpl_start;
+    if (g_image.tls_zero_fill > UINT32_MAX - tsize) return -1;
     uint32_t total = tsize + g_image.tls_zero_fill;
+    if (total > UINT32_MAX - 16) return -1;
     uint32_t block = tm_galloc(total + 16);
     if (!block) return -1;
-    memcpy(G2H(block), G2H(g_image.tls_tmpl_start), tsize);
-    memset(G2H(block + tsize), 0, g_image.tls_zero_fill);
+    if (tsize) memcpy(G2H(block), G2H(g_image.tls_tmpl_start), tsize);
+    if (g_image.tls_zero_fill) memset(G2H(block + tsize), 0, g_image.tls_zero_fill);
     uint32_t arr = tm_galloc(64 * 4);
     wr32(arr, block);
     wr32(teb + 0x2C, arr);
