@@ -11,3 +11,4 @@ crate-type = ["rlib", "staticlib"]
 [dependencies]
 fc3-abi = { path = "../abi" }
 fc3-pe-loader = { path = "../pe-loader" }
+fc3-runtime-core = { path = "../runtime-core" }
