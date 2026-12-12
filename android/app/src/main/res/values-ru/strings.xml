@@ -106,6 +106,8 @@
     <string name="graphics_resolution">Внутреннее разрешение рендеринга</string>
     <string name="graphics_quality">Качество графики</string>
     <string name="graphics_quality_levels">Низкие|Средние|Высокие|Очень высокие|Максимальные|Свои</string>
+    <string name="graphics_quality_levels_basic">Низкие|Средние|Высокие|Очень высокие|Максимальные</string>
+    <string name="graphics_quality_levels_overall">Низкие|Средние|Высокие|Очень высокие|Максимальные|Свои</string>
     <string name="graphics_vsync">Вертикальная синхронизация</string>
     <string name="graphics_fullscreen">Полноэкранный режим</string>
     <string name="graphics_window_mode">Оконный режим</string>
