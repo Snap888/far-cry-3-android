@@ -1,6 +1,6 @@
 # FC3 clean-room frame generation implementation
 
-Status: architecture audit; runtime implementation is not yet enabled.
+Status: first clean-room motion-estimation shader added and wired into the DXVK preparation/validation step; runtime dispatch and frame reconstruction are not yet implemented. FrameGen remains unavailable and must not be exposed as an active setting.
 
 ## License boundary
 The FC3 port remains MIT. The frame-generation implementation must be authored independently and must not copy SnapFrame source, shader code, or implementation-specific assets. The UI label may say "Snap FrameGen (independent backend)" only after the backend is actually available.
@@ -17,6 +17,12 @@ The D3D9 presentation path is `src/d3d9/d3d9_swapchain.cpp`, `D3D9SwapChainEx::P
 6. Synchronize latency and rotate guest back buffers.
 
 This is the only appropriate presentation integration point in the current pinned tree. Do not add a second Vulkan device, queue, or loader.
+
+## Implemented foundation (not a runtime feature)
+- `gfx/dxvk9/framegen/motion_estimate.comp` is an independently authored compute shader that estimates 8x8 tile motion using coarse integer search and local refinement.
+- It computes match uniqueness as well as photometric error; ambiguous/flat blocks are rejected instead of being reported as confident zero-motion vectors.
+- `gfx/dxvk9/prepare.py` copies this shader into the pinned DXVK shader tree. The existing `shaders.py` step compiles it for Vulkan 1.1 and validates its SPIR-V alongside DXVK shaders.
+- The shader is currently compile-validated only. It is not yet instantiated or dispatched by `DxvkContext`; there is no generated-frame output, interpolation pass, menu setting, or HUD telemetry yet.
 
 ## Required backend design
 - Keep all Vulkan ownership with DXVK. Backend resources must use the same `DxvkDevice`, queue, allocator, and command stream.
