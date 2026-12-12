@@ -404,7 +404,7 @@ impl GuestVm {
 
     fn mark_reserved(&mut self, address: u32, size: u32, protection: u8) {
         let (first, end) = page_range(address, size).expect("validated guest VM reservation");
-        for (index, page) in self.pages[first..end].iter_mut().enumerate() {
+        for page in &mut self.pages[first..end] {
             *page = PageMeta {
                 state: STATE_RESERVED,
                 protection,
@@ -412,7 +412,6 @@ impl GuestVm {
                 allocation_base: address,
                 _padding: 0,
             };
-            let _ = index;
         }
     }
 
@@ -535,7 +534,7 @@ mod tests {
         assert_eq!(region.region_size, 0x3000);
         assert_eq!(region.kind, VmType::Private);
 
-        assert_eq!(vm.free(&mut backend, base, 0, MEM_RELEASE).unwrap(), true);
+        assert!(vm.free(&mut backend, base, 0, MEM_RELEASE).unwrap());
         assert_eq!(backend.releases, vec![(ALLOC_START, 0x3000)]);
         assert_eq!(vm.query(base).unwrap().state, VmState::Free);
     }
