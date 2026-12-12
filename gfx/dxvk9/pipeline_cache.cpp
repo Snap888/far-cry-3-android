@@ -116,15 +116,21 @@ namespace dxvk {
 
 
   void DxvkPipelineCache::save() {
-    // Serialize vkGetPipelineCacheData against concurrent pipeline creation.
-    std::lock_guard<std::mutex> cacheLock(m_mutex);
+    // Serialize Vulkan cache access against pipeline creation, but keep filesystem
+    // I/O outside the critical section. Slow flash writes must not block the
+    // render thread from creating a new graphics pipeline.
+    std::vector<char> data;
     size_t size = 0;
+    {
+    std::lock_guard<std::mutex> cacheLock(m_mutex);
     if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_handle, &size, nullptr) != VK_SUCCESS
      || size <= m_savedSize)
       return;
-    std::vector<char> data(size);
+    data.resize(size);
     if (m_vkd->vkGetPipelineCacheData(m_vkd->device(), m_handle, &size, data.data()) != VK_SUCCESS)
       return;
+    data.resize(size);
+    }
     std::string temporary = m_path + ".tmp";
     { std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
       file.write(data.data(), std::streamsize(size));
