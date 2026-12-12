@@ -41,6 +41,8 @@ pub fn map_pe32_image(file: &[u8], mapped: &mut [u8]) -> Result<Pe32Image, PeErr
     if mapped.len() < image.size_of_image as usize {
         return Err(PeError::InvalidImageLayout);
     }
+    let image_size = image.size_of_image as usize;
+    mapped[..image_size].fill(0);
     let headers = image.size_of_headers as usize;
     mapped[..headers].copy_from_slice(&file[..headers]);
     for section in &image.sections {
@@ -786,7 +788,7 @@ mod tests {
     #[test]
     fn maps_headers_and_raw_sections_without_overwriting_zero_fill() {
         let file = fixture();
-        let mut mapped = vec![0u8; 0x3000];
+        let mut mapped = vec![0xAAu8; 0x3000];
         let image = map_pe32_image(&file, &mut mapped).unwrap();
         assert_eq!(image.size_of_image, 0x3000);
         assert_eq!(&mapped[..2], b"MZ");
