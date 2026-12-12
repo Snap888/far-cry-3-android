@@ -549,6 +549,7 @@ pub fn parse_mapped_imports(image: &[u8]) -> Result<Vec<PeImportModule>, PeError
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PeTlsInfo {
+    pub directory_rva: u32,
     pub template_start: u32,
     pub template_end: u32,
     pub index_address: u32,
@@ -645,6 +646,7 @@ pub fn parse_mapped_tls(image: &[u8]) -> Result<Option<PeTlsInfo>, PeError> {
         }
     }
     Ok(Some(PeTlsInfo {
+        directory_rva: tls_rva,
         template_start,
         template_end,
         index_address,
