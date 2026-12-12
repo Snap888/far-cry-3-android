@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${ANDROID_SDK:-}}}"
+if [[ -z "$SDK" ]]; then
+  echo "ANDROID_HOME/ANDROID_SDK_ROOT is required for the Rust VM link probe" >&2
+  exit 1
+fi
+NDK="${ANDROID_NDK_HOME:-$SDK/ndk/27.3.13750724}"
+TOOLCHAIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+CXX="$TOOLCHAIN/aarch64-linux-android29-clang++"
+ARCHIVE="$ROOT/target/aarch64-linux-android/release/libfc3_vm.a"
+if [[ ! -x "$CXX" || ! -f "$ARCHIVE" ]]; then
+  echo "Missing Android NDK compiler or Rust VM archive ($CXX, $ARCHIVE)" >&2
+  exit 1
+fi
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+cat > "$TMP/vm_link_probe.cpp" <<'EOF'
+#include <cstdint>
+
+extern "C" int tm_rust_vm_host_commit(std::uint32_t, std::uint32_t) { return 0; }
+extern "C" void tm_rust_vm_host_zero(std::uint32_t, std::uint32_t) {}
+extern "C" void tm_rust_vm_host_release(std::uint32_t, std::uint32_t) {}
+
+extern "C" std::uint32_t fc3_rust_vm_alloc(std::uint32_t, std::uint32_t, std::uint32_t, std::uint32_t);
+extern "C" int fc3_rust_vm_free(std::uint32_t, std::uint32_t, std::uint32_t);
+
+extern "C" __attribute__((visibility("default")))
+std::uint32_t fc3_rust_vm_link_probe() {
+    return fc3_rust_vm_alloc(0, 4096, 0x3000, 4);
+}
+EOF
+
+"$CXX" -std=c++17 -shared -fPIC -Wl,--no-undefined -Wl,-z,max-page-size=16384 \
+  -o "$TMP/libfc3_vm_probe.so" "$TMP/vm_link_probe.cpp" "$ARCHIVE" \
+  -ldl -lm -llog -landroid -lc++_shared
+
+echo "Rust VM Android ARM64 static archive linked successfully with C host callbacks"
