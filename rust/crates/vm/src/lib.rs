@@ -1,0 +1,503 @@
+//! Windows-like guest virtual-memory bookkeeping for the FC3 runtime.
+//!
+//! This is a Rust port of the page-state/allocation policy from runtime/src/mem.c.
+//! The process-wide 4 GiB reservation and host mprotect/madvise operations remain
+//! behind VmBackend and are not switched into the live C runtime yet.
+
+#![deny(unsafe_op_in_unsafe_fn)]
+
+use fc3_abi::GuestAddr;
+use core::fmt;
+
+pub const GUEST_PAGE_SIZE: u32 = 4096;
+pub const ALLOCATION_GRANULARITY: u32 = 0x1_0000;
+pub const GUEST_PAGE_COUNT: usize = 1 << 20;
+pub const ALLOC_START: u32 = 0x0200_0000;
+pub const ALLOC_END: u32 = 0xF000_0000;
+
+pub const MEM_COMMIT: u32 = 0x1000;
+pub const MEM_RESERVE: u32 = 0x2000;
+pub const MEM_DECOMMIT: u32 = 0x4000;
+pub const MEM_RELEASE: u32 = 0x8000;
+pub const MEM_RESET: u32 = 0x80000;
+pub const MEM_TOP_DOWN: u32 = 0x100000;
+
+const STATE_FREE: u8 = 0;
+const STATE_RESERVED: u8 = 1;
+const STATE_COMMITTED: u8 = 2;
+const TYPE_PRIVATE: u8 = 1;
+const TYPE_IMAGE: u8 = 2;
+const TYPE_DECOMMITTED: u8 = 3;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+struct PageMeta {
+    state: u8,
+    protection: u8,
+    kind: u8,
+    _padding: u8,
+    allocation_base: u32,
+}
+
+/// Operations that must be applied to the already-reserved host guest arena.
+/// A platform implementation can use mprotect/madvise; tests use a no-op backend.
+pub trait VmBackend {
+    type Error;
+
+    fn commit(&mut self, address: GuestAddr, size: u32) -> Result<(), Self::Error>;
+    fn zero(&mut self, address: GuestAddr, size: u32);
+    fn release_pages(&mut self, address: GuestAddr, size: u32);
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VmState {
+    Free,
+    Reserved,
+    Committed,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VmType {
+    None,
+    Private,
+    Image,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MemoryRegion {
+    pub base_address: GuestAddr,
+    pub allocation_base: GuestAddr,
+    pub allocation_protect: u32,
+    pub region_size: u32,
+    pub state: VmState,
+    pub protect: u32,
+    pub kind: VmType,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VmError<E> {
+    InvalidAddress,
+    AddressOverflow,
+    OutOfRange,
+    AlreadyAllocated,
+    NotReserved,
+    NotCommitted,
+    InvalidReleaseSize,
+    Backend(E),
+}
+
+impl<E: fmt::Debug> fmt::Display for VmError<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+pub struct GuestVm {
+    pages: Vec<PageMeta>,
+    allocation_hint: u32,
+}
+
+impl Default for GuestVm {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl GuestVm {
+    pub fn new() -> Self {
+        Self {
+            pages: vec![PageMeta::default(); GUEST_PAGE_COUNT],
+            allocation_hint: ALLOC_START,
+        }
+    }
+
+    pub fn allocate<B: VmBackend>(
+        &mut self,
+        backend: &mut B,
+        address: GuestAddr,
+        size: u32,
+        allocation_type: u32,
+        protection: u32,
+    ) -> Result<GuestAddr, VmError<B::Error>> {
+        if size == 0 {
+            return Ok(GuestAddr::NULL);
+        }
+        if allocation_type & MEM_RESET != 0 {
+            return Ok(address);
+        }
+        if allocation_type & (MEM_COMMIT | MEM_RESERVE) == 0 {
+            return Ok(GuestAddr::NULL);
+        }
+
+        let mut result = GuestAddr::NULL;
+        let mut current_address = address;
+        let mut current_size = size;
+
+        if allocation_type & MEM_RESERVE != 0 || current_address.is_null() {
+            let (base, length) = if !current_address.is_null() {
+                let base = align_down(current_address.0, ALLOCATION_GRANULARITY);
+                let end = current_address.0.checked_add(current_size).ok_or(VmError::AddressOverflow)?;
+                let rounded_end = align_up(end, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)?;
+                let length = rounded_end.checked_sub(base).ok_or(VmError::AddressOverflow)?;
+                self.ensure_range_free(base, length)?;
+                (base, length)
+            } else {
+                let length = align_up(current_size, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)?;
+                let base = if allocation_type & MEM_TOP_DOWN != 0 {
+                    self.find_free_top_down(length)?
+                } else {
+                    self.find_free_hint(length)?
+                }.ok_or(VmError::OutOfRange)?;
+                (base, length)
+            };
+
+            self.mark_reserved(base, length, protection as u8);
+            if current_address.is_null() {
+                current_address = GuestAddr(base);
+            }
+            if allocation_type & MEM_COMMIT == 0 {
+                return Ok(GuestAddr(base));
+            }
+            current_size = length.checked_sub(current_address.0 - base).ok_or(VmError::AddressOverflow)?;
+            result = GuestAddr(base);
+        }
+
+        if allocation_type & MEM_COMMIT != 0 {
+            let start = align_down(current_address.0, GUEST_PAGE_SIZE);
+            let end = align_up(
+                current_address.0.checked_add(current_size).ok_or(VmError::AddressOverflow)?,
+                GUEST_PAGE_SIZE,
+            ).ok_or(VmError::AddressOverflow)?;
+            self.ensure_not_free(start, end - start)?;
+            backend.commit(GuestAddr(start), end - start).map_err(VmError::Backend)?;
+
+            let first = (start / GUEST_PAGE_SIZE) as usize;
+            let count = ((end - start) / GUEST_PAGE_SIZE) as usize;
+            for index in first..first + count {
+                let page = &mut self.pages[index];
+                if page.state != STATE_COMMITTED {
+                    if page.state == STATE_RESERVED && page.kind == TYPE_DECOMMITTED {
+                        backend.zero(GuestAddr((index as u32) * GUEST_PAGE_SIZE), GUEST_PAGE_SIZE);
+                    }
+                    page.state = STATE_COMMITTED;
+                }
+                page.protection = protection as u8;
+                if page.kind == TYPE_DECOMMITTED {
+                    page.kind = TYPE_PRIVATE;
+                }
+            }
+            if result.is_null() {
+                result = GuestAddr(start);
+            }
+        }
+        Ok(result)
+    }
+
+    pub fn free<B: VmBackend>(
+        &mut self,
+        backend: &mut B,
+        address: GuestAddr,
+        size: u32,
+        free_type: u32,
+    ) -> Result<bool, VmError<B::Error>> {
+        if address.0 >= (GUEST_PAGE_COUNT as u32) * GUEST_PAGE_SIZE {
+            return Err(VmError::OutOfRange);
+        }
+        let first = (address.0 / GUEST_PAGE_SIZE) as usize;
+        if free_type & MEM_RELEASE != 0 {
+            if size != 0 || self.pages[first].state == STATE_FREE
+                || self.pages[first].allocation_base != address.0
+            {
+                return Err(VmError::InvalidReleaseSize);
+            }
+            let mut end = first;
+            while end < GUEST_PAGE_COUNT
+                && self.pages[end].state != STATE_FREE
+                && self.pages[end].allocation_base == address.0
+            {
+                end += 1;
+            }
+            let length = ((end - first) as u32) * GUEST_PAGE_SIZE;
+            backend.release_pages(address, length);
+            self.pages[first..end].fill(PageMeta::default());
+            if address.0 < self.allocation_hint {
+                self.allocation_hint = align_down(address.0, ALLOCATION_GRANULARITY);
+            }
+            return Ok(true);
+        }
+
+        if free_type & MEM_DECOMMIT != 0 {
+            let end_address = if size == 0 {
+                (first + 1..GUEST_PAGE_COUNT)
+                    .find(|&p| self.pages[p].state == STATE_FREE
+                        || self.pages[p].allocation_base != self.pages[first].allocation_base)
+                    .unwrap_or(GUEST_PAGE_COUNT) as u32 * GUEST_PAGE_SIZE
+            } else {
+                align_up(address.0.checked_add(size).ok_or(VmError::AddressOverflow)?, GUEST_PAGE_SIZE)
+                    .ok_or(VmError::AddressOverflow)?
+            };
+            let last = ((end_address / GUEST_PAGE_SIZE) as usize).min(GUEST_PAGE_COUNT);
+            for index in first..last {
+                if self.pages[index].state == STATE_FREE {
+                    break;
+                }
+                if size == 0 && self.pages[index].allocation_base != self.pages[first].allocation_base {
+                    break;
+                }
+                if self.pages[index].state == STATE_COMMITTED {
+                    backend.zero(GuestAddr((index as u32) * GUEST_PAGE_SIZE), GUEST_PAGE_SIZE);
+                    self.pages[index].state = STATE_RESERVED;
+                    self.pages[index].kind = TYPE_DECOMMITTED;
+                }
+            }
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    pub fn protect(&mut self, address: GuestAddr, size: u32, protection: u32) -> Result<u32, VmError<core::convert::Infallible>> {
+        if size == 0 {
+            return Err(VmError::OutOfRange);
+        }
+        let end = address.0.checked_add(size).ok_or(VmError::AddressOverflow)?;
+        let start_page = (address.0 / GUEST_PAGE_SIZE) as usize;
+        let end_page = (align_up(end, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)? / GUEST_PAGE_SIZE) as usize;
+        if end_page > GUEST_PAGE_COUNT {
+            return Err(VmError::OutOfRange);
+        }
+        if self.pages[start_page..end_page].iter().any(|p| p.state != STATE_COMMITTED) {
+            return Err(VmError::NotCommitted);
+        }
+        let old = self.pages[start_page].protection as u32;
+        for page in &mut self.pages[start_page..end_page] {
+            page.protection = protection as u8;
+        }
+        Ok(old)
+    }
+
+    pub fn query(&self, address: GuestAddr) -> Result<MemoryRegion, VmError<core::convert::Infallible>> {
+        if address.0 >= (GUEST_PAGE_COUNT as u32) * GUEST_PAGE_SIZE {
+            return Err(VmError::OutOfRange);
+        }
+        let page_index = (address.0 / GUEST_PAGE_SIZE) as usize;
+        let page = self.pages[page_index];
+        let mut end = page_index + 1;
+        while end < GUEST_PAGE_COUNT {
+            let next = self.pages[end];
+            if next.state != page.state || next.allocation_base != page.allocation_base
+                || (page.state == STATE_COMMITTED && next.protection != page.protection)
+            {
+                break;
+            }
+            end += 1;
+        }
+        let state = match page.state {
+            STATE_FREE => VmState::Free,
+            STATE_RESERVED => VmState::Reserved,
+            _ => VmState::Committed,
+        };
+        let kind = match page.kind {
+            TYPE_PRIVATE => VmType::Private,
+            TYPE_IMAGE => VmType::Image,
+            _ => VmType::None,
+        };
+        Ok(MemoryRegion {
+            base_address: GuestAddr((page_index as u32) * GUEST_PAGE_SIZE),
+            allocation_base: if page.state == STATE_FREE { GuestAddr::NULL } else { GuestAddr(page.allocation_base) },
+            allocation_protect: if page.state == STATE_FREE { 0 } else { 4 },
+            region_size: ((end - page_index) as u32) * GUEST_PAGE_SIZE,
+            state,
+            protect: if page.state == STATE_COMMITTED { page.protection as u32 } else { 0 },
+            kind,
+        })
+    }
+
+    pub fn mark_image(&mut self, base: GuestAddr, size: u32) -> Result<(), VmError<core::convert::Infallible>> {
+        if size == 0 {
+            return Err(VmError::OutOfRange);
+        }
+        let end = base.0.checked_add(size).ok_or(VmError::AddressOverflow)?;
+        let start_page = (base.0 / GUEST_PAGE_SIZE) as usize;
+        let end_page = (align_up(end, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)? / GUEST_PAGE_SIZE) as usize;
+        if end_page > GUEST_PAGE_COUNT {
+            return Err(VmError::OutOfRange);
+        }
+        for page in &mut self.pages[start_page..end_page] {
+            page.state = STATE_COMMITTED;
+            page.allocation_base = base.0;
+            page.protection = 0x04;
+            page.kind = TYPE_IMAGE;
+        }
+        Ok(())
+    }
+
+    fn ensure_range_free<E>(&self, address: u32, size: u32) -> Result<(), VmError<E>> {
+        let (first, end) = page_range(address, size)?;
+        if self.pages[first..end].iter().any(|p| p.state != STATE_FREE) {
+            return Err(VmError::AlreadyAllocated);
+        }
+        Ok(())
+    }
+
+    fn ensure_not_free<E>(&self, address: u32, size: u32) -> Result<(), VmError<E>> {
+        let (first, end) = page_range(address, size)?;
+        if self.pages[first..end].iter().any(|p| p.state == STATE_FREE) {
+            return Err(VmError::NotReserved);
+        }
+        Ok(())
+    }
+
+    fn mark_reserved(&mut self, address: u32, size: u32, protection: u8) {
+        let (first, end) = page_range(address, size).expect("validated guest VM reservation");
+        for (index, page) in self.pages[first..end].iter_mut().enumerate() {
+            *page = PageMeta {
+                state: STATE_RESERVED,
+                protection,
+                kind: TYPE_PRIVATE,
+                allocation_base: address,
+                _padding: 0,
+            };
+            let _ = index;
+        }
+    }
+
+    fn find_free_hint<E>(&mut self, size: u32) -> Result<Option<u32>, VmError<E>> {
+        for pass in 0..2 {
+            let start = if pass == 0 { self.allocation_hint } else { ALLOC_START };
+            let mut address = start;
+            while let Some(end) = address.checked_add(size) {
+                if end > ALLOC_END || end <= address {
+                    break;
+                }
+                if self.ensure_range_free::<E>(address, size).is_ok() {
+                    self.allocation_hint = align_up(end, ALLOCATION_GRANULARITY).unwrap_or(ALLOC_END);
+                    return Ok(Some(address));
+                }
+                address = address.checked_add(ALLOCATION_GRANULARITY).ok_or(VmError::AddressOverflow)?;
+            }
+        }
+        Ok(None)
+    }
+
+    fn find_free_top_down<E>(&self, size: u32) -> Result<Option<u32>, VmError<E>> {
+        let mut address = align_down(ALLOC_END.checked_sub(size).ok_or(VmError::OutOfRange)?, ALLOCATION_GRANULARITY);
+        loop {
+            if address < ALLOC_START {
+                break;
+            }
+            if self.ensure_range_free::<E>(address, size).is_ok() {
+                return Ok(Some(address));
+            }
+            if address < ALLOCATION_GRANULARITY {
+                break;
+            }
+            address -= ALLOCATION_GRANULARITY;
+        }
+        Ok(None)
+    }
+}
+
+fn page_range(address: u32, size: u32) -> Result<(usize, usize), VmError<core::convert::Infallible>> {
+    if size == 0 {
+        return Err(VmError::OutOfRange);
+    }
+    let end = address.checked_add(size).ok_or(VmError::AddressOverflow)?;
+    let start = (address / GUEST_PAGE_SIZE) as usize;
+    let rounded_end = align_up(end, GUEST_PAGE_SIZE).ok_or(VmError::AddressOverflow)?;
+    let last = (rounded_end / GUEST_PAGE_SIZE) as usize;
+    if last > GUEST_PAGE_COUNT || start >= last {
+        return Err(VmError::OutOfRange);
+    }
+    Ok((start, last))
+}
+
+const fn align_down(value: u32, alignment: u32) -> u32 {
+    value & !(alignment - 1)
+}
+
+fn align_up(value: u32, alignment: u32) -> Option<u32> {
+    value.checked_add(alignment - 1).map(|v| align_down(v, alignment))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct TestBackend {
+        commits: Vec<(u32, u32)>,
+        zeroes: Vec<(u32, u32)>,
+        releases: Vec<(u32, u32)>,
+    }
+
+    impl VmBackend for TestBackend {
+        type Error = ();
+
+        fn commit(&mut self, address: GuestAddr, size: u32) -> Result<(), Self::Error> {
+            self.commits.push((address.0, size));
+            Ok(())
+        }
+        fn zero(&mut self, address: GuestAddr, size: u32) {
+            self.zeroes.push((address.0, size));
+        }
+        fn release_pages(&mut self, address: GuestAddr, size: u32) {
+            self.releases.push((address.0, size));
+        }
+    }
+
+    #[test]
+    fn reserves_commits_queries_and_releases_pages() {
+        let mut vm = GuestVm::new();
+        let mut backend = TestBackend::default();
+        let base = vm.allocate(&mut backend, GuestAddr::NULL, 0x3000, MEM_RESERVE | MEM_COMMIT, 4).unwrap();
+        assert_eq!(base, GuestAddr(ALLOC_START));
+        assert_eq!(backend.commits, vec![(ALLOC_START, 0x3000)]);
+        let region = vm.query(base).unwrap();
+        assert_eq!(region.state, VmState::Committed);
+        assert_eq!(region.region_size, 0x3000);
+        assert_eq!(region.kind, VmType::Private);
+
+        assert_eq!(vm.free(&mut backend, base, 0, MEM_RELEASE).unwrap(), true);
+        assert_eq!(backend.releases, vec![(ALLOC_START, 0x3000)]);
+        assert_eq!(vm.query(base).unwrap().state, VmState::Free);
+    }
+
+    #[test]
+    fn decommit_recommit_zeroes_pages() {
+        let mut vm = GuestVm::new();
+        let mut backend = TestBackend::default();
+        let base = vm.allocate(&mut backend, GuestAddr::NULL, 0x2000, MEM_RESERVE | MEM_COMMIT, 4).unwrap();
+        vm.free(&mut backend, base, 0x1000, MEM_DECOMMIT).unwrap();
+        assert_eq!(vm.query(base).unwrap().state, VmState::Reserved);
+        vm.allocate(&mut backend, base, 0x1000, MEM_COMMIT, 4).unwrap();
+        assert_eq!(backend.zeroes, vec![(base.0, 0x1000)]);
+        assert_eq!(vm.query(base).unwrap().state, VmState::Committed);
+    }
+
+    #[test]
+    fn rejects_overlapping_reservations_and_invalid_release() {
+        let mut vm = GuestVm::new();
+        let mut backend = TestBackend::default();
+        let base = vm.allocate(&mut backend, GuestAddr::NULL, 0x1000, MEM_RESERVE, 4).unwrap();
+        assert_eq!(vm.allocate(&mut backend, base, 0x1000, MEM_RESERVE, 4), Err(VmError::AlreadyAllocated));
+        assert_eq!(vm.free(&mut backend, base, 0x1000, MEM_RELEASE), Err(VmError::InvalidReleaseSize));
+    }
+
+    #[test]
+    fn protect_requires_all_pages_to_be_committed() {
+        let mut vm = GuestVm::new();
+        let mut backend = TestBackend::default();
+        let base = vm.allocate(&mut backend, GuestAddr::NULL, 0x2000, MEM_RESERVE | MEM_COMMIT, 4).unwrap();
+        assert_eq!(vm.protect(base, 0x1000, 0x20).unwrap(), 4);
+        assert_eq!(vm.query(base).unwrap().protect, 0x20);
+        assert_eq!(vm.protect(GuestAddr(base.0 + 0x1000), 0x1000, 0x20), Ok(4));
+    }
+
+    #[test]
+    fn top_down_allocations_use_high_addresses() {
+        let mut vm = GuestVm::new();
+        let mut backend = TestBackend::default();
+        let base = vm.allocate(&mut backend, GuestAddr::NULL, 0x1000, MEM_RESERVE | MEM_TOP_DOWN, 4).unwrap();
+        assert!(base.0 > ALLOC_END - 0x100000);
+        assert_eq!(base.0 % ALLOCATION_GRANULARITY, 0);
+    }
+}
