@@ -243,6 +243,101 @@ impl Pe32Image {
             .ok_or(PeError::UnterminatedString(rva))?;
         Ok(&bytes[..end])
     }
+
+    /// Parse the import descriptor table and PE32 thunk arrays. The walk is
+    /// bounded by the directory, image and file; it never maps or mutates data.
+    pub fn parse_imports(&self, file: &[u8]) -> Result<Vec<PeImportModule>, PeError> {
+        const IMPORT_DIRECTORY_INDEX: usize = 1;
+        const IMPORT_DESCRIPTOR_SIZE: u32 = 20;
+        const MAX_IMPORT_DESCRIPTORS: u32 = 4096;
+        const MAX_THUNKS_PER_MODULE: u32 = 65_536;
+        const ORDINAL_FLAG32: u32 = 0x8000_0000;
+
+        let directory = self.directories[IMPORT_DIRECTORY_INDEX];
+        if directory.virtual_address == 0 || directory.size == 0 {
+            return Ok(Vec::new());
+        }
+        if directory.size < IMPORT_DESCRIPTOR_SIZE {
+            return Err(PeError::InvalidImportDirectory);
+        }
+        let descriptor_count = (directory.size / IMPORT_DESCRIPTOR_SIZE).min(MAX_IMPORT_DESCRIPTORS);
+        let mut modules = Vec::new();
+        let mut terminated = false;
+
+        for index in 0..descriptor_count {
+            let descriptor_rva = directory.virtual_address
+                .checked_add(index.checked_mul(IMPORT_DESCRIPTOR_SIZE).ok_or(PeError::IntegerOverflow)?)
+                .ok_or(PeError::IntegerOverflow)?;
+            let original_first_thunk = self.read_rva_u32(file, descriptor_rva)?;
+            let timestamp = self.read_rva_u32(file, descriptor_rva + 4)?;
+            let forwarder_chain = self.read_rva_u32(file, descriptor_rva + 8)?;
+            let name_rva = self.read_rva_u32(file, descriptor_rva + 12)?;
+            let first_thunk = self.read_rva_u32(file, descriptor_rva + 16)?;
+
+            if original_first_thunk == 0 && timestamp == 0 && forwarder_chain == 0
+                && name_rva == 0 && first_thunk == 0
+            {
+                terminated = true;
+                break;
+            }
+            if name_rva == 0 || first_thunk == 0 {
+                return Err(PeError::InvalidImportDirectory);
+            }
+
+            let module_name = self.read_c_string_rva(file, name_rva, 260)?.to_vec();
+            let thunk_rva = if original_first_thunk != 0 { original_first_thunk } else { first_thunk };
+            let mut symbols = Vec::new();
+            let mut thunk_terminated = false;
+
+            for thunk_index in 0..MAX_THUNKS_PER_MODULE {
+                let entry_rva = thunk_rva
+                    .checked_add(thunk_index.checked_mul(4).ok_or(PeError::IntegerOverflow)?)
+                    .ok_or(PeError::IntegerOverflow)?;
+                let value = self.read_rva_u32(file, entry_rva)?;
+                if value == 0 {
+                    thunk_terminated = true;
+                    break;
+                }
+                if value & ORDINAL_FLAG32 != 0 {
+                    symbols.push(PeImportSymbol::Ordinal((value & 0xffff) as u16));
+                } else {
+                    let hint_name_rva = value & !ORDINAL_FLAG32;
+                    let hint = self.read_rva_u16(file, hint_name_rva)?;
+                    let name_rva = hint_name_rva.checked_add(2).ok_or(PeError::IntegerOverflow)?;
+                    let name = self.read_c_string_rva(file, name_rva, 4096)?.to_vec();
+                    symbols.push(PeImportSymbol::Name { hint, name });
+                }
+            }
+            if !thunk_terminated {
+                return Err(PeError::UnterminatedThunkTable(thunk_rva));
+            }
+
+            modules.push(PeImportModule {
+                name: module_name,
+                original_first_thunk,
+                timestamp,
+                forwarder_chain,
+                first_thunk,
+                symbols,
+            });
+        }
+
+        if !terminated {
+            return Err(PeError::UnterminatedImportDescriptors);
+        }
+        Ok(modules)
+    }
+
+    fn read_rva_u16(&self, file: &[u8], rva: u32) -> Result<u16, PeError> {
+        let offset = self.file_offset_for_rva(rva, 2).ok_or(PeError::RvaNotFileBacked(rva))?;
+        read_u16(file, offset)
+    }
+
+    fn read_rva_u32(&self, file: &[u8], rva: u32) -> Result<u32, PeError> {
+        let offset = self.file_offset_for_rva(rva, 4).ok_or(PeError::RvaNotFileBacked(rva))?;
+        read_u32(file, offset)
+    }
+
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
