@@ -1193,6 +1193,57 @@ mod ffi_tests {
         1
     }
 
+    extern "C" fn capture_tls_callback(callback: u32, context: *mut core::ffi::c_void) -> u32 {
+        let callbacks = unsafe { &mut *context.cast::<Vec<u32>>() };
+        callbacks.push(callback);
+        1
+    }
+
+    #[test]
+    fn ffi_tls_metadata_and_callback_iteration_are_bounded() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        image[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        image[0x80..0x84].copy_from_slice(&0x0000_4550u32.to_le_bytes());
+        image[0x84..0x86].copy_from_slice(&0x014cu16.to_le_bytes());
+        image[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+        image[0x94..0x96].copy_from_slice(&0xE0u16.to_le_bytes());
+        let opt = 0x98;
+        image[opt..opt + 2].copy_from_slice(&0x10Bu16.to_le_bytes());
+        image[opt + 28..opt + 32].copy_from_slice(&0x0040_0000u32.to_le_bytes());
+        image[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
+        image[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
+        image[opt + 96 + 9 * 8..opt + 96 + 9 * 8 + 4]
+            .copy_from_slice(&0x2300u32.to_le_bytes());
+        image[opt + 96 + 9 * 8 + 4..opt + 96 + 9 * 8 + 8]
+            .copy_from_slice(&24u32.to_le_bytes());
+        image[0x2300..0x2304].copy_from_slice(&0x0040_2400u32.to_le_bytes());
+        image[0x2304..0x2308].copy_from_slice(&0x0040_2408u32.to_le_bytes());
+        image[0x2308..0x230C].copy_from_slice(&0x0040_2500u32.to_le_bytes());
+        image[0x230C..0x2310].copy_from_slice(&0x0040_2600u32.to_le_bytes());
+        image[0x2310..0x2314].copy_from_slice(&16u32.to_le_bytes());
+        image[0x2600..0x2604].copy_from_slice(&0x0040_1100u32.to_le_bytes());
+        image[0x2604..0x2608].copy_from_slice(&0x0040_1200u32.to_le_bytes());
+
+        let mut info = Fc3PeTlsInfo::default();
+        let status = unsafe { fc3_rust_pe_get_tls_info(image.as_ptr(), image.len(), &mut info) };
+        assert_eq!(status, 1);
+        assert_eq!(info.directory_rva, 0x2300);
+        assert_eq!(info.zero_fill, 16);
+
+        let mut callbacks = Vec::new();
+        let count = unsafe {
+            fc3_rust_pe_for_each_tls_callback(
+                image.as_ptr(),
+                image.len(),
+                Some(capture_tls_callback),
+                (&mut callbacks as *mut Vec<u32>).cast(),
+            )
+        };
+        assert_eq!(count, 2);
+        assert_eq!(callbacks, vec![0x0040_1100, 0x0040_1200]);
+    }
+
     #[test]
     fn ffi_pe_relocation_applies_highlow_fixups() {
         let mut image = vec![0u8; 0x3000];
