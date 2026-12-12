@@ -97,24 +97,49 @@ void main() {
         return;
     }
 
-    // Stage 1: broad coverage of the complete search window. Two samples per
-    // candidate reduce texture work while preserving the full +/-16 px range.
-    for (int y = -radius; y <= radius; y += 8) {
-        for (int x = -radius; x <= radius; x += 8) {
-            ivec2 motion = ivec2(x, y);
-            float error = blockErrorCoarse(origin, motion);
-            if (error < bestError) {
-                secondBestError = bestError;
-                bestError = error;
-                bestMotion = motion;
-            } else if (error < secondBestError) {
-                secondBestError = error;
+    // Stage 1: sparse radial coverage. The center plus eight points on the
+    // search-window perimeter cover all directions with only nine candidates.
+    // Two luma samples keep this pass cheap; uncertain matches fall back to
+    // the complete 8 px grid below before any vector is accepted.
+    const ivec2 radial[9] = ivec2[9](
+        ivec2(0, 0),
+        ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1),
+        ivec2(1, 1), ivec2(-1, 1), ivec2(1, -1), ivec2(-1, -1));
+    for (int i = 0; i < 9; ++i) {
+        ivec2 motion = radial[i] * radius;
+        float error = blockErrorCoarse(origin, motion);
+        if (error < bestError) {
+            secondBestError = bestError;
+            bestError = error;
+            bestMotion = motion;
+        } else if (error < secondBestError) {
+            secondBestError = error;
+        }
+    }
+
+    // A sparse match is trusted only when it is both photometrically good and
+    // clearly separated from the runner-up. Otherwise run the original dense
+    // 8 px grid to protect fast pans, thin geometry, and repetitive textures.
+    float radialUniqueness = clamp(
+        (secondBestError - bestError) / max(secondBestError, 1.0e-3), 0.0, 1.0);
+    bool needsDenseSearch = bestError > 0.035 || radialUniqueness < 0.12;
+    if (needsDenseSearch) {
+        for (int y = -radius; y <= radius; y += 8) {
+            for (int x = -radius; x <= radius; x += 8) {
+                ivec2 motion = ivec2(x, y);
+                float error = blockErrorCoarse(origin, motion);
+                if (error < bestError) {
+                    secondBestError = bestError;
+                    bestError = error;
+                    bestMotion = motion;
+                } else if (error < secondBestError) {
+                    secondBestError = error;
+                }
             }
         }
     }
 
-    // Most of the image is often static. If the zero-motion candidate is
-    // already an excellent match, skip both refinement passes for this tile.
+    // A near-exact zero-motion result can skip both refinement passes.
     bool staticMatch = all(equal(bestMotion, ivec2(0))) && bestError < 0.0025;
 
     if (!staticMatch) {
