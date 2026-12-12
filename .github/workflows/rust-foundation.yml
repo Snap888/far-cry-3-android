@@ -61,6 +61,8 @@ jobs:
         run: cargo test --workspace
       - name: Check JIT for Android ARM64
         run: cargo check -p ac-jit --target aarch64-linux-android
+      - name: Verify C and Rust CPU ABI layout
+        run: bash tools/check_cpu_abi.sh
       - name: Lint Rust foundation crates
         run: >-
           cargo clippy
