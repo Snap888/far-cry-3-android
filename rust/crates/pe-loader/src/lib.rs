@@ -1058,7 +1058,10 @@ mod tests {
         for i in 0..256 {
             put32(&mut image, 0x2600 + i * 4, 0x0040_1100);
         }
-        assert_eq!(parse_mapped_tls(&image).unwrap().unwrap().callbacks.len(), 256);
+        assert_eq!(
+            parse_mapped_tls(&image).unwrap().unwrap().callbacks.len(),
+            256
+        );
         put32(&mut image, 0x2600 + 256 * 4, 0x0040_1300);
         assert_eq!(
             parse_mapped_tls(&image).unwrap_err(),
