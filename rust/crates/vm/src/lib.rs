@@ -707,6 +707,34 @@ pub unsafe extern "C" fn fc3_rust_vm_copy_committed_pages(
     GUEST_PAGE_COUNT
 }
 
+/// Apply validated PE32 HIGHLOW relocations to a writable mapped image.
+///
+/// # Safety
+/// image must reference image_len writable bytes for the duration of the call.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_pe_apply_relocations(
+    image: *mut u8,
+    image_len: usize,
+    image_base: u32,
+    preferred_base: u32,
+) -> i32 {
+    if image.is_null() || image_len == 0 || image_len > isize::MAX as usize {
+        return -1;
+    }
+    let Ok(mapped_size) = u32::try_from(image_len) else {
+        return -1;
+    };
+    if image_base.checked_add(mapped_size).is_none() {
+        return -1;
+    }
+    let delta = image_base.wrapping_sub(preferred_base);
+    let bytes = unsafe { core::slice::from_raw_parts_mut(image, image_len) };
+    match fc3_pe_loader::apply_mapped_relocations(bytes, delta) {
+        Ok(count) => i32::try_from(count).unwrap_or(-1),
+        Err(_) => -1,
+    }
+}
+
 /// Enumerate import symbols from a mapped PE32 image and invoke a C resolver.
 ///
 /// # Safety
