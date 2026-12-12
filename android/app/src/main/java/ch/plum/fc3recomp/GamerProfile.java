@@ -140,9 +140,25 @@ final class GamerProfile {
         if("high".equalsIgnoreCase(v))return 2;if("medium".equalsIgnoreCase(v))return 1;return 0;
     }
     private static Document parse(File f)throws Exception{
+        // Android's built-in DocumentBuilderFactory does not consistently implement
+        // the Apache disallow-doctype-decl feature. Calling setFeature() directly
+        // throws ParserConfigurationException on affected Android releases and
+        // prevents even a normal GamerProfile.xml from being saved.
+        //
+        // GamerProfile is a small, app-private UTF-8 file. Reject DTD/entity
+        // declarations before parsing, then disable entity expansion in the DOM.
+        long length=f.length();
+        if(length>8L*1024L*1024L) throw new java.io.IOException("GamerProfile.xml is unexpectedly large");
+        byte[] raw=Files.readAllBytes(f.toPath());
+        String xml=new String(raw,java.nio.charset.StandardCharsets.UTF_8);
+        if(java.util.regex.Pattern.compile("<!\\\\s*(?:DOCTYPE|ENTITY)\\\\b",java.util.regex.Pattern.CASE_INSENSITIVE)
+                .matcher(xml).find()) {
+            throw new java.io.IOException("DTD/entity declarations are not allowed in GamerProfile.xml");
+        }
         DocumentBuilderFactory b=DocumentBuilderFactory.newInstance();
-        b.setFeature("http://apache.org/xml/features/disallow-doctype-decl",true);
-        b.setExpandEntityReferences(false);return b.newDocumentBuilder().parse(f);
+        b.setExpandEntityReferences(false);
+        try { b.setXIncludeAware(false); } catch (UnsupportedOperationException ignored) { }
+        return b.newDocumentBuilder().parse(new java.io.ByteArrayInputStream(raw));
     }
     private static Element child(Element e,String n){if(e==null)return null;for(org.w3c.dom.Node x=e.getFirstChild();x!=null;x=x.getNextSibling())if(x instanceof Element&&n.equals(x.getNodeName()))return(Element)x;return null;}
     private static int integer(Element e,String n,int d){try{return Integer.parseInt(e.getAttribute(n));}catch(Exception x){return d;}}
