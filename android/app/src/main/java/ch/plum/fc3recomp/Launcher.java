@@ -337,43 +337,81 @@ final class Launcher {
         graphicsDraft=act.loadGraphicsSettings();
         panel.removeAllViews();
         TextView info=text(S.t(R.string.graphics_info),13,DIM,false);
-        info.setPadding(dp(4),0,dp(4),dp(8)); panel.addView(info);
-        addGraphicsChoice(R.string.graphics_resolution,act.graphicsResolutions(),true);
-        addGraphicsChoice(R.string.graphics_quality,S.list(R.string.graphics_quality_levels),false);
-        addGraphicsToggle(R.string.graphics_vsync,0);
-        addGraphicsToggle(R.string.graphics_fullscreen,1);
-        addGraphicsToggle(R.string.graphics_show_fps,2);
+        info.setPadding(dp(4),0,dp(4),dp(8));panel.addView(info);
+        addGraphicsChoice(R.string.graphics_resolution,"ResolutionX",act.graphicsResolutions(),null,true);
+        addGraphicsSection(R.string.graphics_render_section);
+        addGraphicsChoice(R.string.graphics_msaa,"MSAALevel",new String[]{"0","2","4","8"},new String[]{"Off","2x","4x","8x"},false);
+        addGraphicsChoice(R.string.graphics_ssao,"SSAOLevel",new String[]{"0","1","2","3"},new String[]{"Off","Low","Medium","High"},false);
+        addGraphicsChoice(R.string.graphics_buffered_frames,"GPUMaxBufferedFrames",new String[]{"1","2","3"},null,false);
+        addGraphicsToggle(R.string.graphics_alpha_to_coverage,"AlphaToCoverage");
+        addGraphicsToggle(R.string.graphics_sds,"SDSM");
+        addGraphicsToggle(R.string.graphics_fullscreen,"Fullscreen");
+        addGraphicsToggle(R.string.graphics_borderless,"Borderless");
+        addGraphicsToggle(R.string.graphics_vsync,"VSync");
+        addGraphicsToggle(R.string.graphics_show_fps,"ShowFPS");
+        addGraphicsToggle(R.string.graphics_disable_mip0,"DisableMip0Loading");
+        addGraphicsToggle(R.string.graphics_async_shaders,"AllowAsynchShaderLoading");
+        addGraphicsSection(R.string.graphics_quality_section);
+        String[] q=GamerProfile.QUALITY_VALUES;
+        int[] labels={R.string.quality_environment,R.string.quality_antiportal,R.string.quality_portal,R.string.quality_postfx,R.string.quality_texture,R.string.quality_texture_resolution,R.string.quality_water,R.string.quality_depth,R.string.quality_vegetation,R.string.quality_terrain,R.string.quality_geometry,R.string.quality_ambient,R.string.quality_deferred_ambient,R.string.quality_shadow};
+        String[] fields=GamerProfile.qualityFields();
+        for(int i=0;i<fields.length;i++)addGraphicsChoice(labels[i],fields[i],q,S.list(R.string.graphics_quality_levels),false);
+        addGraphicsToggle(R.string.graphics_hdr,"Hdr");
+        addGraphicsToggle(R.string.graphics_hdr_fp32,"HdrFP32");
+        addGraphicsToggle(R.string.graphics_reflection_hdr,"ReflectionHdr");
+        addGraphicsSection(R.string.graphics_color_section);
+        addGraphicsSlider(R.string.graphics_brightness,"Brightness");
+        addGraphicsSlider(R.string.graphics_contrast,"Contrast");
+        addGraphicsSlider(R.string.graphics_gamma,"GammaRamp");
         panel.addView(button(S.t(R.string.graphics_save),true,v->{
-            try { act.saveGraphicsSettings(graphicsDraft); graphicsDraft=null; setStatusNotice(S.t(R.string.graphics_saved)); showMain(); }
+            try{act.saveGraphicsSettings(graphicsDraft);graphicsDraft=null;setStatusNotice(S.t(R.string.graphics_saved));showMain();}
             catch(Exception e){setStatusNotice(S.f(R.string.graphics_save_failed,String.valueOf(e.getMessage())));}
         }));
         panel.addView(button(S.t(R.string.btn_back),false,v->showMain()));
         if(panel.getChildCount()>1)panel.getChildAt(1).requestFocus();
     }
-    private void addGraphicsChoice(int label,String[] values,boolean resolution) {
-        TextView caption=text(S.t(label),14,DIM,true);caption.setPadding(dp(4),dp(8),dp(4),dp(3));panel.addView(caption);
+    private void addGraphicsSection(int label){
+        TextView t=text(S.t(label),16,ACCENT,true);t.setPadding(dp(4),dp(14),dp(4),dp(4));panel.addView(t);
+    }
+    private void addGraphicsChoice(int label,String key,String[] values,String[] labels,boolean resolution){
+        addGraphicsChoice(label,key,values,labels,resolution);
+    }
+    private void addGraphicsChoice(int label,String key,String[] values,String[] labels,boolean ignored){
+        TextView caption=text(S.t(label),13,DIM,true);caption.setPadding(dp(4),dp(7),dp(4),dp(2));panel.addView(caption);
         android.widget.Spinner sp=new android.widget.Spinner(a);
-        android.widget.ArrayAdapter<String> ad=new android.widget.ArrayAdapter<>(a,android.R.layout.simple_spinner_item,values);
+        String[] shown=labels==null?values:labels;
+        android.widget.ArrayAdapter<String> ad=new android.widget.ArrayAdapter<>(a,android.R.layout.simple_spinner_item,shown);
         ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);sp.setAdapter(ad);
-        String current=resolution?graphicsDraft.width+"x"+graphicsDraft.height:S.list(R.string.graphics_quality_levels)[Math.max(0,Math.min(4,graphicsDraft.quality))];
+        String current=key.equals("ResolutionX")?graphicsDraft.width+"x"+graphicsDraft.height:graphicsDraft.get(key,"medium");
         int idx=java.util.Arrays.asList(values).indexOf(current);sp.setSelection(Math.max(0,idx));
         sp.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
             boolean initial=true;
-            @Override public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent,View view,int pos,long id){
                 if(initial){initial=false;return;}
-                if(resolution){String[] wh=values[pos].split("x");graphicsDraft.width=Integer.parseInt(wh[0]);graphicsDraft.height=Integer.parseInt(wh[1]);}
-                else graphicsDraft.quality=pos;
+                if(key.equals("ResolutionX")){String[] wh=values[pos].split("x");graphicsDraft.width=Integer.parseInt(wh[0]);graphicsDraft.height=Integer.parseInt(wh[1]);}
+                else graphicsDraft.put(key,values[pos]);
             }
-            @Override public void onNothingSelected(android.widget.AdapterView<?> p){}
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent){}
         });
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,dp(50));panel.addView(sp,lp);
+        panel.addView(sp,new LinearLayout.LayoutParams(-1,dp(46)));
     }
-    private void addGraphicsToggle(int label,int which) {
+    private void addGraphicsToggle(int label,String key){
         TextView item=(TextView)button("",false,null);
-        Runnable refresh=()->{boolean v=which==0?graphicsDraft.vsync:which==1?graphicsDraft.fullscreen:graphicsDraft.showFps;
-            item.setText(S.f(R.string.setting_line,S.t(label),S.t(v?R.string.graphics_on:R.string.graphics_off)));};
-        refresh.run();item.setOnClickListener(v->{if(which==0)graphicsDraft.vsync=!graphicsDraft.vsync;else if(which==1)graphicsDraft.fullscreen=!graphicsDraft.fullscreen;else graphicsDraft.showFps=!graphicsDraft.showFps;refresh.run();});
-        panel.addView(item);
+        Runnable refresh=()->item.setText(S.f(R.string.setting_line,S.t(label),S.t(graphicsDraft.enabled(key,false)?R.string.graphics_on:R.string.graphics_off)));
+        refresh.run();item.setOnClickListener(v->{graphicsDraft.put(key,graphicsDraft.enabled(key,false)?"0":"1");refresh.run();});panel.addView(item);
+    }
+    private void addGraphicsSlider(int label,String key){
+        TextView caption=text("",13,DIM,true);caption.setPadding(dp(4),dp(7),dp(4),0);panel.addView(caption);
+        android.widget.SeekBar bar=new android.widget.SeekBar(a);bar.setMax(100);
+        float raw=1f;try{raw=Float.parseFloat(graphicsDraft.get(key,"1"));}catch(Exception ignored){}
+        int progress=Math.max(0,Math.min(100,Math.round((raw-0.5f)*100f)));
+        bar.setProgress(progress);
+        Runnable refresh=()->caption.setText(S.f(R.string.setting_line,S.t(label),String.format(java.util.Locale.US,"%.2f",0.5f+bar.getProgress()/100f)));
+        refresh.run();bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(android.widget.SeekBar b,int p,boolean from){refresh.run();if(from)graphicsDraft.put(key,String.format(java.util.Locale.US,"%.2f",0.5f+p/100f));}
+            public void onStartTrackingTouch(android.widget.SeekBar b){}
+            public void onStopTrackingTouch(android.widget.SeekBar b){}
+        });panel.addView(bar);
     }
 
     // ------------------------------------------------------------------ widgets
