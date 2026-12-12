@@ -313,7 +313,7 @@ impl GuestVm {
         &self,
         address: GuestAddr,
     ) -> Result<MemoryRegion, VmError<core::convert::Infallible>> {
-        if address.0 >= (GUEST_PAGE_COUNT as u32) * GUEST_PAGE_SIZE {
+        if address.0 as u64 >= (GUEST_PAGE_COUNT as u64) * GUEST_PAGE_SIZE as u64 {
             return Err(VmError::OutOfRange);
         }
         let page_index = (address.0 / GUEST_PAGE_SIZE) as usize;
