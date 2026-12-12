@@ -33,6 +33,7 @@ private:
   Rc<DxvkImage> m_historyImage;
   Rc<DxvkImageView> m_historyView;
   Rc<DxvkImage> m_outputImage;
+  Rc<DxvkImageView> m_outputStorageView;
   Rc<DxvkImageView> m_outputView;
 
   Rc<DxvkBuffer> m_forwardMotion;
