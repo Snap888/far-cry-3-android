@@ -260,13 +260,19 @@ impl Pe32Image {
         if directory.size < IMPORT_DESCRIPTOR_SIZE {
             return Err(PeError::InvalidImportDirectory);
         }
-        let descriptor_count = (directory.size / IMPORT_DESCRIPTOR_SIZE).min(MAX_IMPORT_DESCRIPTORS);
+        let descriptor_count =
+            (directory.size / IMPORT_DESCRIPTOR_SIZE).min(MAX_IMPORT_DESCRIPTORS);
         let mut modules = Vec::new();
         let mut terminated = false;
 
         for index in 0..descriptor_count {
-            let descriptor_rva = directory.virtual_address
-                .checked_add(index.checked_mul(IMPORT_DESCRIPTOR_SIZE).ok_or(PeError::IntegerOverflow)?)
+            let descriptor_rva = directory
+                .virtual_address
+                .checked_add(
+                    index
+                        .checked_mul(IMPORT_DESCRIPTOR_SIZE)
+                        .ok_or(PeError::IntegerOverflow)?,
+                )
                 .ok_or(PeError::IntegerOverflow)?;
             let original_first_thunk = self.read_rva_u32(file, descriptor_rva)?;
             let timestamp = self.read_rva_u32(file, descriptor_rva + 4)?;
@@ -274,8 +280,11 @@ impl Pe32Image {
             let name_rva = self.read_rva_u32(file, descriptor_rva + 12)?;
             let first_thunk = self.read_rva_u32(file, descriptor_rva + 16)?;
 
-            if original_first_thunk == 0 && timestamp == 0 && forwarder_chain == 0
-                && name_rva == 0 && first_thunk == 0
+            if original_first_thunk == 0
+                && timestamp == 0
+                && forwarder_chain == 0
+                && name_rva == 0
+                && first_thunk == 0
             {
                 terminated = true;
                 break;
@@ -285,7 +294,11 @@ impl Pe32Image {
             }
 
             let module_name = self.read_c_string_rva(file, name_rva, 260)?.to_vec();
-            let thunk_rva = if original_first_thunk != 0 { original_first_thunk } else { first_thunk };
+            let thunk_rva = if original_first_thunk != 0 {
+                original_first_thunk
+            } else {
+                first_thunk
+            };
             let mut symbols = Vec::new();
             let mut thunk_terminated = false;
 
@@ -303,7 +316,9 @@ impl Pe32Image {
                 } else {
                     let hint_name_rva = value & !ORDINAL_FLAG32;
                     let hint = self.read_rva_u16(file, hint_name_rva)?;
-                    let name_rva = hint_name_rva.checked_add(2).ok_or(PeError::IntegerOverflow)?;
+                    let name_rva = hint_name_rva
+                        .checked_add(2)
+                        .ok_or(PeError::IntegerOverflow)?;
                     let name = self.read_c_string_rva(file, name_rva, 4096)?.to_vec();
                     symbols.push(PeImportSymbol::Name { hint, name });
                 }
@@ -329,15 +344,18 @@ impl Pe32Image {
     }
 
     fn read_rva_u16(&self, file: &[u8], rva: u32) -> Result<u16, PeError> {
-        let offset = self.file_offset_for_rva(rva, 2).ok_or(PeError::RvaNotFileBacked(rva))?;
+        let offset = self
+            .file_offset_for_rva(rva, 2)
+            .ok_or(PeError::RvaNotFileBacked(rva))?;
         read_u16(file, offset)
     }
 
     fn read_rva_u32(&self, file: &[u8], rva: u32) -> Result<u32, PeError> {
-        let offset = self.file_offset_for_rva(rva, 4).ok_or(PeError::RvaNotFileBacked(rva))?;
+        let offset = self
+            .file_offset_for_rva(rva, 4)
+            .ok_or(PeError::RvaNotFileBacked(rva))?;
         read_u32(file, offset)
     }
-
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
