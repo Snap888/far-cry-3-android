@@ -5,6 +5,7 @@ on:
     branches:
       - mod
       - mod_2
+      - mod_3
   workflow_dispatch:
     inputs:
       build_variant:
