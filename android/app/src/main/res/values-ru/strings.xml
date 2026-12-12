@@ -101,4 +101,17 @@
     <string name="overlay_exit_confirm_message">Игра и приложение будут закрыты. Продолжить?</string>
     <string name="overlay_exit_cancel">Отмена</string>
     <string name="overlay_exit_confirm">Выйти</string>
+    <string name="btn_graphics">ГРАФИКА</string>
+    <string name="graphics_info">Выберите разрешение 16:9 и качество графики. Настройки сохраняются в GamerProfile.xml.</string>
+    <string name="graphics_resolution">Разрешение</string>
+    <string name="graphics_quality">Качество графики</string>
+    <string name="graphics_quality_levels">Низкие|Средние|Высокие|Очень высокие|Максимальные</string>
+    <string name="graphics_vsync">Вертикальная синхронизация</string>
+    <string name="graphics_fullscreen">Полноэкранный режим</string>
+    <string name="graphics_show_fps">Показывать FPS в игре</string>
+    <string name="graphics_on">Включено</string>
+    <string name="graphics_off">Выключено</string>
+    <string name="graphics_save">СОХРАНИТЬ НАСТРОЙКИ ГРАФИКИ</string>
+    <string name="graphics_saved">Настройки графики сохранены.</string>
+    <string name="graphics_save_failed">Не удалось сохранить настройки графики: %1$s</string>
 </resources>
