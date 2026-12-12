@@ -149,4 +149,12 @@
     <string name="graphics_gamma">Gamma</string>
     <string name="graphics_msaa_levels">Off|2x|4x|8x</string>
     <string name="graphics_ssao_levels">Off|Low|Medium|High</string>
+    <string name="graphics_refresh_rate">Refresh rate</string>
+    <string name="graphics_use_d3d11">Use Direct3D 11</string>
+    <string name="graphics_d3d11_multithread">D3D11 multithreaded rendering</string>
+    <string name="graphics_letterbox">Widescreen letterbox</string>
+    <string name="graphics_widescreen_fov">Widescreen field of view</string>
+    <string name="graphics_subresolution">Enable sub-resolution rendering</string>
+    <string name="graphics_subresolution_scale">Sub-resolution scale</string>
+    <string name="graphics_fov_scale">Widescreen FOV scale</string>
 </resources>
