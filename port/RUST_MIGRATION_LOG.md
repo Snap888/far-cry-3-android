@@ -62,6 +62,7 @@ Branch: `rust`, based on `mod_2`.
 - Added TLS directory parsing with checked template/index/callback addresses, a 256-callback limit and required terminator. Rust supplies TLS metadata to C and enumerates callbacks through a C callback after releasing the mapped-image borrow.
 - Added a bounded mapped-image export parser for ordinal-only, named, aliased and forwarded exports. The Rust-mode lifted-DLL loader now consumes this export list through a C registration callback instead of walking the PE export tables directly.
 - Forwarded exports are detected and reported, but are not yet resolved/registered; ordinary named exports retain the existing AOT/Lazy-JIT registration paths.
+- Added an FFI regression test that verifies the C callback receives ordinal-only entries, forwarder strings, and both aliases for a named export.
 - Extended the patched-pcrecomp C syntax probe to compile the Rust-enabled loader in both AOT and `AC_LAZY_JIT` configurations.
 - Hardened TLS block allocation against reversed template ranges, integer overflow and zero-length memory operations.
 - Added cleanup for TLS thread initialization when the per-thread TLS vector allocation fails, avoiding a write through a null guest address.
@@ -76,7 +77,7 @@ Branch: `rust`, based on `mod_2`.
 - No user-facing strings were added; localization packages did not need changes.
 
 ### Validation
-- CI run [#49018275961](https://github.com/Snap888/far-cry-3-android/actions/runs/49018275961) passed: workspace tests (including PE image mapping, relocations, TLS metadata/callbacks, named/ordinal/forwarded export parsing and VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS/export FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c` in AOT and Lazy JIT modes, Android build-script shell syntax validation, and strict Clippy.
+- CI run [#49018398349](https://github.com/Snap888/far-cry-3-android/actions/runs/49018398349) passed: workspace tests (including PE image mapping, relocations, TLS metadata/callbacks, named/ordinal/forwarded export parsing and VM FFI round trips), Android ARM64 checks/builds, NDK shared-object link probe for VM and PE/TLS/export FFI with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, Rust-enabled C syntax checks of `mem.c` and `loader.c` in AOT and Lazy JIT modes, Android build-script shell syntax validation, and strict Clippy.
 - The CMake integration and full `libfc3recomp.so` build with `FC3_RUST_VM=ON` have not yet been run because they require the full DXVK/game recomp build inputs.
 - An APK build and on-device gameplay smoke test remain pending.
 
