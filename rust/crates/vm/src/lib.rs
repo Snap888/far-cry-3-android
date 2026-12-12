@@ -610,3 +610,138 @@ mod tests {
         assert_eq!(base.0 % ALLOCATION_GRANULARITY, 0);
     }
 }
+
+
+// ---------------------------------------------------------------------------
+// Optional C ABI bridge. The default Android build remains on the legacy C VM;
+// tools/build_android_so.sh can opt into this backend with RUST_VM=1.
+use std::sync::{Mutex, OnceLock};
+
+static LIVE_VM: OnceLock<Mutex<GuestVm>> = OnceLock::new();
+
+fn live_vm() -> &'static Mutex<GuestVm> {
+    LIVE_VM.get_or_init(|| Mutex::new(GuestVm::new()))
+}
+
+struct CBackend;
+
+unsafe extern "C" {
+    fn tm_rust_vm_host_commit(address: u32, size: u32) -> i32;
+    fn tm_rust_vm_host_zero(address: u32, size: u32);
+    fn tm_rust_vm_host_release(address: u32, size: u32);
+}
+
+impl VmBackend for CBackend {
+    type Error = i32;
+
+    fn commit(&mut self, address: GuestAddr, size: u32) -> Result<(), Self::Error> {
+        let result = unsafe { tm_rust_vm_host_commit(address.0, size) };
+        if result == 0 { Ok(()) } else { Err(result) }
+    }
+
+    fn zero(&mut self, address: GuestAddr, size: u32) {
+        unsafe { tm_rust_vm_host_zero(address.0, size) };
+    }
+
+    fn release_pages(&mut self, address: GuestAddr, size: u32) {
+        unsafe { tm_rust_vm_host_release(address.0, size) };
+    }
+}
+
+#[repr(C)]
+pub struct Fc3VmMemoryBasicInformation {
+    pub base_address: u32,
+    pub allocation_base: u32,
+    pub allocation_protect: u32,
+    pub region_size: u32,
+    pub state: u32,
+    pub protect: u32,
+    pub kind: u32,
+}
+
+#[no_mangle]
+pub extern "C" fn fc3_rust_vm_alloc(
+    address: u32,
+    size: u32,
+    allocation_type: u32,
+    protection: u32,
+) -> u32 {
+    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    vm.allocate(&mut CBackend, GuestAddr(address), size, allocation_type, protection)
+        .map(|value| value.0)
+        .unwrap_or(0)
+}
+
+#[no_mangle]
+pub extern "C" fn fc3_rust_vm_free(
+    address: u32,
+    size: u32,
+    free_type: u32,
+) -> i32 {
+    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    match vm.free(&mut CBackend, GuestAddr(address), size, free_type) {
+        Ok(true) => 1,
+        Ok(false) | Err(_) => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn fc3_rust_vm_query(
+    address: u32,
+    output: *mut Fc3VmMemoryBasicInformation,
+) -> i32 {
+    if output.is_null() {
+        return 0;
+    }
+    let vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Ok(region) = vm.query(GuestAddr(address)) else {
+        return 0;
+    };
+    let state = match region.state {
+        VmState::Free => 0x10000,
+        VmState::Reserved => MEM_RESERVE,
+        VmState::Committed => MEM_COMMIT,
+    };
+    let kind = match region.kind {
+        VmType::None => 0,
+        VmType::Private => 0x20000,
+        VmType::Image => 0x1000000,
+    };
+    unsafe {
+        output.write(Fc3VmMemoryBasicInformation {
+            base_address: region.base_address.0,
+            allocation_base: region.allocation_base.0,
+            allocation_protect: region.allocation_protect,
+            region_size: region.region_size,
+            state,
+            protect: region.protect,
+            kind,
+        });
+    }
+    1
+}
+
+#[no_mangle]
+pub extern "C" fn fc3_rust_vm_protect(
+    address: u32,
+    size: u32,
+    protection: u32,
+    old_protection: *mut u32,
+) -> i32 {
+    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    match vm.protect(GuestAddr(address), size, protection) {
+        Ok(old) => {
+            if !old_protection.is_null() {
+                unsafe { old_protection.write(old) };
+            }
+            1
+        }
+        Err(_) => 0,
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn fc3_rust_vm_mark_image(address: u32, size: u32) {
+    let mut vm = live_vm().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _ = vm.mark_image(GuestAddr(address), size);
+}
