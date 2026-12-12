@@ -20,6 +20,7 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 cat > "$TMP/vm_link_probe.cpp" <<'EOF'
 #include <cstdint>
+#include <cstddef>
 
 extern "C" int tm_rust_vm_host_commit(std::uint32_t, std::uint32_t) { return 0; }
 extern "C" void tm_rust_vm_host_zero(std::uint32_t, std::uint32_t) {}
