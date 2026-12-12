@@ -430,7 +430,7 @@ int tm_load_image(const char *path) {
     g_image.size_of_image = image_size;
 #endif
 #ifdef FC3_RUST_VM
-    (void)nsec; (void)optsz; (void)size_hdr; (void)imp_rva;
+    (void)nsec; (void)optsz; (void)size_hdr; (void)imp_rva; (void)tls_rva;
 #endif
     uint32_t base = g_image.image_base;
     if (!tm_vm_alloc(base, g_image.size_of_image, 0x3000, 4)) { free(file); TM_ERR("image range %08X busy", base); return -1; }
