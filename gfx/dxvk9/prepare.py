@@ -45,8 +45,8 @@ replace("src/d3d9/d3d9_swapchain.h",
         '#include "d3d9_device.h"\n',
         '#include "d3d9_device.h"\n#include "../dxvk/framegen_runtime.h"\n')
 replace("src/d3d9/d3d9_swapchain.h",
-        '  Rc m_context;\n',
-        '  Rc m_context;\n  DxvkFrameGenRuntime m_frameGen;\n')
+        '    Rc<DxvkContext>           m_context;\n',
+        '    Rc<DxvkContext>           m_context;\n    DxvkFrameGenRuntime      m_frameGen;\n')
 replace("src/d3d9/d3d9_swapchain.cpp",
         '  // Bump our frame id.\n  ++m_frameId;\n  for (uint32_t i = 0; i < SyncInterval || i < 1; i++) {',
         '  const bool frameGenRequested = env::getEnvVar("FC3_FRAMEGEN") == "1" && SyncInterval <= 1;\n'
