@@ -338,42 +338,28 @@ final class Launcher {
         panel.removeAllViews();
         TextView info=text(S.t(R.string.graphics_info),13,DIM,false);
         info.setPadding(dp(4),0,dp(4),dp(8));panel.addView(info);
-        addGraphicsChoice(R.string.graphics_resolution,"ResolutionX",act.graphicsResolutions(),null,true);
-        addGraphicsSection(R.string.graphics_render_section);
-        addGraphicsChoice(R.string.graphics_msaa,"MSAALevel",new String[]{"0","2","4","8"},S.list(R.string.graphics_msaa_levels),false);
-        addGraphicsChoice(R.string.graphics_ssao,"SSAOLevel",new String[]{"0","1","2","3"},S.list(R.string.graphics_ssao_levels),false);
-        addGraphicsChoice(R.string.graphics_buffered_frames,"GPUMaxBufferedFrames",new String[]{"1","2","3"},null,false);
-        addGraphicsChoice(R.string.graphics_refresh_rate,"RefreshRate",new String[]{"30","40","50","60","72","90","120","144"},null,false);
-        addGraphicsToggle(R.string.graphics_alpha_to_coverage,"AlphaToCoverage");
-        addGraphicsToggle(R.string.graphics_sds,"SDSM");
-        addGraphicsToggle(R.string.graphics_fullscreen,"Fullscreen");
-        addGraphicsToggle(R.string.graphics_borderless,"Borderless");
-        addGraphicsToggle(R.string.graphics_vsync,"VSync");
-        addGraphicsToggle(R.string.graphics_show_fps,"ShowFPS");
-        addGraphicsToggle(R.string.graphics_disable_mip0,"DisableMip0Loading");
-        addGraphicsToggle(R.string.graphics_async_shaders,"AllowAsynchShaderLoading");
-        addGraphicsToggle(R.string.graphics_use_d3d11,"UseD3D11");
-        addGraphicsToggle(R.string.graphics_d3d11_multithread,"D3D11MultithreadedRendering");
-        addGraphicsToggle(R.string.graphics_letterbox,"WidescreenLetterbox");
-        addGraphicsToggle(R.string.graphics_widescreen_fov,"UseWidescreenFOV");
-        addGraphicsToggle(R.string.graphics_subresolution,"EnableSubResolution");
-        addSubResolutionScale();
-        addGraphicsSlider(R.string.graphics_fov_scale,"FOVScaleFactor");
         addGraphicsSection(R.string.graphics_quality_section);
-        String[] q=GamerProfile.QUALITY_VALUES;
-        int[] labels={R.string.quality_environment,R.string.quality_antiportal,R.string.quality_portal,R.string.quality_postfx,R.string.quality_texture,R.string.quality_texture_resolution,R.string.quality_water,R.string.quality_depth,R.string.quality_vegetation,R.string.quality_terrain,R.string.quality_geometry,R.string.quality_ambient,R.string.quality_deferred_ambient,R.string.quality_shadow};
-        String[] fields=GamerProfile.qualityFields();
-        for(int i=0;i<fields.length;i++){
-            if(fields[i].equals("AntiPortalQuality"))addGraphicsChoice(labels[i],fields[i],new String[]{"default","low","medium","high","veryhigh","ultra"},S.list(R.string.graphics_quality_levels_default),false);
-            else addGraphicsChoice(labels[i],fields[i],q,S.list(R.string.graphics_quality_levels),false);
-        }
-        addGraphicsToggle(R.string.graphics_hdr,"Hdr");
-        addGraphicsToggle(R.string.graphics_hdr_fp32,"HdrFP32");
-        addGraphicsToggle(R.string.graphics_reflection_hdr,"ReflectionHdr");
-        addGraphicsSection(R.string.graphics_color_section);
-        addGraphicsSlider(R.string.graphics_brightness,"Brightness");
-        addGraphicsSlider(R.string.graphics_contrast,"Contrast");
-        addGraphicsSlider(R.string.graphics_gamma,"GammaRamp");
+        String[] levels={"low","medium","high","veryhigh","ultra","custom"};
+        addGraphicsChoice(R.string.graphics_quality,"quality:"+String.join(",",GamerProfile.qualityFields()),levels,S.list(R.string.graphics_quality_levels_overall),false);
+        addGraphicsChoice(R.string.quality_texture,"quality:TextureQuality,TextureResolutionQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_ambient,"quality:AmbientQuality,DeferredAmbientQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_shadow,"quality:ShadowQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_postfx,"quality:PostFxQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_geometry,"quality:GeometryQuality,DepthPassQuality,AntiPortalQuality,PortalQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_vegetation,"quality:VegetationQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_surface,"quality:TerrainQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_water,"quality:WaterQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsChoice(R.string.quality_environment,"quality:EnvironmentQuality",GamerProfile.QUALITY_VALUES,S.list(R.string.graphics_quality_levels_basic),false);
+        addGraphicsSection(R.string.graphics_render_section);
+        addGraphicsChoice(R.string.graphics_resolution,"ResolutionX",act.graphicsResolutions(),null,true);
+        addWindowModeChoice();
+        addGraphicsToggle(R.string.graphics_vsync,"VSync");
+        addGraphicsChoice(R.string.graphics_buffered_frames,"GPUMaxBufferedFrames",new String[]{"1","2","3"},null,false);
+        addGraphicsToggle(R.string.graphics_letterbox,"WidescreenLetterbox");
+        addGraphicsChoice(R.string.graphics_msaa,"MSAALevel",new String[]{"0","2","4","8"},S.list(R.string.graphics_msaa_levels),false);
+        addGraphicsToggle(R.string.graphics_alpha_to_coverage,"AlphaToCoverage");
+        addGraphicsChoice(R.string.graphics_ssao,"SSAOLevel",new String[]{"0","1","2","3"},S.list(R.string.graphics_ssao_levels),false);
+        addGraphicsSlider(R.string.graphics_fov_scale,"FOVScaleFactor");
         panel.addView(button(S.t(R.string.graphics_save),true,v->{
             try{act.saveGraphicsSettings(graphicsDraft);graphicsDraft=null;setStatusNotice(S.t(R.string.graphics_saved));showMain();}
             catch(Exception e){setStatusNotice(S.f(R.string.graphics_save_failed,String.valueOf(e.getMessage())));}
