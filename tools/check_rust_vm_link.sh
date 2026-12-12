@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${ANDROID_SDK:-}}}"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${ANDROID_SDK:-/usr/local/lib/android/sdk}}}"
 if [[ -z "$SDK" ]]; then
   echo "ANDROID_HOME/ANDROID_SDK_ROOT is required for the Rust VM link probe" >&2
   exit 1
