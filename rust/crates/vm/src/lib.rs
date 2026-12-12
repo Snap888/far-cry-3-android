@@ -721,7 +721,10 @@ pub extern "C" fn fc3_rust_vm_free(address: u32, size: u32, free_type: u32) -> i
 /// # Safety
 /// output must be null or point to writable Fc3VmMemoryBasicInformation storage.
 #[no_mangle]
-pub unsafe extern "C" fn fc3_rust_vm_query(address: u32, output: *mut Fc3VmMemoryBasicInformation) -> i32 {
+pub unsafe extern "C" fn fc3_rust_vm_query(
+    address: u32,
+    output: *mut Fc3VmMemoryBasicInformation,
+) -> i32 {
     if output.is_null() {
         return 0;
     }
