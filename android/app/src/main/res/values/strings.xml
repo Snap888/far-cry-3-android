@@ -157,4 +157,5 @@
     <string name="graphics_subresolution">Enable sub-resolution rendering</string>
     <string name="graphics_subresolution_scale">Sub-resolution scale</string>
     <string name="graphics_fov_scale">Widescreen FOV scale</string>
+    <string name="graphics_quality_levels_default">Default|Low|Medium|High|Very high|Ultra</string>
 </resources>
