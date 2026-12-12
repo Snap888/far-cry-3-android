@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Отмена</string>
     <string name="overlay_exit_confirm">Выйти</string>
     <string name="btn_graphics">ГРАФИКА</string>
-    <string name="graphics_info">Выберите разрешение 16:9 и качество графики. Настройки сохраняются в GamerProfile.xml.</string>
+    <string name="graphics_info">Настройте внутреннее разрешение рендеринга игры и каждый графический параметр отдельно. Изменения сохраняются в GamerProfile.xml и применяются при следующем запуске игры.</string>
     <string name="graphics_resolution">Внутреннее разрешение рендеринга</string>
     <string name="graphics_quality">Качество графики</string>
     <string name="graphics_quality_levels">Низкие|Средние|Высокие|Очень высокие|Максимальные</string>
@@ -145,4 +145,6 @@
     <string name="graphics_brightness">Яркость</string>
     <string name="graphics_contrast">Контрастность</string>
     <string name="graphics_gamma">Гамма</string>
+    <string name="graphics_msaa_levels">Выкл.|2x|4x|8x</string>
+    <string name="graphics_ssao_levels">Выкл.|Низкое|Среднее|Высокое</string>
 </resources>
