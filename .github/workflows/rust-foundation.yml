@@ -59,6 +59,17 @@ jobs:
           cargo fmt --all -- --check
       - name: Test workspace
         run: cargo test --workspace
+      - name: Commit Cargo lockfile
+        run: |
+          if [ -f Cargo.lock ] && ! git diff --quiet -- Cargo.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add Cargo.lock
+            git commit -m "Add Cargo workspace lockfile"
+            git fetch origin rust
+            git rebase origin/rust
+            git push origin HEAD:rust
+          fi
       - name: Check JIT for Android ARM64
         run: cargo check -p ac-jit --target aarch64-linux-android
       - name: Verify C and Rust CPU ABI layout
