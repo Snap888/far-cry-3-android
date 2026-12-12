@@ -31,14 +31,13 @@ float lumaAt(sampler2D image, ivec2 p) {
 
 float blockError(ivec2 origin, ivec2 candidate) {
     float error = 0.0;
-    // A sparse 4x4 pattern reduces bandwidth while retaining edge information.
-    for (int y = 0; y < 8; y += 2) {
-        for (int x = 0; x < 8; x += 2) {
-            ivec2 p = origin + ivec2(x, y);
-            error += abs(lumaAt(previousFrame, p) - lumaAt(currentFrame, p + candidate));
-        }
+    // Four distributed samples keep the search cost bounded at 1080p.
+    const ivec2 offsets[4] = ivec2[4](ivec2(1, 1), ivec2(5, 1), ivec2(1, 5), ivec2(5, 5));
+    for (int i = 0; i < 4; ++i) {
+        ivec2 p = origin + offsets[i];
+        error += abs(lumaAt(previousFrame, p) - lumaAt(currentFrame, p + candidate));
     }
-    return error * (1.0 / 16.0);
+    return error * 0.25;
 }
 
 void main() {
@@ -51,11 +50,11 @@ void main() {
     float bestError = 1.0e20;
     float secondBestError = 1.0e20;
     ivec2 bestMotion = ivec2(0);
-    int radius = int(min(params.searchRadius, 32u));
+    int radius = int(min(params.searchRadius, 16u));
 
     // Coarse integer-pixel search.
-    for (int y = -radius; y <= radius; y += 2) {
-        for (int x = -radius; x <= radius; x += 2) {
+    for (int y = -radius; y <= radius; y += 4) {
+        for (int x = -radius; x <= radius; x += 4) {
             ivec2 motion = ivec2(x, y);
             float error = blockError(origin, motion);
             if (error < bestError) {
