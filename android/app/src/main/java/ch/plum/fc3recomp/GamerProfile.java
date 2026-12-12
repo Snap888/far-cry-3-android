@@ -72,9 +72,18 @@ final class GamerProfile {
             root=d.createElement("GamerProfile");d.appendChild(root);
             Element sound=d.createElement("SoundProfile");root.appendChild(sound);
             attr(sound,"MusicEnabled",1);attr(sound,"MasterVolume",100);attr(sound,"MicEnabled",0);attr(sound,"IncomingVoiceEnabled",0);attr(sound,"Language","russian");
-            Element specific=d.createElement("ProfileSpecificGameProfile");root.appendChild(specific);
-            attr(specific,"Sensitivity",1);attr(specific,"Invert_x",0);attr(specific,"Invert_y",0);attr(specific,"Gamepad_vibration",1);attr(specific,"UseSubtitles",1);attr(specific,"UseGamePad",1);attr(specific,"Autosave",1);
+            Element network=d.createElement("NetworkProfile");root.appendChild(network);
+            attr(network,"VoiceChatEnabled",1);attr(network,"CustomMapMaxUploadRateInBitsOnline",10240000);attr(network,"OnlineEnginePort",9000);attr(network,"OnlineServicePort",9001);attr(network,"FileTransferHostPort",9002);attr(network,"FileTransferClientPort",9003);attr(network,"LanHostBroadcastPort",9004);attr(network,"LanClientBroadcastPort",9005);attr(network,"ScanFreePorts",1);attr(network,"ScanPortRange",1000);attr(network,"ScanPortStart",9000);network.appendChild(d.createElement("Accounts"));
             root.appendChild(d.createElement("GameProfile"));
+            Element specific=d.createElement("ProfileSpecificGameProfile");root.appendChild(specific);
+            attr(specific,"Sensitivity",1);attr(specific,"Invert_x",0);attr(specific,"Invert_y",0);attr(specific,"UseMouseSmooth",1);attr(specific,"Smoothness",0.2);attr(specific,"Smoothness_Ironsight",0.2);attr(specific,"HelpCrosshair",1);attr(specific,"Gamepad_vibration",1);attr(specific,"UseSubtitles",1);attr(specific,"UseGamePad",1);attr(specific,"GamepadAnswered",1);attr(specific,"TaggingEnabled",1);attr(specific,"WikiUpdatedEnabled",1);attr(specific,"CollectibleUpdatedEnabled",1);attr(specific,"TutorialUpdatedEnabled",1);attr(specific,"ObjectiveReminderEnabled",1);attr(specific,"Autosave",1);
+            Element fire=d.createElement("FireConfig");attr(fire,"QualitySetting","VeryHigh");specific.appendChild(fire);
+            Element tree=d.createElement("RealTreeProfile");attr(tree,"Quality","High");root.appendChild(tree);
+            Element engine=d.createElement("EngineProfile");root.appendChild(engine);
+            Element physics=d.createElement("PhysicConfig");attr(physics,"QualitySetting","VeryHigh");engine.appendChild(physics);
+            Element qc=d.createElement("QcConfig");attr(qc,"GatherFPS",1);attr(qc,"GatherAICnt",1);attr(qc,"GatherDialogs",0);attr(qc,"IsQcTester",0);engine.appendChild(qc);
+            engine.appendChild(d.createElement("InputConfig"));engine.appendChild(d.createElement("ZoneConfig"));
+            Element uplay=d.createElement("UplayProfile");attr(uplay,"LockString","");root.appendChild(uplay);
         }
         Element r=child(root,"RenderProfile");if(r==null){r=d.createElement("RenderProfile");root.appendChild(r);}
         attr(r,"ResolutionX",s.width);attr(r,"ResolutionY",s.height);
