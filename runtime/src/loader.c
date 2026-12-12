@@ -387,13 +387,8 @@ int tm_load_image(const char *path) {
     uint16_t nsec = le16(file + pe + 6), optsz = le16(file + pe + 20);
     const uint8_t *opt = file + pe + 24;
     if (le16(opt) != 0x10B) { free(file); TM_ERR("not PE32"); return -1; }
-    uint32_t entry_rva = le32(opt + 16);
-    uint32_t image_base = le32(opt + 28);
-    uint32_t image_size = le32(opt + 56);
     uint32_t size_hdr = le32(opt + 60);
-    const uint8_t *dd = opt + 96;
-    uint32_t imp_rva = le32(dd + 8), rsrc_rva = le32(dd + 16), rsrc_sz = le32(dd + 20);
-    uint32_t tls_rva = le32(dd + 9 * 8), iat_rva = le32(dd + 12 * 8), iat_sz = le32(dd + 12 * 8 + 4);
+    uint32_t imp_rva, rsrc_rva, rsrc_sz, tls_rva, iat_rva, iat_sz;
 #ifdef FC3_RUST_VM
     g_image.entry = peinfo.entry_point;
     g_image.image_base = peinfo.image_base;
@@ -404,6 +399,12 @@ int tm_load_image(const char *path) {
     tls_rva = peinfo.tls_rva;
     iat_rva = peinfo.iat_rva; iat_sz = peinfo.iat_size;
 #else
+    uint32_t entry_rva = le32(opt + 16);
+    uint32_t image_base = le32(opt + 28);
+    uint32_t image_size = le32(opt + 56);
+    const uint8_t *dd = opt + 96;
+    imp_rva = le32(dd + 8); rsrc_rva = le32(dd + 16); rsrc_sz = le32(dd + 20);
+    tls_rva = le32(dd + 9 * 8); iat_rva = le32(dd + 12 * 8); iat_sz = le32(dd + 12 * 8 + 4);
     g_image.entry = entry_rva + image_base;
     g_image.image_base = image_base;
     g_image.size_of_image = image_size;
