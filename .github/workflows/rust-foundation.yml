@@ -46,6 +46,8 @@ jobs:
         run: cargo fmt --manifest-path rust/crates/abi/Cargo.toml -- --check
       - name: Test ABI crate
         run: cargo test -p fc3-abi
+      - name: Test runtime core
+        run: cargo test -p fc3-runtime-core
       - name: Check existing JIT
         run: cargo check -p ac-jit
       - name: Lint ABI crate
