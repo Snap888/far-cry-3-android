@@ -34,6 +34,32 @@ pub struct PeSection {
     pub characteristics: u32,
 }
 
+/// Copy PE headers and raw-backed section bytes into a zero-initialized image buffer.
+/// The caller must zero the destination before calling this function.
+pub fn map_pe32_image(file: &[u8], mapped: &mut [u8]) -> Result<Pe32Image, PeError> {
+    let image = Pe32Image::parse(file)?;
+    if mapped.len() < image.size_of_image as usize {
+        return Err(PeError::InvalidImageLayout);
+    }
+    let headers = image.size_of_headers as usize;
+    mapped[..headers].copy_from_slice(&file[..headers]);
+    for section in &image.sections {
+        let copy_size = if section.virtual_size == 0 {
+            section.raw_size
+        } else {
+            section.raw_size.min(section.virtual_size)
+        };
+        let raw_start = section.raw_offset as usize;
+        let raw_end = raw_start.checked_add(copy_size as usize).ok_or(PeError::IntegerOverflow)?;
+        let image_start = section.virtual_address as usize;
+        let image_end = image_start.checked_add(copy_size as usize).ok_or(PeError::IntegerOverflow)?;
+        let source = file.get(raw_start..raw_end).ok_or(PeError::RvaNotFileBacked(section.virtual_address))?;
+        let destination = mapped.get_mut(image_start..image_end).ok_or(PeError::InvalidImageLayout)?;
+        destination.copy_from_slice(source);
+    }
+    Ok(image)
+}
+
 impl PeSection {
     pub fn display_name(&self) -> String {
         let end = self.name.iter().position(|&b| b == 0).unwrap_or(8);
@@ -747,6 +773,18 @@ mod tests {
         put32(&mut b, sh + 36, 0x6000_0020);
         b[0x200..0x204].copy_from_slice(b"CODE");
         b
+    }
+
+    #[test]
+    fn maps_headers_and_raw_sections_without_overwriting_zero_fill() {
+        let file = fixture();
+        let mut mapped = vec![0u8; 0x3000];
+        let image = map_pe32_image(&file, &mut mapped).unwrap();
+        assert_eq!(image.size_of_image, 0x3000);
+        assert_eq!(&mapped[..2], b"MZ");
+        assert_eq!(&mapped[0x1000..0x1004], b"CODE");
+        assert_eq!(&mapped[0x1004..0x1010], &[0; 12]);
+        assert_eq!(map_pe32_image(&file, &mut vec![0u8; 0x1000]).unwrap_err(), PeError::InvalidImageLayout);
     }
 
     #[test]
