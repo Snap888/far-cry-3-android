@@ -530,9 +530,18 @@ pub fn apply_mapped_relocations(image: &mut [u8], delta: u32) -> Result<usize, P
         return Err(PeError::UnsupportedMachine(read_u16(image, coff)?));
     }
     let optional_size = read_u16(image, coff + 16)? as usize;
-    let optional = coff.checked_add(COFF_HEADER_SIZE).ok_or(PeError::IntegerOverflow)?;
+    let optional = coff
+        .checked_add(COFF_HEADER_SIZE)
+        .ok_or(PeError::IntegerOverflow)?;
     if optional_size < PE32_DATA_DIRECTORY_OFFSET + (RELOCATION_DIRECTORY_INDEX + 1) * 8
-        || image.get(optional..optional.checked_add(optional_size).ok_or(PeError::IntegerOverflow)?).is_none()
+        || image
+            .get(
+                optional
+                    ..optional
+                        .checked_add(optional_size)
+                        .ok_or(PeError::IntegerOverflow)?,
+            )
+            .is_none()
         || read_u16(image, optional)? != PE32_OPTIONAL_MAGIC
     {
         return Err(PeError::Truncated("mapped PE32 relocation header"));
@@ -554,7 +563,9 @@ pub fn apply_mapped_relocations(image: &mut [u8], delta: u32) -> Result<usize, P
     if reloc_rva == 0 || reloc_size < RELOCATION_BLOCK_HEADER_SIZE {
         return Err(PeError::InvalidRelocationDirectory);
     }
-    let reloc_end = reloc_rva.checked_add(reloc_size).ok_or(PeError::IntegerOverflow)?;
+    let reloc_end = reloc_rva
+        .checked_add(reloc_size)
+        .ok_or(PeError::IntegerOverflow)?;
     if reloc_end > size_of_image || reloc_end as usize > image.len() {
         return Err(PeError::DirectoryOutOfImage(RELOCATION_DIRECTORY_INDEX));
     }
@@ -567,13 +578,13 @@ pub fn apply_mapped_relocations(image: &mut [u8], delta: u32) -> Result<usize, P
         }
         let page_rva = read_u32(image, cursor as usize)?;
         let block_size = read_u32(image, cursor as usize + 4)?;
-        if page_rva & 0xFFF != 0
-            || block_size < RELOCATION_BLOCK_HEADER_SIZE
-            || block_size & 1 != 0
+        if page_rva & 0xFFF != 0 || block_size < RELOCATION_BLOCK_HEADER_SIZE || block_size & 1 != 0
         {
             return Err(PeError::InvalidRelocationDirectory);
         }
-        let block_end = cursor.checked_add(block_size).ok_or(PeError::IntegerOverflow)?;
+        let block_end = cursor
+            .checked_add(block_size)
+            .ok_or(PeError::IntegerOverflow)?;
         if block_end > reloc_end {
             return Err(PeError::InvalidRelocationDirectory);
         }
@@ -583,7 +594,9 @@ pub fn apply_mapped_relocations(image: &mut [u8], delta: u32) -> Result<usize, P
             let kind = entry >> 12;
             let offset = (entry & 0x0FFF) as u32;
             if kind == IMAGE_REL_BASED_HIGHLOW {
-                let target = page_rva.checked_add(offset).ok_or(PeError::IntegerOverflow)?;
+                let target = page_rva
+                    .checked_add(offset)
+                    .ok_or(PeError::IntegerOverflow)?;
                 let target_end = target.checked_add(4).ok_or(PeError::IntegerOverflow)?;
                 if target_end > size_of_image || target_end as usize > image.len() {
                     return Err(PeError::InvalidRelocationDirectory);
@@ -850,7 +863,10 @@ mod tests {
         put16(&mut image, 0x220A, 0);
         put32(&mut image, 0x1020, 0x0040_1234);
 
-        assert_eq!(apply_mapped_relocations(&mut image, 0x0010_0000).unwrap(), 1);
+        assert_eq!(
+            apply_mapped_relocations(&mut image, 0x0010_0000).unwrap(),
+            1
+        );
         assert_eq!(read_u32(&image, 0x1020).unwrap(), 0x0050_1234);
         assert_eq!(apply_mapped_relocations(&mut image, 0).unwrap(), 0);
 
