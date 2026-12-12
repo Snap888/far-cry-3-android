@@ -363,7 +363,10 @@ final class Launcher {
         String[] q=GamerProfile.QUALITY_VALUES;
         int[] labels={R.string.quality_environment,R.string.quality_antiportal,R.string.quality_portal,R.string.quality_postfx,R.string.quality_texture,R.string.quality_texture_resolution,R.string.quality_water,R.string.quality_depth,R.string.quality_vegetation,R.string.quality_terrain,R.string.quality_geometry,R.string.quality_ambient,R.string.quality_deferred_ambient,R.string.quality_shadow};
         String[] fields=GamerProfile.qualityFields();
-        for(int i=0;i<fields.length;i++)addGraphicsChoice(labels[i],fields[i],q,S.list(R.string.graphics_quality_levels),false);
+        for(int i=0;i<fields.length;i++){
+            if(fields[i].equals("AntiPortalQuality"))addGraphicsChoice(labels[i],fields[i],new String[]{"default","low","medium","high","veryhigh","ultra"},S.list(R.string.graphics_quality_levels_default),false);
+            else addGraphicsChoice(labels[i],fields[i],q,S.list(R.string.graphics_quality_levels),false);
+        }
         addGraphicsToggle(R.string.graphics_hdr,"Hdr");
         addGraphicsToggle(R.string.graphics_hdr_fp32,"HdrFP32");
         addGraphicsToggle(R.string.graphics_reflection_hdr,"ReflectionHdr");
