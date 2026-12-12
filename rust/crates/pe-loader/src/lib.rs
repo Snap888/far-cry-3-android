@@ -1248,7 +1248,7 @@ mod tests {
         put32(&mut image, 0x2088, 0x1200);
         put32(&mut image, 0x2090, 0x20C0);
         put16(&mut image, 0x20A0, 2);
-        image[0x20B0..0x20C0].copy_from_slice(b"OTHER.dll.Func\0");
+        image[0x20B0..0x20BF].copy_from_slice(b"OTHER.dll.Func\0");
         image[0x20C0..0x20C8].copy_from_slice(b"RunGame\0");
 
         let exports = parse_mapped_exports(&image).unwrap();
