@@ -28,6 +28,7 @@ typedef uint32_t (*tm_rust_import_callback)(
     const char *, const char *, uint16_t, uint32_t, uint32_t, void *);
 extern int fc3_rust_pe_bind_mapped_imports(
     const uint8_t *, size_t, uint32_t, tm_rust_import_callback, void *);
+extern int fc3_rust_pe_apply_relocations(uint8_t *, size_t, uint32_t, uint32_t);
 #endif
 
 tm_image g_image;
