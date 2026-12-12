@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 
 namespace dxvk {
 
@@ -12,6 +13,17 @@ std::atomic<uint64_t> g_frameGenGenerated{0};
 std::atomic<uint64_t> g_frameGenPrimed{0};
 std::atomic<uint64_t> g_frameGenUnsupported{0};
 std::atomic<uint32_t> g_frameGenState{0}; // 0 idle/off, 1 priming, 2 active, 3 unsupported
+// CPU-side command-recording cost only; these are not GPU execution timestamps.
+std::atomic<uint64_t> g_frameGenMotionSubmitNs{0};
+std::atomic<uint64_t> g_frameGenConsistencySubmitNs{0};
+std::atomic<uint64_t> g_frameGenReconstructSubmitNs{0};
+std::atomic<uint64_t> g_frameGenHistoryCopyNs{0};
+std::atomic<uint64_t> g_frameGenTotalSubmitNs{0};
+using FrameGenClock = std::chrono::steady_clock;
+static uint64_t frameGenElapsedNs(FrameGenClock::time_point start) {
+  return uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
+    FrameGenClock::now() - start).count());
+}
 }
 
 extern "C" void dxvkFrameGenGetStats(
@@ -22,6 +34,16 @@ extern "C" void dxvkFrameGenGetStats(
   if (primed) *primed = g_frameGenPrimed.load(std::memory_order_relaxed);
   if (unsupported) *unsupported = g_frameGenUnsupported.load(std::memory_order_relaxed);
   if (state) *state = g_frameGenState.load(std::memory_order_relaxed);
+}
+
+extern "C" void dxvkFrameGenGetTiming(
+    uint64_t* motionNs, uint64_t* consistencyNs, uint64_t* reconstructNs,
+    uint64_t* historyCopyNs, uint64_t* totalSubmitNs) {
+  if (motionNs) *motionNs = g_frameGenMotionSubmitNs.load(std::memory_order_relaxed);
+  if (consistencyNs) *consistencyNs = g_frameGenConsistencySubmitNs.load(std::memory_order_relaxed);
+  if (reconstructNs) *reconstructNs = g_frameGenReconstructSubmitNs.load(std::memory_order_relaxed);
+  if (historyCopyNs) *historyCopyNs = g_frameGenHistoryCopyNs.load(std::memory_order_relaxed);
+  if (totalSubmitNs) *totalSubmitNs = g_frameGenTotalSubmitNs.load(std::memory_order_relaxed);
 }
 
 void DxvkFrameGenRuntime::reset() {
@@ -271,8 +293,10 @@ bool DxvkFrameGenRuntime::prepareFrame(
   VkImageSubresourceLayers subresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
   VkOffset3D offset = { 0, 0, 0 };
   if (!m_historyValid) {
+    const auto copyStart = FrameGenClock::now();
     context->copyImage(m_historyImage, subresource, offset,
                        currentImage, subresource, offset, source.extent);
+    g_frameGenHistoryCopyNs.fetch_add(frameGenElapsedNs(copyStart), std::memory_order_relaxed);
     m_historyValid = true;
     g_frameGenPrimed.fetch_add(1, std::memory_order_relaxed);
     g_frameGenState.store(1, std::memory_order_relaxed);
@@ -291,20 +315,32 @@ bool DxvkFrameGenRuntime::prepareFrame(
     int32_t(source.extent.width), int32_t(source.extent.height), tilesPerRow, 0.05f
   };
 
+  const auto totalSubmitStart = FrameGenClock::now();
+  auto stageStart = FrameGenClock::now();
   DxvkFrameGenBackend::dispatchMotionEstimator(
     context, m_motionShader, m_historyView, currentView, m_sampler, m_forwardMotion, motionParams);
   DxvkFrameGenBackend::dispatchMotionEstimator(
     context, m_motionShader, currentView, m_historyView, m_sampler, m_backwardMotion, motionParams);
+  g_frameGenMotionSubmitNs.fetch_add(frameGenElapsedNs(stageStart), std::memory_order_relaxed);
+
+  stageStart = FrameGenClock::now();
   DxvkFrameGenBackend::dispatchMotionConsistency(
     context, m_consistencyShader, m_forwardMotion, m_backwardMotion,
     m_consistentMotion, consistencyParams);
+  g_frameGenConsistencySubmitNs.fetch_add(frameGenElapsedNs(stageStart), std::memory_order_relaxed);
+
+  stageStart = FrameGenClock::now();
   DxvkFrameGenBackend::dispatchMidpointReconstruction(
     context, m_reconstructShader, m_historyView, currentView, m_sampler,
     m_consistentMotion, m_backwardMotion, m_outputStorageView, reconstructParams);
+  g_frameGenReconstructSubmitNs.fetch_add(frameGenElapsedNs(stageStart), std::memory_order_relaxed);
 
   // Keep history in the same DXVK command stream, after all reads of the old frame.
+  const auto copyStart = FrameGenClock::now();
   context->copyImage(m_historyImage, subresource, offset,
                      currentImage, subresource, offset, source.extent);
+  g_frameGenHistoryCopyNs.fetch_add(frameGenElapsedNs(copyStart), std::memory_order_relaxed);
+  g_frameGenTotalSubmitNs.fetch_add(frameGenElapsedNs(totalSubmitStart), std::memory_order_relaxed);
   g_frameGenGenerated.fetch_add(1, std::memory_order_relaxed);
   g_frameGenState.store(2, std::memory_order_relaxed);
   return true;
