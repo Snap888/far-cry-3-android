@@ -1274,6 +1274,97 @@ mod ffi_tests {
         1
     }
 
+    #[repr(C)]
+    #[derive(Default)]
+    struct ExportCapture {
+        calls: u32,
+        named: u32,
+        forwarded: u32,
+        last_ordinal: u32,
+        last_address: u32,
+        last_name: [u8; 16],
+    }
+
+    extern "C" fn capture_export(
+        ordinal: u32,
+        name: *const core::ffi::c_char,
+        address: u32,
+        forwarder: *const core::ffi::c_char,
+        context: *mut core::ffi::c_void,
+    ) -> u32 {
+        let capture = unsafe { &mut *context.cast::<ExportCapture>() };
+        capture.calls += 1;
+        capture.last_ordinal = ordinal;
+        capture.last_address = address;
+        if !name.is_null() {
+            let bytes = unsafe { core::ffi::CStr::from_ptr(name) }.to_bytes();
+            if bytes.len() > capture.last_name.len() {
+                return 0;
+            }
+            capture.last_name[..bytes.len()].copy_from_slice(bytes);
+            capture.named += 1;
+        }
+        if !forwarder.is_null() {
+            let bytes = unsafe { core::ffi::CStr::from_ptr(forwarder) }.to_bytes();
+            if bytes != b"OTHER.dll.Func" {
+                return 0;
+            }
+            capture.forwarded += 1;
+        }
+        1
+    }
+
+    #[test]
+    fn ffi_export_enumerator_preserves_aliases_and_forwarders() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        image[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        image[0x80..0x84].copy_from_slice(&0x0000_4550u32.to_le_bytes());
+        image[0x84..0x86].copy_from_slice(&0x014cu16.to_le_bytes());
+        image[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+        image[0x94..0x96].copy_from_slice(&0xE0u16.to_le_bytes());
+        let opt = 0x98;
+        image[opt..opt + 2].copy_from_slice(&0x10Bu16.to_le_bytes());
+        image[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
+        image[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
+        image[opt + 96..opt + 100].copy_from_slice(&0x2000u32.to_le_bytes());
+        image[opt + 100..opt + 104].copy_from_slice(&0x100u32.to_le_bytes());
+        image[0x2010..0x2014].copy_from_slice(&10u32.to_le_bytes());
+        image[0x2014..0x2018].copy_from_slice(&3u32.to_le_bytes());
+        image[0x2018..0x201C].copy_from_slice(&2u32.to_le_bytes());
+        image[0x201C..0x2020].copy_from_slice(&0x2080u32.to_le_bytes());
+        image[0x2020..0x2024].copy_from_slice(&0x2090u32.to_le_bytes());
+        image[0x2024..0x2028].copy_from_slice(&0x20A0u32.to_le_bytes());
+        image[0x2080..0x2084].copy_from_slice(&0x1100u32.to_le_bytes());
+        image[0x2084..0x2088].copy_from_slice(&0x20B0u32.to_le_bytes());
+        image[0x2088..0x208C].copy_from_slice(&0x1200u32.to_le_bytes());
+        image[0x2090..0x2094].copy_from_slice(&0x20C0u32.to_le_bytes());
+        image[0x2094..0x2098].copy_from_slice(&0x20C8u32.to_le_bytes());
+        image[0x20A0..0x20A2].copy_from_slice(&2u16.to_le_bytes());
+        image[0x20A2..0x20A4].copy_from_slice(&2u16.to_le_bytes());
+        image[0x20B0..0x20BF].copy_from_slice(b"OTHER.dll.Func\0");
+        image[0x20C0..0x20C8].copy_from_slice(b"RunGame\0");
+        image[0x20C8..0x20CE].copy_from_slice(b"Start\0");
+
+        let mut capture = ExportCapture::default();
+        let count = unsafe {
+            fc3_rust_pe_for_each_export(
+                image.as_ptr(),
+                image.len(),
+                0x0040_0000,
+                Some(capture_export),
+                (&mut capture as *mut ExportCapture).cast(),
+            )
+        };
+        assert_eq!(count, 4);
+        assert_eq!(capture.calls, 4);
+        assert_eq!(capture.named, 2);
+        assert_eq!(capture.forwarded, 1);
+        assert_eq!(capture.last_ordinal, 12);
+        assert_eq!(capture.last_address, 0x0040_1200);
+        assert_eq!(&capture.last_name[..5], b"Start");
+    }
+
     #[test]
     fn ffi_tls_metadata_and_callback_iteration_are_bounded() {
         let mut image = vec![0u8; 0x3000];
