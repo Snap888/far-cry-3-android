@@ -48,23 +48,24 @@ replace("src/d3d9/d3d9_swapchain.h",
         '    Rc<DxvkContext>           m_context;\n',
         '    Rc<DxvkContext>           m_context;\n    DxvkFrameGenRuntime      m_frameGen;\n')
 replace("src/d3d9/d3d9_swapchain.cpp",
-        '    // Bump our frame id.\n    ++m_frameId;\n\n    for (uint32_t i = 0; i < SyncInterval || i < 1; i++) {',
-        '  const bool frameGenRequested = env::getEnvVar("FC3_FRAMEGEN") == "1" && SyncInterval <= 1;\n'
-        '  const bool frameGenHasHistory = frameGenRequested && m_frameGen.hasHistoryFor(swapImage);\n'
-        '  const uint32_t presentCount = frameGenHasHistory ? 2u : (SyncInterval > 0 ? SyncInterval : 1u);\n'
-        '  bool frameGenReady = false;\n'
-        '  // Bump our frame id.\n  ++m_frameId;\n'
-        '  for (uint32_t i = 0; i < presentCount; i++) {\n'
-        '    if (frameGenHasHistory && i == 1 && !frameGenReady) break;')
+        '    // Retrieve the image and image view to present\n    auto swapImage = m_backBuffers[0]->GetCommonTexture()->GetImage();\n    auto swapImageView = m_backBuffers[0]->GetImageView(false);\n',
+        '    // Retrieve the image and image view to present\n'
+        '    auto swapImage = m_backBuffers[0]->GetCommonTexture()->GetImage();\n'
+        '    auto swapImageView = m_backBuffers[0]->GetImageView(false);\n'
+        '    const bool frameGenRequested = env::getEnvVar("FC3_FRAMEGEN") == "1" && SyncInterval <= 1;\n'
+        '    const bool frameGenHasHistory = frameGenRequested && m_frameGen.hasHistoryFor(swapImage);\n'
+        '    const uint32_t presentCount = frameGenHasHistory ? 2u : (SyncInterval > 0 ? SyncInterval : 1u);\n'
+        '    bool frameGenReady = false;\n')
 replace("src/d3d9/d3d9_swapchain.cpp",
-        '    m_context->beginRecording(\n      m_device->createCommandList());\n',
-        '    m_context->beginRecording(\n      m_device->createCommandList());\n'
-        '    if (frameGenRequested && i == 0)\n'
-        '      frameGenReady = m_frameGen.prepareFrame(m_context.ptr(), m_device.ptr(), swapImage, swapImageView);\n'
-        '    auto presentView = (frameGenReady && i == 0) ? m_frameGen.outputView() : swapImageView;\n')
+        '      m_context->beginRecording(\n        m_device->createCommandList());\n\n      VkRect2D srcRect = {',
+        '      m_context->beginRecording(\n        m_device->createCommandList());\n'
+        '      if (frameGenRequested && i == 0)\n'
+        '        frameGenReady = m_frameGen.prepareFrame(m_context.ptr(), m_device.ptr(), swapImage, swapImageView);\n'
+        '      auto presentView = (frameGenReady && i == 0) ? m_frameGen.outputView() : swapImageView;\n\n'
+        '      VkRect2D srcRect = {')
 replace("src/d3d9/d3d9_swapchain.cpp",
-        '      swapImageView, srcRect);',
-        '      presentView, srcRect);')
+        '      m_blitter->presentImage(m_context.ptr(),\n        m_imageViews.at(imageIndex), dstRect,\n        swapImageView, srcRect);',
+        '      m_blitter->presentImage(m_context.ptr(),\n        m_imageViews.at(imageIndex), dstRect,\n        presentView, srcRect);')
 replace("src/d3d9/d3d9_swapchain.cpp",
         '      if (i + 1 >= SyncInterval)\n        m_context->signal(m_frameLatencySignal, m_frameId);',
         '    if (i + 1 >= presentCount)\n      m_context->signal(m_frameLatencySignal, m_frameId);')
