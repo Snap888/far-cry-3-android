@@ -102,7 +102,7 @@
     <string name="overlay_exit_cancel">Cancelar</string>
     <string name="overlay_exit_confirm">Salir</string>
     <string name="btn_graphics">GRÁFICOS</string>
-    <string name="graphics_info">Elige una resolución 16:9 y la calidad gráfica. Los ajustes se guardan en GamerProfile.xml.</string>
+    <string name="graphics_info">Configura la resolución interna de renderizado y cada opción gráfica por separado. Los cambios se guardan en GamerProfile.xml y se aplican al iniciar el juego de nuevo.</string>
     <string name="graphics_resolution">Resolución interna de renderizado</string>
     <string name="graphics_quality">Calidad gráfica</string>
     <string name="graphics_quality_levels">Baja|Media|Alta|Muy alta|Máxima</string>
@@ -145,4 +145,6 @@
     <string name="graphics_brightness">Brillo</string>
     <string name="graphics_contrast">Contraste</string>
     <string name="graphics_gamma">Gamma</string>
+    <string name="graphics_msaa_levels">Desactivado|2x|4x|8x</string>
+    <string name="graphics_ssao_levels">Desactivado|Bajo|Medio|Alto</string>
 </resources>
