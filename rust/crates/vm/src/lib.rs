@@ -981,6 +981,101 @@ mod ffi_tests {
         );
     }
 
+    #[repr(C)]
+    #[derive(Default)]
+    struct ImportCapture {
+        calls: u32,
+        first_kind: u32,
+        first_iat: u32,
+        first_name: [u8; 16],
+        second_kind: u32,
+        second_ordinal: u16,
+        second_iat: u32,
+    }
+
+    extern "C" fn capture_import(
+        dll: *const core::ffi::c_char,
+        name: *const core::ffi::c_char,
+        ordinal: u16,
+        kind: u32,
+        iat_va: u32,
+        context: *mut core::ffi::c_void,
+    ) -> u32 {
+        let capture = unsafe { &mut *context.cast::<ImportCapture>() };
+        let dll_name = unsafe { core::ffi::CStr::from_ptr(dll) }.to_bytes();
+        if dll_name != b"FC3.dll" {
+            return 0;
+        }
+        if capture.calls == 0 {
+            if name.is_null() {
+                return 0;
+            }
+            let import_name = unsafe { core::ffi::CStr::from_ptr(name) }.to_bytes();
+            if import_name.len() > capture.first_name.len() {
+                return 0;
+            }
+            capture.first_name[..import_name.len()].copy_from_slice(import_name);
+            capture.first_kind = kind;
+            capture.first_iat = iat_va;
+        } else if capture.calls == 1 {
+            if !name.is_null() {
+                return 0;
+            }
+            capture.second_kind = kind;
+            capture.second_ordinal = ordinal;
+            capture.second_iat = iat_va;
+        } else {
+            return 0;
+        }
+        capture.calls += 1;
+        1
+    }
+
+    #[test]
+    fn ffi_mapped_import_enumerator_calls_c_resolver_for_names_and_ordinals() {
+        let mut image = vec![0u8; 0x3000];
+        image[0..2].copy_from_slice(b"MZ");
+        image[0x3c..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+        image[0x80..0x84].copy_from_slice(&0x0000_4550u32.to_le_bytes());
+        image[0x84..0x86].copy_from_slice(&0x014cu16.to_le_bytes());
+        image[0x86..0x88].copy_from_slice(&1u16.to_le_bytes());
+        image[0x94..0x96].copy_from_slice(&0xE0u16.to_le_bytes());
+        let opt = 0x98;
+        image[opt..opt + 2].copy_from_slice(&0x10Bu16.to_le_bytes());
+        image[opt + 28..opt + 32].copy_from_slice(&0x0040_0000u32.to_le_bytes());
+        image[opt + 56..opt + 60].copy_from_slice(&0x3000u32.to_le_bytes());
+        image[opt + 92..opt + 96].copy_from_slice(&16u32.to_le_bytes());
+        image[opt + 104..opt + 108].copy_from_slice(&0x2000u32.to_le_bytes());
+        image[opt + 108..opt + 112].copy_from_slice(&40u32.to_le_bytes());
+        image[0x2000..0x2004].copy_from_slice(&0x2100u32.to_le_bytes());
+        image[0x200C..0x2010].copy_from_slice(&0x2080u32.to_le_bytes());
+        image[0x2010..0x2014].copy_from_slice(&0x2140u32.to_le_bytes());
+        image[0x2080..0x2088].copy_from_slice(b"FC3.dll\0");
+        image[0x2100..0x2104].copy_from_slice(&0x2160u32.to_le_bytes());
+        image[0x2104..0x2108].copy_from_slice(&0x8000_002Au32.to_le_bytes());
+        image[0x2160..0x2162].copy_from_slice(&9u16.to_le_bytes());
+        image[0x2162..0x216A].copy_from_slice(b"RunGame\0");
+
+        let mut capture = ImportCapture::default();
+        let bound = unsafe {
+            fc3_rust_pe_bind_mapped_imports(
+                image.as_ptr(),
+                image.len(),
+                0x0040_0000,
+                Some(capture_import),
+                (&mut capture as *mut ImportCapture).cast(),
+            )
+        };
+        assert_eq!(bound, 2);
+        assert_eq!(capture.calls, 2);
+        assert_eq!(capture.first_kind, 0);
+        assert_eq!(&capture.first_name[..7], b"RunGame");
+        assert_eq!(capture.first_iat, 0x0040_2140);
+        assert_eq!(capture.second_kind, 1);
+        assert_eq!(capture.second_ordinal, 42);
+        assert_eq!(capture.second_iat, 0x0040_2144);
+    }
+
     #[test]
     fn ffi_alloc_query_snapshot_and_release_round_trip() {
         let base = fc3_rust_vm_alloc(0, 0x2000, MEM_RESERVE | MEM_COMMIT, 4);
