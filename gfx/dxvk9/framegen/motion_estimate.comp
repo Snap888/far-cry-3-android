@@ -1,0 +1,88 @@
+#version 450
+
+// Clean-room FrameGen motion-estimation stage.
+// One invocation estimates motion for one 8x8 luma tile. This shader is deliberately
+// an isolated first stage: it is compiled and SPIR-V validated by shaders.py, but is
+// not dispatched by DXVK until the host-side resource/synchronization integration lands.
+
+layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
+
+layout(set = 0, binding = 0) uniform sampler2D previousFrame;
+layout(set = 0, binding = 1) uniform sampler2D currentFrame;
+
+struct MotionTile {
+    vec4 motionConfidence; // dx, dy in pixels, confidence [0,1], mean absolute luma error
+};
+
+layout(std430, set = 0, binding = 2) buffer MotionTiles {
+    MotionTile tiles[];
+};
+
+layout(push_constant) uniform MotionParams {
+    ivec2 frameSize;
+    uint tilesPerRow;
+    uint searchRadius;
+} params;
+
+float lumaAt(sampler2D image, ivec2 p) {
+    vec3 c = texelFetch(image, clamp(p, ivec2(0), params.frameSize - 1), 0).rgb;
+    return dot(c, vec3(0.2126, 0.7152, 0.0722));
+}
+
+float blockError(ivec2 origin, ivec2 candidate) {
+    float error = 0.0;
+    // A sparse 4x4 pattern reduces bandwidth while retaining edge information.
+    for (int y = 0; y < 8; y += 2) {
+        for (int x = 0; x < 8; x += 2) {
+            ivec2 p = origin + ivec2(x, y);
+            error += abs(lumaAt(previousFrame, p) - lumaAt(currentFrame, p + candidate));
+        }
+    }
+    return error * (1.0 / 16.0);
+}
+
+void main() {
+    uvec2 tile = gl_GlobalInvocationID.xy;
+    uvec2 tileCount = (uvec2(params.frameSize) + 7u) / 8u;
+    if (any(greaterThanEqual(tile, tileCount)))
+        return;
+
+    ivec2 origin = ivec2(tile * 8u);
+    float bestError = 1.0e20;
+    ivec2 bestMotion = ivec2(0);
+    int radius = int(min(params.searchRadius, 32u));
+
+    // Coarse integer-pixel search.
+    for (int y = -radius; y <= radius; y += 2) {
+        for (int x = -radius; x <= radius; x += 2) {
+            ivec2 motion = ivec2(x, y);
+            float error = blockError(origin, motion);
+            if (error < bestError) {
+                bestError = error;
+                bestMotion = motion;
+            }
+        }
+    }
+
+    // Local refinement around the best coarse candidate.
+    ivec2 coarse = bestMotion;
+    for (int y = -1; y <= 1; ++y) {
+        for (int x = -1; x <= 1; ++x) {
+            ivec2 motion = coarse + ivec2(x, y);
+            float error = blockError(origin, motion);
+            if (error < bestError) {
+                bestError = error;
+                bestMotion = motion;
+            }
+        }
+    }
+
+    // Reject unreliable vectors conservatively. A later bidirectional pass will
+    // additionally reject occlusions and inconsistent forward/backward motion.
+    float confidence = clamp(1.0 - bestError * 8.0, 0.0, 1.0);
+    if (bestError > 0.18)
+        confidence = 0.0;
+
+    uint index = tile.y * params.tilesPerRow + tile.x;
+    tiles[index].motionConfidence = vec4(vec2(bestMotion), confidence, bestError);
+}
