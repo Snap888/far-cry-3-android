@@ -46,6 +46,8 @@ struct Fc3PeTlsInfo {
 };
 using Fc3TlsCallback = std::uint32_t (*)(std::uint32_t, void *);
 extern "C" int fc3_rust_pe_get_tls_info(const std::uint8_t *, std::size_t, Fc3PeTlsInfo *);
+extern "C" int fc3_rust_pe_initialize_tls_block(
+    const std::uint8_t *, std::size_t, std::uint8_t *, std::uint64_t, std::uint32_t);
 extern "C" int fc3_rust_pe_for_each_tls_callback(const std::uint8_t *, std::size_t, Fc3TlsCallback, void *);
 using Fc3PeExportCallback = std::uint32_t (*)(std::uint32_t, const char *, std::uint32_t, const char *, void *);
 extern "C" int fc3_rust_pe_for_each_export(const std::uint8_t *, std::size_t, std::uint32_t, Fc3PeExportCallback, void *);
@@ -82,6 +84,10 @@ extern "C" __attribute__((visibility("default")))
 int fc3_rust_pe_tls_info_link_probe() {
     Fc3PeTlsInfo info{};
     return fc3_rust_pe_get_tls_info(nullptr, 0, &info);
+}
+extern "C" __attribute__((visibility("default")))
+int fc3_rust_pe_tls_block_link_probe() {
+    return fc3_rust_pe_initialize_tls_block(nullptr, 0, nullptr, 0, 0);
 }
 extern "C" __attribute__((visibility("default")))
 int fc3_rust_pe_tls_callbacks_link_probe() {
