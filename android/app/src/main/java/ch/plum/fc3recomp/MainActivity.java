@@ -706,8 +706,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         envs = envs == null ? "" : ";" + envs + ";";
         if (!envs.contains(";TM_MAX_FPS=")) nativeSetEnv("TM_MAX_FPS", Launcher.get(prefs, "fps"));
         // DXVK selects the requested Vulkan present mode when it creates the swapchain.
-        if (!envs.contains(";FC3_PRESENT_MODE="))
-            nativeSetEnv("FC3_PRESENT_MODE", Launcher.get(prefs, "present_mode").toUpperCase(java.util.Locale.ROOT));
+        String presentMode = Launcher.get(prefs, "present_mode");
+        if (!"auto".equalsIgnoreCase(presentMode) && !envs.contains(";FC3_PRESENT_MODE="))
+            nativeSetEnv("FC3_PRESENT_MODE", presentMode.toUpperCase(java.util.Locale.ROOT));
         requestRefreshRate(surfaceHolderSurface());
         if (thermalCapFps > 0) nativeSetMaxFps(thermalCapFps);
         String detectedLang = detectGameLanguage();
