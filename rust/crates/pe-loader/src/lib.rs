@@ -870,7 +870,11 @@ mod tests {
         assert_eq!(read_u32(&image, 0x1020).unwrap(), 0x0050_1234);
         assert_eq!(apply_mapped_relocations(&mut image, 0).unwrap(), 0);
 
-        put32(&mut image, opt + PE32_DATA_DIRECTORY_OFFSET + 5 * 8 + 4, 0x1000);
+        put32(
+            &mut image,
+            opt + PE32_DATA_DIRECTORY_OFFSET + 5 * 8 + 4,
+            0x1000,
+        );
         assert_eq!(
             apply_mapped_relocations(&mut image, 0x1000).unwrap_err(),
             PeError::DirectoryOutOfImage(5)
