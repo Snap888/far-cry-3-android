@@ -147,4 +147,12 @@
     <string name="graphics_gamma">Гамма</string>
     <string name="graphics_msaa_levels">Выкл.|2x|4x|8x</string>
     <string name="graphics_ssao_levels">Выкл.|Низкое|Среднее|Высокое</string>
+    <string name="graphics_refresh_rate">Частота обновления</string>
+    <string name="graphics_use_d3d11">Использовать Direct3D 11</string>
+    <string name="graphics_d3d11_multithread">Многопоточный рендеринг D3D11</string>
+    <string name="graphics_letterbox">Широкоформатные чёрные полосы</string>
+    <string name="graphics_widescreen_fov">Широкоформатное поле зрения</string>
+    <string name="graphics_subresolution">Включить пониженное разрешение рендеринга</string>
+    <string name="graphics_subresolution_scale">Масштаб внутреннего разрешения</string>
+    <string name="graphics_fov_scale">Масштаб широкоформатного поля зрения</string>
 </resources>
