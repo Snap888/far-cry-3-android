@@ -8,8 +8,10 @@ The current estimator uses an adaptive coarse-to-fine search per 8x8 tile:
 4. A four-pixel refinement and, when the match is plausible, pixel-level refinement
    select the final vector.
 
-The sparse pass is not a fixed quality reduction: ambiguous tiles retain the dense
-fallback. A tile whose error remains above 0.18 after the four-pixel refinement is
+The sparse pass samples quarter-radius and half-radius rings (4 px and 8 px at
+the current 16 px search radius). This prioritizes common small camera/object
+motion; larger or ambiguous motion retains the dense fallback. A tile whose
+error remains above 0.18 after the four-pixel refinement is
 written with zero confidence and skips the final eight pixel-level probes. Such a
 tile would be rejected by the reconstruction confidence gate; this avoids spending
 more search work on a match that is still photometrically unusable. The tradeoff is
@@ -64,9 +66,10 @@ and must be checked for ghosting around moving objects and lighting changes.
 ## Confidence-gated sparse motion search
 
 The broad motion-search pass now starts with 17 radial candidates: zero motion,
-eight directions at half radius, and eight directions at full radius. This preserves
-a useful middle-distance candidate ring while reducing the common broad pass from
-25 two-sample candidates to 17.
+eight directions at quarter radius, and eight directions at half radius. At the
+current 16 px search radius these are 4 px and 8 px offsets. This spends the same
+17 coarse candidates on more common small/medium motion; larger motion can still
+trigger the dense +/-16 px fallback.
 The estimator computes a runner-up separation score and falls back to the original
 full 8 px grid whenever the sparse result has mean luma error above 0.035 or
 uniqueness below 0.12. Refinement and final confidence rejection remain unchanged.
@@ -91,8 +94,8 @@ full four-point block metric. If that independent validation also remains below
 refinement are skipped. Forward/backward consistency still runs afterward, so
 the fast path does not bypass temporal consistency validation.
 
-This path primarily targets exact sparse-ring motion vectors (8 px and 16 px at
-the current search radius). It does not help arbitrary subpixel or small motion,
+This path primarily targets exact sparse-ring motion vectors (4 px and 8 px at
+the current search radius). It does not help arbitrary subpixel motion,
 and the extra four-point verification is paid only by candidates that already
 look near-exact. Validate repetitive textures and thin moving geometry for
 false confident matches; the forward/backward check is an additional safeguard,
