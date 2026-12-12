@@ -17,6 +17,10 @@ args.output.mkdir(parents=True, exist_ok=True)
 for directory in ("src", "include"):
     shutil.copytree(args.source / directory, args.output / directory, dirs_exist_ok=True)
 shutil.copy2(args.source / "LICENSE", args.output / "LICENSE")
+# Copy the clean-room FrameGen compute stage into the pinned DXVK shader tree.
+# shaders.py then compiles it with the same Vulkan 1.1 target and SPIR-V validator.
+shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "motion_estimate.comp",
+             args.output / "src/dxvk/shaders/framegen_motion_estimate.comp")
 for header in ("vulkan_android.h", "vulkan_xlib.h"):
     shutil.copy2(pathlib.Path(__file__).parent / "include" / header, args.output / "include/vulkan" / header)
 
