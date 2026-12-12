@@ -100,3 +100,21 @@ and the extra four-point verification is paid only by candidates that already
 look near-exact. Validate repetitive textures and thin moving geometry for
 false confident matches; the forward/backward check is an additional safeguard,
 not a substitute for visual testing.
+
+
+## Directional GPU timing and Vulkan WSI acquire
+
+FrameGen GPU timestamps now bracket the forward and backward motion-estimation
+dispatches separately. The existing aggregate motion timing remains the sum of
+both passes, so existing diagnostics retain their meaning. A rolling log line
+reports average GPU milliseconds for forward, backward, consistency,
+reconstruction, and history-copy stages over 120 completed timestamp samples.
+Query retrieval remains asynchronous and never waits for the GPU.
+
+The Android Vulkan presenter uses a zero-timeout speculative acquire after
+Present to avoid extending the previous frame's Present call. Vulkan permits
+that call to return either `VK_TIMEOUT` or `VK_NOT_READY` when no image is
+immediately available. The presenter uses `VK_NOT_READY` internally as its
+retry sentinel; normalize `VK_TIMEOUT` to that sentinel so the next normal
+application acquire performs the required blocking wait. This avoids
+mistaking an expected non-blocking miss for a swapchain acquisition failure.
