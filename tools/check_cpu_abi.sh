@@ -50,4 +50,10 @@ cc -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function \
   -I"$ROOT/runtime/include" -I"$PCRECOMP/runtime/recomp32" \
   -fsyntax-only "$ROOT/runtime/src/mem.c" "$ROOT/runtime/src/loader.c"
 
-echo "C ABI and Rust-VM C bridge syntax probes passed against exact patched pcrecomp tree $ACTUAL_TREE"
+cc -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-unused-function \
+  -DRECOMP_CPU_STRUCT -DRECOMP_X87_WINDOW -DRECOMP_CPU_TLS_SLOT=2 \
+  -DRECOMP_TLS=__thread -DFC3_RUST_VM=1 -DAC_LAZY_JIT=1 \
+  -I"$ROOT/runtime/include" -I"$PCRECOMP/runtime/recomp32" \
+  -fsyntax-only "$ROOT/runtime/src/loader.c"
+
+echo "C ABI and Rust-VM C bridge syntax probes passed against exact patched pcrecomp tree $ACTUAL_TREE (AOT and Lazy JIT)"
