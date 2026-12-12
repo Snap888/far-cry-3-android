@@ -50,6 +50,7 @@ Branch: `rust`, based on `mod_2`.
 - Added CI compilation of the Android ARM64 Rust VM static archive and C syntax-checking of the Rust-enabled `mem.c` path against the exact patched pcrecomp headers.
 - Added `RUST_VM=1 tools/build_android_so.sh` as the opt-in native build path. Corrected the script output filename to `libfc3recomp.so`, matching `System.loadLibrary("fc3recomp")`.
 - Added `tools/check_rust_vm_link.sh`: links the Android ARM64 Rust static archive into a shared object with C host callbacks using the NDK linker and `--no-undefined`.
+- Added an FFI round-trip regression test for allocation, query, committed-page bitmap export and release.
 
 ### Compatibility and safety boundary
 - Rust VM is experimental and opt-in; default runtime behavior remains C.
@@ -60,7 +61,7 @@ Branch: `rust`, based on `mod_2`.
 - No user-facing strings were added; localization packages did not need changes.
 
 ### Validation
-- CI run [#48987503820](https://github.com/Snap888/far-cry-3-android/actions/runs/48987503820) passed: workspace tests, JIT and all Rust crates for Android ARM64, Rust VM static archive build, Android NDK shared-object link probe with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, C syntax check of the Rust VM dispatch path, and strict Clippy.
+- CI run [#48987685713](https://github.com/Snap888/far-cry-3-android/actions/runs/48987685713) passed: workspace tests (including the Rust VM FFI round trip), JIT and all Rust crates for Android ARM64, Rust VM static archive build, Android NDK shared-object link probe with C callbacks and `--no-undefined`, exact patched C/Rust CPU ABI probe, C syntax check of the Rust VM dispatch path, and strict Clippy.
 - The CMake integration and full `libfc3recomp.so` build with `FC3_RUST_VM=ON` have not yet been run because they require the full DXVK/game recomp build inputs.
 - An APK build and on-device gameplay smoke test remain pending.
 
