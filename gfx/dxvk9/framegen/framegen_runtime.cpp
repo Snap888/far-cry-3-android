@@ -210,11 +210,15 @@ bool DxvkFrameGenRuntime::prepareFrame(
     reset();
     try {
       if (!createResources(device, currentImage)) {
+        // createResources may have allocated some shaders/images/buffers before
+        // discovering an unsupported later resource. Release that partial set
+        // immediately instead of retaining it for the lifetime of the swap chain.
+        reset();
         m_device = device;
         m_extent = source.extent;
         m_sourceFormat = source.format;
         m_unavailable = true;
-        Logger::warn("FC3 FrameGen: unsupported image/device configuration; disabled until swap-chain reset");
+        Logger::warn("FC3 FrameGen: unsupported image/device configuration; partial resources released, disabled until swap-chain reset");
         return false;
       }
     } catch (const DxvkError& e) {
