@@ -124,6 +124,22 @@ void main() {
     // 8 px grid to protect fast pans, thin geometry, and repetitive textures.
     float radialUniqueness = clamp(
         (secondBestError - bestError) / max(secondBestError, 1.0e-3), 0.0, 1.0);
+
+    // Fast path for an unambiguous, near-exact sparse match. Verify it with
+    // the full four-point metric before accepting; forward/backward consistency
+    // still rejects a locally plausible but temporally inconsistent vector.
+    // This avoids dense fallback and refinement for exact 8/16 px motion.
+    if (bestError < 0.0015 && radialUniqueness > 0.20) {
+        float verifiedError = blockError(origin, bestMotion);
+        if (verifiedError < 0.0015) {
+            float confidence = radialUniqueness
+                * clamp(1.0 - verifiedError / 0.18, 0.0, 1.0);
+            uint index = tile.y * params.tilesPerRow + tile.x;
+            tiles[index].motionConfidence = vec4(vec2(bestMotion), confidence, verifiedError);
+            return;
+        }
+    }
+
     bool needsDenseSearch = bestError > 0.035 || radialUniqueness < 0.12;
     if (needsDenseSearch) {
         for (int y = -radius; y <= radius; y += 8) {
