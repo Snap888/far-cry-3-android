@@ -103,4 +103,17 @@
     <string name="overlay_exit_confirm_message">The game and app will close. Continue?</string>
     <string name="overlay_exit_cancel">Cancel</string>
     <string name="overlay_exit_confirm">Exit</string>
+    <string name="btn_graphics">GRAPHICS</string>
+    <string name="graphics_info">Choose a 16:9 resolution and graphics quality. Changes are saved to GamerProfile.xml.</string>
+    <string name="graphics_resolution">Resolution</string>
+    <string name="graphics_quality">Graphics quality</string>
+    <string name="graphics_quality_levels">Low|Medium|High|Very high|Maximum</string>
+    <string name="graphics_vsync">Vertical sync</string>
+    <string name="graphics_fullscreen">Fullscreen</string>
+    <string name="graphics_show_fps">Show FPS in game</string>
+    <string name="graphics_on">On</string>
+    <string name="graphics_off">Off</string>
+    <string name="graphics_save">SAVE GRAPHICS SETTINGS</string>
+    <string name="graphics_saved">Graphics settings saved.</string>
+    <string name="graphics_save_failed">Could not save graphics settings: %1$s</string>
 </resources>
