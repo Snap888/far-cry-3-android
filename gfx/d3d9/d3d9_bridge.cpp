@@ -110,6 +110,7 @@ extern "C" size_t acBridgeD3DProfileTake(uint32_t* methods, uint32_t* samples, u
 constexpr uint32_t kObjMagic=0xAC0D3D91u;
 uint32_t fastDevAddr=0;
 IDirect3DDevice9* fastDev=nullptr;
+std::atomic<bool> fastDevMultithreaded{false};
 void* guestBase;
 uint32_t (*allocateGuest)(uint32_t);
 void (*freeGuest)(uint32_t);
@@ -342,6 +343,17 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // crash (null dereference, Mali reports); until a Reset succeeds the device reads as
 // lost and needing a reset, which the game handles as on Windows.
 bool deviceResetPending=false;
+
+/* D3D9's MULTITHREADED creation flag makes the native device responsible for
+ * synchronizing concurrent calls. These three hot methods touch only the device
+ * itself (no bridge object maps/refcounts), so they can bypass the bridge-wide
+ * mutex without exposing the bridge's shared wrapper tables to races. */
+extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind, uint32_t method, uint32_t object) {
+    return kind == 2 && (method == 57 || method == 81 || method == 82) &&
+        object == fastDevAddr && fastDev != nullptr &&
+        fastDevMultithreaded.load(std::memory_order_acquire);
+}
+
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
     D3DProfileScope profile(((token-methodBase)>>4)&(kD3DProfileMethods-1));
     uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
@@ -457,6 +469,9 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
             if(FAILED(status)&&failures<2)return status;
             if(FAILED(status))throw std::runtime_error("La GPU no pudo crear el dispositivo grafico (Vulkan, CreateDevice "+
                 std::to_string(uint32_t(status))+"). Usa \"Probar driver\" en el launcher para ver que le falta.");
+            fastDevMultithreaded.store((args[4] & D3DCREATE_MULTITHREADED) != 0, std::memory_order_release);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 multithreaded device=%u (behavior flags=%08x)",
+                fastDevMultithreaded.load(std::memory_order_relaxed) ? 1u : 0u, args[4]);
             write(args[6],wrap(device,Kind::Device));return status;
         }
         }
