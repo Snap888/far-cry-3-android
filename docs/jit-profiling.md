@@ -89,3 +89,26 @@ that enabling it adds synchronization overhead. Do not remove the bridge lock
 for a non-multithreaded device until call-thread ownership and serialization
 have been proven. The current log contains D3D9 activity on more than one host
 thread, so the safe optimization boundary has not yet been established.
+
+
+## D3D9 redundant-state suppression (0.1.19)
+
+The FC3 trace shows the hottest D3D9 device calls are SetSamplerState (69),
+SetVertexShaderConstantF (94), SetPixelShaderConstantF (109), SetTexture (65),
+and SetRenderState (57). The bridge now shadows render states, sampler states,
+and float shader constants. If a write is bit-identical to the current cached
+value, the native DXVK call is skipped. Cache entries are updated only after
+successful native calls.
+
+The shadow is bypassed while BeginStateBlock/EndStateBlock recording is active.
+It is invalidated after successful EndStateBlock, state-block Apply, and device
+Reset/CreateDevice. Float constants are compared bitwise (16 bytes per register),
+preserving NaN payloads and signed zero. Invalid/out-of-range constant writes
+fall back to the original D3D9 call.
+
+The bridge logs per-interval skipped-call counts for render states, sampler
+states, vertex constants, and pixel constants. These counters show whether the
+game actually repeats state writes enough for the cache to help. SetTexture
+remains untouched because it requires resource-wrapper lookup and lifetime
+validation. Draw calls retain the existing safe fast path only when the device
+was created with D3DCREATE_MULTITHREADED.
