@@ -95,7 +95,8 @@ static tm_thread *thread_new(uint32_t stack_size) {
     wr32(teb + 0x20, 0x1234);              /* pid */
     wr32(teb + 0x24, t->tid);
     wr32(teb + 0x30, g_peb);
-    if (tm_tls_thread_init(teb) != 0)\n        tm_fatal("static TLS initialization failed for guest thread %u", t->tid);
+    if (tm_tls_thread_init(teb) != 0)
+        tm_fatal("static TLS initialization failed for guest thread %u", t->tid);
     return t;
 }
 
