@@ -951,6 +951,7 @@ void tm_load_lifted_modules(void) {
 #ifdef FC3_RUST_VM
 extern int fc3_rust_tls_register_thread(uint32_t teb, uint32_t block, uint32_t array);
 extern int fc3_rust_tls_unregister_thread(uint32_t teb, uint32_t *block_out, uint32_t *array_out);
+extern int fc3_rust_tls_set_teb_array(uint8_t *guest_mapping, uint64_t mapped_len, uint32_t teb, uint32_t array);
 #endif
 int tm_tls_thread_init(uint32_t teb) {
     if (!g_image.tls_dir) return 0;
@@ -978,14 +979,16 @@ int tm_tls_thread_init(uint32_t teb) {
         return -1;
     }
     wr32(arr, block);
-    wr32(teb + 0x2C, arr);
 #ifdef FC3_RUST_VM
-    if (!fc3_rust_tls_register_thread(teb, block, arr)) {
-        wr32(teb + 0x2C, 0);
+    if (!fc3_rust_tls_set_teb_array((uint8_t *)g_mem_base, 0x100000000ULL, teb, arr) ||
+        !fc3_rust_tls_register_thread(teb, block, arr)) {
+        (void)fc3_rust_tls_set_teb_array((uint8_t *)g_mem_base, 0x100000000ULL, teb, 0);
         tm_gfree(arr);
         tm_gfree(block);
         return -1;
     }
+#else
+    wr32(teb + 0x2C, arr);
 #endif
     return 0;
 }
@@ -999,15 +1002,14 @@ int tm_tls_thread_cleanup(uint32_t teb) {
 #ifdef FC3_RUST_VM
     int found = fc3_rust_tls_unregister_thread(teb, &block, &arr);
     if (found < 0) return -1;
-    if (found == 0) {
-        wr32(teb + 0x2C, 0);
-        return 0;
-    }
+    if (!fc3_rust_tls_set_teb_array((uint8_t *)g_mem_base, 0x100000000ULL, teb, 0))
+        return -1;
+    if (found == 0) return 0;
 #else
     arr = rd32(teb + 0x2C);
     if (arr) block = rd32(arr);
-#endif
     wr32(teb + 0x2C, 0);
+#endif
     if (arr) tm_gfree(arr);
     if (block) tm_gfree(block);
     return 0;
