@@ -5,11 +5,11 @@ Set `FC3_JIT_PROFILE=0` in the launch environment to disable it.
 
 Every 256th guest-function dispatch is timed with `CLOCK_THREAD_CPUTIME_ID`.
 At the regular five-second frame-log interval, the profiler prints up to eight
-guest VAs with the largest accumulated sampled CPU time:
+guest VAs with the largest accumulated sampled CPU time. Each hot entry also includes its loaded DLL name and RVA (when available), plus the first 16 bytes at the guest entry for disassembly:
 
 ```
 Lazy JIT hot guest functions (1/256 dispatches, inclusive thread CPU time):
-JIT hot #1 guest=0x00401234 samples=42 sampled=18.20 ms avg=433.33 us
+JIT hot #1 guest=0x105B37ED module=fc3.dll+0x005B37ED samples=1 sampled=27.30 ms avg=27300.10 us bytes=55 8B EC ...
 ```
 
 These are sampled, inclusive timings: if a guest function calls another guest
@@ -23,3 +23,6 @@ only once per 256 guest dispatches. If the log says there are no samples on the
 Present thread, the render Present callback is running on a different host
 thread from the JIT execution thread; collect the profile on the owning thread
 before drawing conclusions.
+
+
+The module/RVA and entry bytes let the hot address be matched to the exact loaded PE32 image and independently disassembled without guessing which DLL owns the VA. The byte dump is diagnostic only; it does not copy or store the game image.

@@ -167,8 +167,23 @@ static void after_present() {
                     for (size_t i = 0; i < count; ++i) {
                         const double sampledMs = double(hot[i].total_ns) / 1e6;
                         const double averageUs = hot[i].samples ? double(hot[i].total_ns) / 1000.0 / hot[i].samples : 0.0;
-                        TM_INFO("JIT hot #%zu guest=0x%08X samples=%u sampled=%.2f ms avg=%.2f us",
-                            i + 1, hot[i].guest_va, hot[i].samples, sampledMs, averageUs);
+                        const uint32_t moduleBase = tm_loaded_module_for_addr(hot[i].guest_va);
+                        const char* moduleName = moduleBase ? tm_loaded_module_name(moduleBase) : nullptr;
+                        const uint8_t* guestCode = static_cast<const uint8_t*>(G2H(hot[i].guest_va));
+                        char codeBytes[64] = {};
+                        size_t codePos = 0;
+                        for (size_t b = 0; b < 16; ++b) {
+                            codePos += static_cast<size_t>(snprintf(codeBytes + codePos, sizeof(codeBytes) - codePos,
+                                "%s%02X", b ? " " : "", guestCode[b]));
+                        }
+                        if (moduleName) {
+                            TM_INFO("JIT hot #%zu guest=0x%08X module=%s+0x%08X samples=%u sampled=%.2f ms avg=%.2f us bytes=%s",
+                                i + 1, hot[i].guest_va, moduleName, hot[i].guest_va - moduleBase,
+                                hot[i].samples, sampledMs, averageUs, codeBytes);
+                        } else {
+                            TM_INFO("JIT hot #%zu guest=0x%08X module=main/unknown samples=%u sampled=%.2f ms avg=%.2f us bytes=%s",
+                                i + 1, hot[i].guest_va, hot[i].samples, sampledMs, averageUs, codeBytes);
+                        }
                     }
                 }
             }
