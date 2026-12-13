@@ -707,6 +707,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (!envs.contains(";TM_MAX_FPS=")) nativeSetEnv("TM_MAX_FPS", Launcher.get(prefs, "fps"));
         // Keep lightweight per-frame diagnostics enabled by default; explicit launch env can disable them.
         if (!envs.contains(";TM_FRAME_LOG=")) nativeSetEnv("TM_FRAME_LOG", "1");
+        // Profiling is opt-in: JIT samples guest execution and D3D9 samples bridge methods.
+        // An explicit launch intent env setting takes precedence over the launcher preference.
+        String cpuProfile = "1".equals(Launcher.get(prefs, "cpu_profile")) ? "1" : "0";
+        if (!envs.contains(";FC3_JIT_PROFILE=")) nativeSetEnv("FC3_JIT_PROFILE", cpuProfile);
+        if (!envs.contains(";AC_D3D_PROFILE=")) nativeSetEnv("AC_D3D_PROFILE", cpuProfile);
         // Lazy-JIT profiling is opt-in: its per-dispatch TLS counter is useful for diagnosis,
         // but should not tax normal gameplay. Set FC3_JIT_PROFILE=1 in the launch env to profile.
         // DXVK selects the requested Vulkan present mode when it creates the swapchain.
