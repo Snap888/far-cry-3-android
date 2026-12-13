@@ -281,7 +281,7 @@ static inline __attribute__((always_inline)) Object* findObject(uint32_t address
 std::map<IUnknown*,uint32_t> addresses;
 // Dynamic vertex/index buffers (AC_VB_SHADOW, default on): a persistent guest copy per buffer and a
 // host mirror of what was last written to the native buffer. A lock hands out the guest copy without
-// allocating or copying; the unlock writes back only the 64-byte chunks that changed (or that are
+// allocating or copying; the unlock writes back only the 256-byte chunks that changed (or that are
 // unknown since a DISCARD). The game streams UI and particles through a 32 KB ring locked
 // NOOVERWRITE "from the current offset to the end", which used to copy the whole tail in and out.
 struct BufferShadow{uint32_t guest=0,size=0;std::vector<uint8_t> mirror;std::vector<uint64_t> valid;};  // valid: 1 bit per 256 B, 1 word per 4 KB
