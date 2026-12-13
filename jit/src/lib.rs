@@ -19,7 +19,7 @@ use crate::cache::{DiskCache, FLAG_EH_BODY};
 use crate::cpu::{AcJitFn, RecompCpu};
 use crate::decoder::MappedPe32;
 use core::ffi::{c_char, CStr};
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
@@ -33,16 +33,26 @@ static AOT_BUNDLE_LEN: AtomicUsize = AtomicUsize::new(0);
 const JIT_PROFILE_SLOTS: usize = 256;
 const JIT_PROFILE_MASK: u64 = 255;
 
-#[derive(Clone, Copy)]
-struct JitProfileSlot { va: u32, samples: u32, total_ns: u64 }
-impl JitProfileSlot { const EMPTY: Self = Self { va: 0, samples: 0, total_ns: 0 }; }
+const JIT_PROFILE_GLOBAL_SLOTS: usize = 4096;
 
-struct JitProfileState { slots: [JitProfileSlot; JIT_PROFILE_SLOTS] }
-impl JitProfileState { const fn new() -> Self { Self { slots: [JitProfileSlot::EMPTY; JIT_PROFILE_SLOTS] } } }
+struct JitProfileSlot {
+    va: AtomicU32,
+    samples: AtomicU32,
+    total_ns: AtomicU64,
+}
+impl JitProfileSlot {
+    const fn new() -> Self {
+        Self {
+            va: AtomicU32::new(0),
+            samples: AtomicU32::new(0),
+            total_ns: AtomicU64::new(0),
+        }
+    }
+}
+static JIT_PROFILE_STATE: OnceLock<Box<[JitProfileSlot]>> = OnceLock::new();
 
 std::thread_local! {
     static JIT_PROFILE_CALLS: Cell<u64> = const { Cell::new(0) };
-    static JIT_PROFILE_STATE: RefCell<JitProfileState> = const { RefCell::new(JitProfileState::new()) };
 }
 static JIT_PROFILE_ENABLED: OnceLock<bool> = OnceLock::new();
 
@@ -59,32 +69,35 @@ fn jit_profile_enabled() -> bool {
 
 #[inline]
 fn jit_profile_record(va: u32, elapsed_ns: u64) {
-    JIT_PROFILE_STATE.with(|state| {
-        let mut state = state.borrow_mut();
-        let start = (va.wrapping_mul(0x9E37_79B1) >> 24) as usize;
-        let mut empty = None;
-        let mut least = 0usize;
-        for probe in 0..JIT_PROFILE_SLOTS {
-            let index = (start + probe) & (JIT_PROFILE_SLOTS - 1);
-            let slot = &mut state.slots[index];
-            if slot.va == va {
-                slot.samples = slot.samples.saturating_add(1);
-                slot.total_ns = slot.total_ns.saturating_add(elapsed_ns);
+    if va == 0 { return; }
+    let slots = JIT_PROFILE_STATE.get_or_init(|| {
+        (0..JIT_PROFILE_GLOBAL_SLOTS)
+            .map(|_| JitProfileSlot::new())
+            .collect::<Vec<_>>()
+            .into_boxed_slice()
+    });
+    let start = (va.wrapping_mul(0x9E37_79B1) >> 20) as usize;
+    for probe in 0..JIT_PROFILE_GLOBAL_SLOTS {
+        let slot = &slots[(start + probe) & (JIT_PROFILE_GLOBAL_SLOTS - 1)];
+        let current = slot.va.load(Ordering::Relaxed);
+        if current == va {
+            slot.samples.fetch_add(1, Ordering::Relaxed);
+            slot.total_ns.fetch_add(elapsed_ns, Ordering::Relaxed);
+            return;
+        }
+        if current == 0 {
+            if slot.va.compare_exchange(0, va, Ordering::AcqRel, Ordering::Relaxed).is_ok() {
+                slot.samples.fetch_add(1, Ordering::Relaxed);
+                slot.total_ns.fetch_add(elapsed_ns, Ordering::Relaxed);
                 return;
             }
-            if slot.va == 0 {
-                empty = Some(index);
-                break;
-            }
-            if state.slots[index].total_ns < state.slots[least].total_ns {
-                least = index;
+            if slot.va.load(Ordering::Relaxed) == va {
+                slot.samples.fetch_add(1, Ordering::Relaxed);
+                slot.total_ns.fetch_add(elapsed_ns, Ordering::Relaxed);
+                return;
             }
         }
-        let index = empty.unwrap_or(least);
-        if empty.is_some() || elapsed_ns > state.slots[index].total_ns {
-            state.slots[index] = JitProfileSlot { va, samples: 1, total_ns: elapsed_ns };
-        }
-    });
+    }
 }
 
 #[inline(always)]
@@ -452,23 +465,27 @@ pub unsafe extern "C" fn ac_jit_stats(compiled_out: *mut u64, cached_out: *mut u
     }
 }
 
-/// Drain this host thread's sampled guest-function timings, sorted by sampled CPU time.
+/// Drain sampled guest-function timings across all host threads, sorted by sampled CPU time.
 #[no_mangle]
 pub unsafe extern "C" fn ac_jit_profile_take(out: *mut AcJitProfileEntry, capacity: usize) -> usize {
     if out.is_null() || capacity == 0 || !jit_profile_enabled() { return 0; }
-    JIT_PROFILE_STATE.with(|state| {
-        let mut state = state.borrow_mut();
-        state.slots.sort_unstable_by(|a, b| b.total_ns.cmp(&a.total_ns));
-        let mut written = 0usize;
-        for slot in state.slots.iter().filter(|slot| slot.va != 0 && slot.samples != 0).take(capacity) {
-            out.add(written).write(AcJitProfileEntry {
-                guest_va: slot.va, samples: slot.samples, total_ns: slot.total_ns,
-            });
-            written += 1;
+    let Some(slots) = JIT_PROFILE_STATE.get() else { return 0; };
+    let mut entries = Vec::with_capacity(JIT_PROFILE_GLOBAL_SLOTS);
+    for slot in slots.iter() {
+        let va = slot.va.load(Ordering::Relaxed);
+        if va == 0 { continue; }
+        let samples = slot.samples.swap(0, Ordering::AcqRel);
+        let total_ns = slot.total_ns.swap(0, Ordering::AcqRel);
+        if samples != 0 && total_ns != 0 {
+            entries.push(AcJitProfileEntry { guest_va: va, samples, total_ns });
         }
-        *state = JitProfileState::new();
-        written
-    })
+    }
+    entries.sort_unstable_by(|a, b| b.total_ns.cmp(&a.total_ns));
+    let written = entries.len().min(capacity);
+    for (index, entry) in entries.into_iter().take(written).enumerate() {
+        out.add(index).write(entry);
+    }
+    written
 }
 
 /// Delete all persisted `acjit-v*.bin` cache files in `cache_dir`.
