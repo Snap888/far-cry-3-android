@@ -46,6 +46,7 @@ static const char* const kKindNames[kKinds] = {"?", "IDirect3D9", "IDirect3DDevi
     "IDirect3DQuery9", "IDirect3DSwapChain9", "IDirect3DVolumeTexture9", "IDirect3DVolume9"};
 
 extern "C" void acBridgeLockStats(uint64_t* ns, uint64_t* bytesIn, uint64_t* bytesOut, uint32_t* locks, uint32_t* shadowLocks);
+extern "C" size_t acBridgeD3DProfileTake(uint32_t* methods, uint32_t* samples, uint64_t* ns, size_t capacity);
 extern "C" int acBridgeLog(int priority, const char* tag, const char* format, ...) {
     char line[1024];
     va_list ap; va_start(ap, format); vsnprintf(line, sizeof line, format, ap); va_end(ap);
@@ -254,6 +255,16 @@ static void after_present() {
             acBridgeLockStats(&lns, &lin, &lout, &lk, &lsh);
             TM_INFO("buffer locks: %.0f per frame (%.0f shadowed), copied in %.1f KB, out %.1f KB, %.2f ms per frame", double(lk) / ft_frames,
                     double(lsh) / ft_frames, lin / 1024.0 / ft_frames, lout / 1024.0 / ft_frames, lns / 1e6 / ft_frames);
+            uint32_t d3dMethods[8]{}, d3dSamples[8]{};
+            uint64_t d3dNs[8]{};
+            const size_t d3dCount = acBridgeD3DProfileTake(d3dMethods, d3dSamples, d3dNs, 8);
+            for (size_t i = 0; i < d3dCount; ++i) {
+                const uint32_t kind = d3dMethods[i] >> 8;
+                const uint32_t method = d3dMethods[i] & 0xFF;
+                TM_INFO("D3D9 CPU hot #%zu kind=%u method=%u samples=%u sampled=%.2f ms avg=%.2f us",
+                    i + 1, kind, method, d3dSamples[i], double(d3dNs[i]) / 1e6,
+                    d3dSamples[i] ? double(d3dNs[i]) / 1000.0 / d3dSamples[i] : 0.0);
+            }
             ft_cpu = ft_present = ft_thread_cpu = 0;
             ft_machine_wait = ft_file_read = 0;
             ft_frames = 0; ft_win_start = end;
