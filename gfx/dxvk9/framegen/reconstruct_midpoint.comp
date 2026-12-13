@@ -25,9 +25,6 @@ shared uint tileConsistent;
 
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
-    if (any(greaterThanEqual(p, params.frameSize)))
-        return;
-
     uvec2 tile = uvec2(gl_WorkGroupID.xy);
     uint index = tile.y * params.tilesPerRow + tile.x;
     vec4 forward = forwardTiles[index].motionConfidence;
@@ -53,6 +50,10 @@ void main() {
         tileConsistent = valid ? 1u : 0u;
     }
     barrier();
+
+    // All invocations must reach the workgroup barrier, including edge lanes.
+    if (any(greaterThanEqual(p, params.frameSize)))
+        return;
 
     if (tileConsistent == 0u) {
         imageStore(midpointFrame, p, texelFetch(currentFrame, p, 0));
