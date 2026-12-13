@@ -30,7 +30,6 @@ private:
   bool m_unavailable = false;
 
   Rc<DxvkShader> m_motionShader;
-  Rc<DxvkShader> m_consistencyShader;
   Rc<DxvkShader> m_reconstructShader;
   Rc<DxvkSampler> m_sampler;
 
@@ -42,10 +41,9 @@ private:
 
   Rc<DxvkBuffer> m_forwardMotion;
   Rc<DxvkBuffer> m_backwardMotion;
-  Rc<DxvkBuffer> m_consistentMotion;
 
   static constexpr uint32_t GpuTimingRingSize = 4;
-  static constexpr uint32_t GpuTimingStageCount = 5;
+  static constexpr uint32_t GpuTimingStageCount = 4;
   struct GpuTimingSlot {
     std::array<Rc<DxvkGpuQuery>, GpuTimingStageCount> start;
     std::array<Rc<DxvkGpuQuery>, GpuTimingStageCount> end;

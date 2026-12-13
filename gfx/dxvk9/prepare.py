@@ -23,8 +23,6 @@ shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "motion_estimate.comp"
              args.output / "src/dxvk/shaders/framegen_motion_estimate.comp")
 shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "reconstruct_midpoint.comp",
              args.output / "src/dxvk/shaders/framegen_reconstruct_midpoint.comp")
-shutil.copy2(pathlib.Path(__file__).parent / "framegen" / "motion_consistency.comp",
-             args.output / "src/dxvk/shaders/framegen_motion_consistency.comp")
 # Compile the clean-room host-side motion dispatch into the pinned DXVK target.
 for source in ("framegen_backend.h", "framegen_backend.cpp", "framegen_runtime.h", "framegen_runtime.cpp"):
     shutil.copy2(pathlib.Path(__file__).parent / "framegen" / source,
