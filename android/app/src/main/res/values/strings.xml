@@ -107,4 +107,6 @@
     <string name="set_present_mode_vals">Auto (driver default)|FIFO (synchronized)|MAILBOX (latest frame)</string>
     <string name="set_framegen">Frame generation</string>
     <string name="set_framegen_vals">Off|2× (experimental)</string>
+    <string name="set_cpu_profile">CPU profiling (JIT + D3D9)</string>
+    <string name="set_cpu_profile_vals">Off|On</string>
 </resources>
