@@ -1209,7 +1209,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
             let slots_gv = self.helper_gv(HelperId::CodeTableSlots);
             let slots_base = self.b.ins().symbol_value(types::I64, slots_gv);
             let mul = self.b.ins().imul_imm(target_va, 0x9E37_79B1u32 as i64);
-            let shr = self.b.ins().ushr_imm(mul, 14);
+            let shr = self.b.ins().ushr_imm(mul, 12);
             let idx = self.b.ins().band_imm(shr, CACHE_MASK as i64);
             let idx64 = self.b.ins().uextend(types::I64, idx);
             let byte_off = self.b.ins().ishl_imm(idx64, 4);
@@ -2251,7 +2251,7 @@ impl<'a, 'b> Lowerer<'a, 'b> {
                 let slots_gv = self.helper_gv(HelperId::CodeTableSlots);
                 let slots_base = self.b.ins().symbol_value(types::I64, slots_gv);
                 let slot_ptr = if let Some(t) = direct_target {
-                    let h = (((t.wrapping_mul(0x9E37_79B1)) >> 14) as usize) & CACHE_MASK;
+                    let h = (((t.wrapping_mul(0x9E37_79B1))  >> 12) as usize) & CACHE_MASK;
                     self.b.ins().iadd_imm(slots_base, (h * 16) as i64)
                 } else {
                     let mul = self.b.ins().imul_imm(target_v, 0x9E37_79B1u32 as i64);
