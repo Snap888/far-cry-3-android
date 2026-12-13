@@ -128,6 +128,12 @@ struct D3D9StateCache {
 } g_d3dStateCache;
 std::atomic<uint64_t> g_cachedRenderSkips{0}, g_cachedSamplerSkips{0};
 std::atomic<uint64_t> g_cachedVsConstantSkips{0}, g_cachedPsConstantSkips{0};
+extern "C" void acBridgeD3DStateCacheStats(uint64_t* render, uint64_t* sampler, uint64_t* vs, uint64_t* ps) {
+    if (render) *render = g_cachedRenderSkips.exchange(0, std::memory_order_acq_rel);
+    if (sampler) *sampler = g_cachedSamplerSkips.exchange(0, std::memory_order_acq_rel);
+    if (vs) *vs = g_cachedVsConstantSkips.exchange(0, std::memory_order_acq_rel);
+    if (ps) *ps = g_cachedPsConstantSkips.exchange(0, std::memory_order_acq_rel);
+}
 
 void invalidateD3D9StateCache() {
     std::memset(g_d3dStateCache.renderValid, 0, sizeof(g_d3dStateCache.renderValid));
@@ -552,6 +558,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
             if(FAILED(status)&&failures<2)return status;
             if(FAILED(status))throw std::runtime_error("La GPU no pudo crear el dispositivo grafico (Vulkan, CreateDevice "+
                 std::to_string(uint32_t(status))+"). Usa \"Probar driver\" en el launcher para ver que le falta.");
+            invalidateD3D9StateCache();
             fastDevMultithreaded.store((args[4] & D3DCREATE_MULTITHREADED) != 0, std::memory_order_release);
             NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 multithreaded device=%u (behavior flags=%08x)",
                 fastDevMultithreaded.load(std::memory_order_relaxed) ? 1u : 0u, args[4]);
@@ -572,6 +579,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
                     if(!attempt)std::this_thread::sleep_for(std::chrono::milliseconds(100));}
             }
             deviceResetPending=status==D3DERR_DEVICELOST;
+            if (SUCCEEDED(status)) invalidateD3D9StateCache();
             NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 Reset backbuffer %ux%u result=%08x",p.BackBufferWidth,p.BackBufferHeight,uint32_t(status));return status;}
         case 23:{*argumentCount=9;if(args[8])throw std::runtime_error("Shared texture handle pending");if(!args[7])return D3DERR_INVALIDCALL;
             auto original=static_cast<D3DFORMAT>(args[5]),format=nativeTextureFormat(device,original,args[4],D3DRTYPE_TEXTURE);IDirect3DTexture9* texture=nullptr;
