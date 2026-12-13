@@ -1733,7 +1733,7 @@ mod ffi_tests {
             1
         );
         assert_eq!(
-            u32::from_le_bytes(storage[0x2C..0x30].try_into().unwrap()),
+            u32::from_le_bytes(storage[8 + 0x2C..8 + 0x30].try_into().unwrap()),
             0x1234_5678
         );
         assert_eq!(
