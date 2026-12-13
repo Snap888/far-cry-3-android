@@ -1682,19 +1682,14 @@ mod ffi_tests {
         let mut out_block = 0;
         let mut out_array = 0;
         assert_eq!(
-            unsafe {
-                fc3_rust_tls_unregister_thread(teb, &mut out_block, &mut out_array)
-            },
+            unsafe { fc3_rust_tls_unregister_thread(teb, &mut out_block, &mut out_array) },
             1
         );
         assert_eq!(out_block, block);
         assert_eq!(out_array, array);
         assert_eq!(
-            unsafe {
-                fc3_rust_tls_unregister_thread(teb, &mut out_block, &mut out_array)
-            },
+            unsafe { fc3_rust_tls_unregister_thread(teb, &mut out_block, &mut out_array) },
             0
         );
     }
-
 }
