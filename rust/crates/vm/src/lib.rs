@@ -1670,4 +1670,31 @@ mod ffi_tests {
         );
         assert_eq!(committed[(base / GUEST_PAGE_SIZE) as usize], 0);
     }
+
+    #[test]
+    fn ffi_tls_registry_registers_and_releases_thread_allocations() {
+        let teb = 0x7A00_1000;
+        let block = 0x7A00_2000;
+        let array = 0x7A00_3000;
+        assert_eq!(fc3_rust_tls_register_thread(teb, block, array), 1);
+        assert_eq!(fc3_rust_tls_register_thread(teb, block, array), 0);
+
+        let mut out_block = 0;
+        let mut out_array = 0;
+        assert_eq!(
+            unsafe {
+                fc3_rust_tls_unregister_thread(teb, &mut out_block, &mut out_array)
+            },
+            1
+        );
+        assert_eq!(out_block, block);
+        assert_eq!(out_array, array);
+        assert_eq!(
+            unsafe {
+                fc3_rust_tls_unregister_thread(teb, &mut out_block, &mut out_array)
+            },
+            0
+        );
+    }
+
 }
