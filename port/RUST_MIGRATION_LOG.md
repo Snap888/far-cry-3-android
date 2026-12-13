@@ -121,3 +121,4 @@ Branch: `rust`, based on `mod_2`.
 - Forwarded exports are now queued by name and ordinal; `DLL.#N` targets are validated as decimal 1..65535 and resolved through the same registry payload-copy path.
 - Ordinal-only exports are also registered, allowing ordinal imports and forwarders to resolve without inventing a code RVA.
 - Still requires runtime/game validation with real DLL forwarder chains; the CI C syntax probes cover AOT and Lazy JIT compilation.
+- Lifted DLL entry points are now queued and their `DllMain(DLL_PROCESS_ATTACH)` calls run only after all eligible modules have been mapped and forwarded-export aliases have been resolved. This prevents module initialization from calling an alias before the loader's resolution pass.
