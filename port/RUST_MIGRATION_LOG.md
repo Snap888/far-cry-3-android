@@ -100,3 +100,18 @@ Branch: `rust`, based on `mod_2`.
 ### Remaining integration work
 - This commit parses and validates forwarder strings but does not yet resolve them to loaded-module exports or register aliases in the runtime shim table.
 - Runtime resolution must be deferred until dependent lifted modules are mapped, and must avoid confusing native shim addresses, guest data exports and lifted function pointers.
+
+## 2026-12-13 — Named forwarded-export runtime resolution
+
+### Integrated
+- Rust PE export enumeration now hands forwarded exports to a bounded C pending-resolution queue instead of discarding them.
+- The forwarding DLL receives a shim-registry slot even though the export has no local executable RVA.
+- After all lifted DLLs have been mapped and their exports registered, the runtime resolves named forwarders against the target shim registry.
+- Resolution copies the target's actual dispatch payload (native shim, lifted recomp entry, or guest data address), rather than treating the forwarder string or export RVA as code.
+- Iterative resolution supports chains when an intermediate forwarder becomes available in a later pass.
+- Unresolved targets remain explicit missing imports and are logged with source and target names.
+
+### Current limitations
+- Forwarding by ordinal (the `#N` form) is parsed and validated in Rust but not yet resolved by the runtime registry, which currently keys exports by name.
+- Resolution is bounded to 1024 pending aliases per process.
+- This work is integrated only in the Rust PE loader path (`FC3_RUST_VM)); the legacy C export enumerator remains unchanged.
