@@ -432,11 +432,11 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 bool deviceResetPending=false;
 
 /* D3D9's MULTITHREADED creation flag makes the native device responsible for
- * synchronizing concurrent calls. These three hot methods touch only the device
- * itself (no bridge object maps/refcounts), so they can bypass the bridge-wide
- * mutex without exposing the bridge's shared wrapper tables to races. */
+ * synchronizing concurrent draw calls. DrawPrimitive and DrawIndexedPrimitive
+ * touch no bridge cache or wrapper maps, so they may bypass the bridge mutex.
+ * SetRenderState deliberately stays locked because it updates the state shadow. */
 extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind, uint32_t method, uint32_t object) {
-    return kind == 2 && (method == 57 || method == 81 || method == 82) &&
+    return kind == 2 && (method == 81 || method == 82) &&
         object == fastDevAddr.load(std::memory_order_relaxed) &&
         fastDev.load(std::memory_order_acquire) != nullptr &&
         fastDevMultithreaded.load(std::memory_order_acquire);
