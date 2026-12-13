@@ -619,6 +619,56 @@ use std::sync::{Mutex, OnceLock};
 
 static LIVE_VM: OnceLock<Mutex<GuestVm>> = OnceLock::new();
 
+/// Tracks guest allocations owned by each thread's static TLS vector.
+/// The guest allocator remains in C; Rust owns the association and lifecycle.
+static TLS_THREADS: OnceLock<Mutex<std::collections::HashMap<u32, (u32, u32)>>> =
+    OnceLock::new();
+
+fn tls_threads() -> &'static Mutex<std::collections::HashMap<u32, (u32, u32)>> {
+    TLS_THREADS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Register a fully initialized TEB static-TLS vector and its backing block.
+/// Returns 1 on success, 0 for invalid/duplicate registrations.
+#[no_mangle]
+pub extern "C" fn fc3_rust_tls_register_thread(teb: u32, block: u32, array: u32) -> i32 {
+    if teb == 0 || block == 0 || array == 0 {
+        return 0;
+    }
+    let mut threads = tls_threads()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if threads.contains_key(&teb) {
+        return 0;
+    }
+    threads.insert(teb, (block, array));
+    1
+}
+
+/// Remove a thread's TLS ownership record and return its guest allocations.
+/// Returns 1 when found, 0 when no TLS record exists, and -1 for bad outputs.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_tls_unregister_thread(
+    teb: u32,
+    block_out: *mut u32,
+    array_out: *mut u32,
+) -> i32 {
+    if teb == 0 || block_out.is_null() || array_out.is_null() {
+        return -1;
+    }
+    let mut threads = tls_threads()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let Some((block, array)) = threads.remove(&teb) else {
+        return 0;
+    };
+    unsafe {
+        block_out.write(block);
+        array_out.write(array);
+    }
+    1
+}
+
 fn live_vm() -> &'static Mutex<GuestVm> {
     LIVE_VM.get_or_init(|| Mutex::new(GuestVm::new()))
 }
