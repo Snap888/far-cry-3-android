@@ -621,8 +621,7 @@ static LIVE_VM: OnceLock<Mutex<GuestVm>> = OnceLock::new();
 
 /// Tracks guest allocations owned by each thread's static TLS vector.
 /// The guest allocator remains in C; Rust owns the association and lifecycle.
-static TLS_THREADS: OnceLock<Mutex<std::collections::HashMap<u32, (u32, u32)>>> =
-    OnceLock::new();
+static TLS_THREADS: OnceLock<Mutex<std::collections::HashMap<u32, (u32, u32)>>> = OnceLock::new();
 
 fn tls_threads() -> &'static Mutex<std::collections::HashMap<u32, (u32, u32)>> {
     TLS_THREADS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
