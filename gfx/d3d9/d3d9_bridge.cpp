@@ -111,6 +111,87 @@ constexpr uint32_t kObjMagic=0xAC0D3D91u;
 std::atomic<uint32_t> fastDevAddr{0};
 std::atomic<IDirect3DDevice9*> fastDev{nullptr};
 std::atomic<bool> fastDevMultithreaded{false};
+
+/* D3D9 state shadow: avoid forwarding identical state/constant writes to DXVK.
+ * Calls are made under the bridge mutex for this non-MULTITHREADED device.
+ * State-block recording and Apply/Reset invalidate or bypass the shadow. */
+struct D3D9StateCache {
+    DWORD renderValue[256]{};
+    uint8_t renderValid[256]{};
+    DWORD samplerValue[264][14]{};
+    uint8_t samplerValid[264][14]{};
+    uint32_t vsFloat[256][4]{};
+    uint8_t vsFloatValid[256]{};
+    uint32_t psFloat[224][4]{};
+    uint8_t psFloatValid[224]{};
+    bool recording = false;
+} g_d3dStateCache;
+std::atomic<uint64_t> g_cachedRenderSkips{0}, g_cachedSamplerSkips{0};
+std::atomic<uint64_t> g_cachedVsConstantSkips{0}, g_cachedPsConstantSkips{0};
+
+void invalidateD3D9StateCache() {
+    std::memset(g_d3dStateCache.renderValid, 0, sizeof(g_d3dStateCache.renderValid));
+    std::memset(g_d3dStateCache.samplerValid, 0, sizeof(g_d3dStateCache.samplerValid));
+    std::memset(g_d3dStateCache.vsFloatValid, 0, sizeof(g_d3dStateCache.vsFloatValid));
+    std::memset(g_d3dStateCache.psFloatValid, 0, sizeof(g_d3dStateCache.psFloatValid));
+}
+HRESULT cachedSetRenderState(IDirect3DDevice9* device, DWORD state, DWORD value) {
+    if (!g_d3dStateCache.recording && state < 256) {
+        if (g_d3dStateCache.renderValid[state] && g_d3dStateCache.renderValue[state] == value) {
+            g_cachedRenderSkips.fetch_add(1, std::memory_order_relaxed);
+            return S_OK;
+        }
+        HRESULT hr = device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(state), value);
+        if (SUCCEEDED(hr)) { g_d3dStateCache.renderValue[state] = value; g_d3dStateCache.renderValid[state] = 1; }
+        return hr;
+    }
+    return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(state), value);
+}
+HRESULT cachedSetSamplerState(IDirect3DDevice9* device, DWORD sampler, DWORD state, DWORD value) {
+    if (!g_d3dStateCache.recording && sampler < 264 && state > 0 && state < 14) {
+        if (g_d3dStateCache.samplerValid[sampler][state] && g_d3dStateCache.samplerValue[sampler][state] == value) {
+            g_cachedSamplerSkips.fetch_add(1, std::memory_order_relaxed);
+            return S_OK;
+        }
+        HRESULT hr = device->SetSamplerState(sampler, static_cast<D3DSAMPLERSTATETYPE>(state), value);
+        if (SUCCEEDED(hr)) {
+            g_d3dStateCache.samplerValue[sampler][state] = value;
+            g_d3dStateCache.samplerValid[sampler][state] = 1;
+        }
+        return hr;
+    }
+    return device->SetSamplerState(sampler, static_cast<D3DSAMPLERSTATETYPE>(state), value);
+}
+HRESULT cachedSetFloatConstants(IDirect3DDevice9* device, bool pixel, UINT start,
+                                const float* values, UINT count) {
+    const UINT limit = pixel ? 224u : 256u;
+    if (g_d3dStateCache.recording || !values || !count || start > limit || count > limit - start)
+        return pixel ? device->SetPixelShaderConstantF(start, values, count)
+                     : device->SetVertexShaderConstantF(start, values, count);
+    uint32_t (*cache)[4] = pixel ? g_d3dStateCache.psFloat : g_d3dStateCache.vsFloat;
+    uint8_t* valid = pixel ? g_d3dStateCache.psFloatValid : g_d3dStateCache.vsFloatValid;
+    bool unchanged = true;
+    for (UINT i = 0; i < count; ++i) {
+        const uint32_t* src = reinterpret_cast<const uint32_t*>(values) + i * 4;
+        if (!valid[start + i] || std::memcmp(cache[start + i], src, 16) != 0) {
+            unchanged = false;
+            break;
+        }
+    }
+    if (unchanged) {
+        (pixel ? g_cachedPsConstantSkips : g_cachedVsConstantSkips).fetch_add(1, std::memory_order_relaxed);
+        return S_OK;
+    }
+    HRESULT hr = pixel ? device->SetPixelShaderConstantF(start, values, count)
+                       : device->SetVertexShaderConstantF(start, values, count);
+    if (SUCCEEDED(hr)) {
+        for (UINT i = 0; i < count; ++i) {
+            std::memcpy(cache[start + i], values + i * 4, 16);
+            valid[start + i] = 1;
+        }
+    }
+    return hr;
+}
 void* guestBase;
 uint32_t (*allocateGuest)(uint32_t);
 void (*freeGuest)(uint32_t);
@@ -363,22 +444,22 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr.load(std::memory_order_relaxed)&&cachedDevice!=nullptr&&method>17,1)){
         auto device=cachedDevice;
         switch(method){
-        case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
+        case 57:*argumentCount=3;return cachedSetRenderState(device,args[1],args[2]);
         case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
         case 67:*argumentCount=4;return device->SetTextureStageState(args[1],static_cast<D3DTEXTURESTAGESTATETYPE>(args[2]),args[3]);
-        case 69:*argumentCount=4;return device->SetSamplerState(args[1],static_cast<D3DSAMPLERSTATETYPE>(args[2]),args[3]);
+        case 69:*argumentCount=4;return cachedSetSamplerState(device,args[1],args[2],args[3]);
         case 81:*argumentCount=4;return device->DrawPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),args[2],args[3]);
         case 82:*argumentCount=7;return device->DrawIndexedPrimitive(static_cast<D3DPRIMITIVETYPE>(args[1]),int32_t(args[2]),args[3],args[4],args[5],args[6]);
         case 87:*argumentCount=2;return device->SetVertexDeclaration(nativeObject<IDirect3DVertexDeclaration9>(args[1]));
         case 92:*argumentCount=2;return device->SetVertexShader(nativeObject<IDirect3DVertexShader9>(args[1]));
-        case 94:*argumentCount=4;return device->SetVertexShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);
+        case 94:*argumentCount=4;return cachedSetFloatConstants(device,false,args[1],static_cast<const float*>(pointer(args[2])),args[3]);
         case 96:*argumentCount=4;return device->SetVertexShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);
         case 98:*argumentCount=4;return device->SetVertexShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);
         case 100:*argumentCount=5;return device->SetStreamSource(args[1],nativeObject<IDirect3DVertexBuffer9>(args[2]),args[3],args[4]);
         case 102:*argumentCount=3;return device->SetStreamSourceFreq(args[1],args[2]);
         case 104:*argumentCount=2;return device->SetIndices(nativeObject<IDirect3DIndexBuffer9>(args[1]));
         case 107:*argumentCount=2;return device->SetPixelShader(nativeObject<IDirect3DPixelShader9>(args[1]));
-        case 109:*argumentCount=4;return device->SetPixelShaderConstantF(args[1],static_cast<const float*>(pointer(args[2])),args[3]);
+        case 109:*argumentCount=4;return cachedSetFloatConstants(device,true,args[1],static_cast<const float*>(pointer(args[2])),args[3]);
         case 111:*argumentCount=4;return device->SetPixelShaderConstantI(args[1],static_cast<const int*>(pointer(args[2])),args[3]);
         case 113:*argumentCount=4;return device->SetPixelShaderConstantB(args[1],static_cast<const BOOL*>(pointer(args[2])),args[3]);
         default:break;
