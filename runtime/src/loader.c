@@ -631,6 +631,9 @@ static int tm_queue_forwarded_export(const char *source_dll, const char *source_
     /* Ordinal forwarders need an ordinal-aware export registry; keep them
        pending and report them rather than treating "#N" as a function name. */
     if (dot[1] == '#') return -2;
+    /* Ensure the forwarding DLL exposes a registry slot even when the
+       export has no local code RVA of its own. */
+    (void)tm_import_va(source_dll, source_name, 1);
     tm_forwarded_export *p = &g_forwarded_exports[g_nforwarded_exports++];
     memset(p, 0, sizeof(*p));
     snprintf(p->source_dll, sizeof p->source_dll, "%s", source_dll);
