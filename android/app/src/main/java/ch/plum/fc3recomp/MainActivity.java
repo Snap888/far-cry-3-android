@@ -712,9 +712,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String cpuProfile = "1".equals(Launcher.get(prefs, "cpu_profile")) ? "1" : "0";
         if (!envs.contains(";FC3_JIT_PROFILE=")) nativeSetEnv("FC3_JIT_PROFILE", cpuProfile);
         if (!envs.contains(";AC_D3D_PROFILE=")) nativeSetEnv("AC_D3D_PROFILE", cpuProfile);
-        // Lazy-JIT profiling is opt-in: its per-dispatch TLS counter is useful for diagnosis,
-        // but should not tax normal gameplay. Set FC3_JIT_PROFILE=1 in the launch env to profile.
-        // DXVK selects the requested Vulkan present mode when it creates the swapchain.
+                // DXVK selects the requested Vulkan present mode when it creates the swapchain.
         String presentMode = Launcher.get(prefs, "present_mode");
         if (!"auto".equalsIgnoreCase(presentMode) && !envs.contains(";FC3_PRESENT_MODE="))
             nativeSetEnv("FC3_PRESENT_MODE", presentMode.toUpperCase(java.util.Locale.ROOT));
