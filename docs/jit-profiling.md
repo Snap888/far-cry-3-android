@@ -31,3 +31,29 @@ The module/RVA and entry bytes let the hot address be matched to the exact loade
 ## Dispatch-path overhead reduction
 
 The profiler enable flag is resolved once at each `run_loop` entry and passed to the dispatch wrapper. The normal (profiling-disabled) path no longer performs a `OnceLock` read for every guest-function dispatch. Profiling remains opt-in and keeps the same 1/256 sampling behavior when enabled. This is a small host-side dispatch optimization; its FPS impact must be measured on-device with the same scene.
+
+
+## Cross-thread CPU hotspot profiling (0.1.14)
+
+The Lazy-JIT sampler now aggregates its 1-in-256 guest-function samples across all
+host threads. This avoids losing render/game-thread samples when the periodic frame
+diagnostics are emitted by a different thread. The fixed 4096-entry atomic table is
+allocated only when profiling is enabled; normal gameplay keeps the existing
+unprofiled dispatch path.
+
+Set `FC3_JIT_PROFILE=1` before starting the game to enable it. Every five seconds,
+the frame diagnostics report the highest sampled guest functions. Values are
+inclusive host-thread CPU time and should be compared by sample count and average
+time, not summed as independent exclusive costs.
+
+The D3D9 bridge also has an independent sampled method profiler. Set
+`AC_D3D_PROFILE=1` before starting the game; it samples one in 64 COM dispatches
+using `CLOCK_THREAD_CPUTIME_ID` and reports the busiest `kind/method` pairs
+alongside the normal frame telemetry. It is disabled by default. These timings
+include the host-side bridge and DXVK submission path for the sampled call, but
+do not measure asynchronous GPU execution.
+
+For a clean baseline, collect at least 30 seconds in the same repeatable scene
+with both options disabled, then repeat with profiling enabled. Profiling results
+are diagnostic and carry sampling overhead; do not compare their FPS directly
+against an unprofiled run.
