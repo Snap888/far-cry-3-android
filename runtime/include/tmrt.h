@@ -221,6 +221,7 @@ extern const tm_lifted_module tm_lifted_modules[];
 void tm_load_lifted_modules(void);                /* map, bind, register exports, run DllMain */
 /* Allocate and initialise this thread's static TLS block (fs:[0x2C]). */
 int tm_tls_thread_init(uint32_t teb);
+int tm_tls_thread_cleanup(uint32_t teb);
 void tm_tls_callbacks(uint32_t reason);
 
 /* ---------------------------------------------------------------- handles */
