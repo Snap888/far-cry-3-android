@@ -159,3 +159,8 @@ DXVK logger and now mirrors the same low-frequency sample through the runtime
 log bridge. This makes acquire, queue-present, pre-acquire, and FPS-limiter
 timings visible in `fc3recomp.log.txt`; it does not change the present path or
 the measured Vulkan operations.
+
+
+### JIT dispatch table sizing
+
+The lock-free guest-code table uses 1,048,576 16-byte slots (16 MiB per table). Its multiplicative hash selects 20 bits (`>> 12`), matching `CACHE_MASK`. Inline generated guest calls use the same hash and mask as `CodeTable::get`; keeping the table sparse raises the chance that a compiled callee is found in probe 0 and avoids the cold C/Rust lookup path. The main and EH-body tables together reserve about 32 MiB.
