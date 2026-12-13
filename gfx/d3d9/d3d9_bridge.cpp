@@ -226,25 +226,20 @@ HRESULT cachedSetFloatConstants(IDirect3DDevice9* device, bool pixel, UINT start
                      : device->SetVertexShaderConstantF(start, values, count);
     uint32_t (*cache)[4] = pixel ? g_d3dStateCache.psFloat : g_d3dStateCache.vsFloat;
     uint8_t* valid = pixel ? g_d3dStateCache.psFloatValid : g_d3dStateCache.vsFloatValid;
-    bool unchanged = true;
-    for (UINT i = 0; i < count; ++i) {
-        const uint32_t* src = reinterpret_cast<const uint32_t*>(values) + i * 4;
-        if (!valid[start + i] || std::memcmp(cache[start + i], src, 16) != 0) {
-            unchanged = false;
-            break;
-        }
-    }
-    if (unchanged) {
+    // Constant registers are contiguous in both D3D9 and the shadow. Check
+    // validity once, then compare/copy the whole range instead of issuing one
+    // tiny memcmp/memcpy per register on this very hot path.
+    const size_t byteCount = static_cast<size_t>(count) * 16u;
+    const bool rangeValid = std::memchr(valid + start, 0, count) == nullptr;
+    if (rangeValid && std::memcmp(cache + start, values, byteCount) == 0) {
         (pixel ? g_cachedPsConstantSkips : g_cachedVsConstantSkips).fetch_add(1, std::memory_order_relaxed);
         return S_OK;
     }
     HRESULT hr = pixel ? device->SetPixelShaderConstantF(start, values, count)
                        : device->SetVertexShaderConstantF(start, values, count);
     if (SUCCEEDED(hr)) {
-        for (UINT i = 0; i < count; ++i) {
-            std::memcpy(cache[start + i], values + i * 4, 16);
-            valid[start + i] = 1;
-        }
+        std::memcpy(cache + start, values, byteCount);
+        std::memset(valid + start, 1, count);
     }
     return hr;
 }
