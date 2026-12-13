@@ -975,6 +975,39 @@ int tm_tls_thread_init(uint32_t teb) {
     }
     wr32(arr, block);
     wr32(teb + 0x2C, arr);
+#ifdef FC3_RUST_VM
+    if (!fc3_rust_tls_register_thread(teb, block, arr)) {
+        wr32(teb + 0x2C, 0);
+        tm_gfree(arr);
+        tm_gfree(block);
+        return -1;
+    }
+#endif
+    return 0;
+}
+
+#ifdef FC3_RUST_VM
+extern int fc3_rust_tls_register_thread(uint32_t teb, uint32_t block, uint32_t array);
+extern int fc3_rust_tls_unregister_thread(uint32_t teb, uint32_t *block_out, uint32_t *array_out);
+#endif
+
+int tm_tls_thread_cleanup(uint32_t teb) {
+    if (!teb) return -1;
+    uint32_t block = 0, arr = 0;
+#ifdef FC3_RUST_VM
+    int found = fc3_rust_tls_unregister_thread(teb, &block, &arr);
+    if (found < 0) return -1;
+    if (found == 0) {
+        wr32(teb + 0x2C, 0);
+        return 0;
+    }
+#else
+    arr = rd32(teb + 0x2C);
+    if (arr) block = rd32(arr);
+#endif
+    wr32(teb + 0x2C, 0);
+    if (arr) tm_gfree(arr);
+    if (block) tm_gfree(block);
     return 0;
 }
 
