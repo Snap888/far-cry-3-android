@@ -1720,7 +1720,12 @@ mod ffi_tests {
         let mut storage = [0u8; 64];
         assert_eq!(
             unsafe {
-                fc3_rust_tls_set_teb_array(storage.as_mut_ptr(), storage.len() as u64, 8, 0x1234_5678)
+                fc3_rust_tls_set_teb_array(
+                    storage.as_mut_ptr(),
+                    storage.len() as u64,
+                    8,
+                    0x1234_5678,
+                )
             },
             1
         );
@@ -1735,5 +1740,4 @@ mod ffi_tests {
             0
         );
     }
-
 }
