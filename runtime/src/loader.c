@@ -628,9 +628,11 @@ static int tm_queue_forwarded_export(const char *source_dll, const char *source_
         name_len >= sizeof(g_forwarded_exports[0].target_name) ||
         strlen(source_dll) >= sizeof(g_forwarded_exports[0].source_dll) ||
         strlen(source_name) >= sizeof(g_forwarded_exports[0].source_name)) return -1;
-    /* Ordinal forwarders need an ordinal-aware export registry; keep them
-       pending and report them rather than treating "#N" as a function name. */
-    if (dot[1] == '#') return -2;
+    if (dot[1] == '#') {
+        char *end = NULL;
+        unsigned long ordinal = strtoul(dot + 2, &end, 10);
+        if (dot[2] == 0 || !end || *end || ordinal == 0 || ordinal > 65535) return -1;
+    }
     /* Ensure the forwarding DLL exposes a registry slot even when the
        export has no local code RVA of its own. */
     (void)tm_import_va(source_dll, source_name, 1);
@@ -699,20 +701,41 @@ typedef struct {
 static uint32_t tm_rust_register_lifted_export(
     uint32_t ordinal, const char *name, uint32_t fva, const char *forwarder, void *opaque) {
     tm_rust_export_context *ctx = (tm_rust_export_context *)opaque;
+    char ordinal_name[24];
+    snprintf(ordinal_name, sizeof ordinal_name, "#%u", ordinal);
     if (forwarder) {
-        int queued = name ? tm_queue_forwarded_export(ctx->module->dll, name, forwarder) : -1;
+        const char *source_name = name ? name : ordinal_name;
+        int queued = tm_queue_forwarded_export(ctx->module->dll, source_name, forwarder);
         TM_INFO("lifted module %s: queued forwarded export %s (ordinal %u) -> %s status=%d",
-                ctx->module->dll, name ? name : "<ordinal>", ordinal, forwarder, queued);
+                ctx->module->dll, source_name, ordinal, forwarder, queued);
         if (queued != 0) ctx->missing++;
         return 1;
     }
-    if (!name) return 1;
+    if (!name) {
+#ifdef AC_LAZY_JIT
+        tm_register_lifted_export(ctx->module->dll, ordinal_name,
+                                  (recomp_func_t)((uintptr_t)fva << 1));
+        ctx->exports++;
+#else
+        recomp_func_t ordinal_fn = recomp_lookup(fva);
+        if (ordinal_fn) {
+            ordinal_fn = tm_parallel_wrap_export(ctx->module->dll, ordinal_name, ordinal_fn);
+            tm_register_lifted_export(ctx->module->dll, ordinal_name, ordinal_fn);
+            ctx->exports++;
+        } else {
+            ctx->missing++;
+        }
+#endif
+        return 1;
+    }
     if (!strcasecmp(ctx->module->dll, "systemdetection.dll")) {
         if (!strcmp(name, "GetHardwareInstance")) ctx->hardware_export = fva;
         else if (!strcmp(name, "GetScoreInstance")) ctx->score_export = fva;
     }
 #ifdef AC_LAZY_JIT
-    tm_register_lifted_export(ctx->module->dll, name, (recomp_func_t)((uintptr_t)fva << 1));
+    recomp_func_t ordinal_fn = (recomp_func_t)((uintptr_t)fva << 1);
+    tm_register_lifted_export(ctx->module->dll, ordinal_name, ordinal_fn);
+    tm_register_lifted_export(ctx->module->dll, name, ordinal_fn);
     ctx->exports++;
 #else
     recomp_func_t fn = recomp_lookup(fva);
@@ -722,6 +745,7 @@ static uint32_t tm_rust_register_lifted_export(
         return 1;
     }
     fn = tm_parallel_wrap_export(ctx->module->dll, name, fn);
+    tm_register_lifted_export(ctx->module->dll, ordinal_name, fn);
     tm_register_lifted_export(ctx->module->dll, name, fn);
     ctx->exports++;
 #endif
