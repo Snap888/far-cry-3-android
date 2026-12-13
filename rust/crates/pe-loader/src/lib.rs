@@ -821,6 +821,54 @@ pub enum PeImportSymbol {
     Ordinal(u16),
 }
 
+/// A parsed PE export forwarder target. The DLL portion is normalized only
+/// structurally; callers decide how module names are matched and loaded.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PeForwarderTarget {
+    Name { dll: Vec<u8>, symbol: Vec<u8> },
+    Ordinal { dll: Vec<u8>, ordinal: u16 },
+}
+
+/// Parse the PE forwarder grammar "DLL.Symbol" or "DLL.#ordinal".
+/// Split at the final dot so names such as "OTHER.dll.Func" retain ".dll".
+pub fn parse_export_forwarder(value: &[u8]) -> Result<PeForwarderTarget, PeForwarderError> {
+    if value.is_empty() || value.contains(&0) {
+        return Err(PeForwarderError::Invalid);
+    }
+    let split = value.iter().rposition(|&byte| byte == b'.')
+        .ok_or(PeForwarderError::Invalid)?;
+    let dll = &value[..split];
+    let symbol = &value[split + 1..];
+    if dll.is_empty() || symbol.is_empty() || !dll.is_ascii() || !symbol.is_ascii() {
+        return Err(PeForwarderError::Invalid);
+    }
+    if symbol[0] == b'#' {
+        if symbol.len() == 1 || !symbol[1..].iter().all(u8::is_ascii_digit) {
+            return Err(PeForwarderError::Invalid);
+        }
+        let mut ordinal: u32 = 0;
+        for digit in &symbol[1..] {
+            ordinal = ordinal.checked_mul(10)
+                .and_then(|n| n.checked_add((digit - b'0') as u32))
+                .ok_or(PeForwarderError::OrdinalOutOfRange)?;
+        }
+        if ordinal == 0 || ordinal > u16::MAX as u32 {
+            return Err(PeForwarderError::OrdinalOutOfRange);
+        }
+        return Ok(PeForwarderTarget::Ordinal { dll: dll.to_vec(), ordinal: ordinal as u16 });
+    }
+    if symbol.iter().any(|byte| byte.is_ascii_whitespace()) {
+        return Err(PeForwarderError::Invalid);
+    }
+    Ok(PeForwarderTarget::Name { dll: dll.to_vec(), symbol: symbol.to_vec() })
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PeForwarderError {
+    Invalid,
+    OrdinalOutOfRange,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PeExportSymbol {
     pub ordinal: u32,
@@ -1369,4 +1417,28 @@ mod tests {
             Err(PeError::InvalidSectionRange(0))
         ));
     }
+    
+    #[test]
+    fn parses_forwarder_names_with_dll_suffix_and_ordinals() {
+        assert_eq!(
+            parse_export_forwarder(b"OTHER.dll.Func"),
+            Ok(PeForwarderTarget::Name { dll: b"OTHER.dll".to_vec(), symbol: b"Func".to_vec() })
+        );
+        assert_eq!(
+            parse_export_forwarder(b"kernel32.Sleep"),
+            Ok(PeForwarderTarget::Name { dll: b"kernel32".to_vec(), symbol: b"Sleep".to_vec() })
+        );
+        assert_eq!(
+            parse_export_forwarder(b"NTDLL.#123"),
+            Ok(PeForwarderTarget::Ordinal { dll: b"NTDLL".to_vec(), ordinal: 123 })
+        );
+    }
+
+    #[test]
+    fn rejects_malformed_and_overflowing_forwarders() {
+        for value in [&b""[..], &b"Func"[..], &b".Func"[..], &b"DLL."[..], &b"DLL.#"[..], &b"DLL.#0"[..], &b"DLL.#65536"[..], &b"DLL.#1x"[..]] {
+            assert!(parse_export_forwarder(value).is_err(), "accepted {value:?}");
+        }
+    }
+
 }
