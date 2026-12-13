@@ -948,6 +948,10 @@ void tm_load_lifted_modules(void) {
 }
 
 /* ------------------------------------------------ static TLS */
+#ifdef FC3_RUST_VM
+extern int fc3_rust_tls_register_thread(uint32_t teb, uint32_t block, uint32_t array);
+extern int fc3_rust_tls_unregister_thread(uint32_t teb, uint32_t *block_out, uint32_t *array_out);
+#endif
 int tm_tls_thread_init(uint32_t teb) {
     if (!g_image.tls_dir) return 0;
     if (g_image.tls_tmpl_end < g_image.tls_tmpl_start) return -1;
@@ -987,8 +991,6 @@ int tm_tls_thread_init(uint32_t teb) {
 }
 
 #ifdef FC3_RUST_VM
-extern int fc3_rust_tls_register_thread(uint32_t teb, uint32_t block, uint32_t array);
-extern int fc3_rust_tls_unregister_thread(uint32_t teb, uint32_t *block_out, uint32_t *array_out);
 #endif
 
 int tm_tls_thread_cleanup(uint32_t teb) {
