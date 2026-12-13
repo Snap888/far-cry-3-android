@@ -27,10 +27,10 @@ use std::sync::{Mutex, OnceLock, RwLock};
 static AOT_BUNDLE_PTR: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
 static AOT_BUNDLE_LEN: AtomicUsize = AtomicUsize::new(0);
 
-/* Low-overhead cross-thread Lazy-JIT sampler. One guest dispatch in 256 is timed with
+/* Low-overhead cross-thread Lazy-JIT sampler. One guest dispatch in 1024 is timed with
  * CLOCK_THREAD_CPUTIME_ID; samples are grouped by guest function VA. Timings are
  * inclusive: a guest function's measured interval includes nested guest calls. */
-const JIT_PROFILE_MASK: u64 = 255;
+const JIT_PROFILE_MASK: u64 = 1023;
 
 const JIT_PROFILE_GLOBAL_SLOTS: usize = 4096;
 
