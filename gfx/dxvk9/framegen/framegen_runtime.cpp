@@ -175,8 +175,8 @@ bool DxvkFrameGenRuntime::createResources(
     return false;
 
   const uint32_t tilesPerRow = (source.extent.width + 7u) / 8u;
-  const uint32_t tileRows = (source.extent.height + 7u) / 8u;
-  const VkDeviceSize motionBytes = VkDeviceSize(tilesPerRow) * tileRows * 4u * sizeof(float);
+  const VkDeviceSize motionBytes = VkDeviceSize(tilesPerRow) *
+    ((source.extent.height + 7u) / 8u) * 4u * sizeof(float);
 
   m_motionShader = DxvkFrameGenBackend::createMotionEstimator(device);
   m_reconstructShader = DxvkFrameGenBackend::createMidpointReconstruction(device);
@@ -390,7 +390,6 @@ bool DxvkFrameGenRuntime::prepareFrame(
   }
 
   const uint32_t tilesPerRow = (source.extent.width + 7u) / 8u;
-  const uint32_t tileRows = (source.extent.height + 7u) / 8u;
   DxvkFrameGenMotionParams motionParams = {
     int32_t(source.extent.width), int32_t(source.extent.height), tilesPerRow, 16u
   };

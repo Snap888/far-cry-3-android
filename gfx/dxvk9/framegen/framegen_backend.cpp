@@ -98,13 +98,13 @@ void DxvkFrameGenBackend::dispatchMidpointReconstruction(
     const Rc<DxvkImageView>& previousFrame,
     const Rc<DxvkImageView>& currentFrame,
     const Rc<DxvkSampler>& sampler,
-    const Rc<DxvkBuffer>& consistentForwardMotion,
+    const Rc<DxvkBuffer>& forwardMotion,
     const Rc<DxvkBuffer>& backwardMotion,
     const Rc<DxvkImageView>& midpointOutput,
     const DxvkFrameGenReconstructParams& params) {
   if (context == nullptr || shader == nullptr
    || previousFrame == nullptr || currentFrame == nullptr
-   || sampler == nullptr || consistentForwardMotion == nullptr
+   || sampler == nullptr || forwardMotion == nullptr
    || backwardMotion == nullptr || midpointOutput == nullptr
    || params.frameWidth <= 0 || params.frameHeight <= 0
    || params.tilesPerRow == 0)
@@ -115,7 +115,7 @@ void DxvkFrameGenBackend::dispatchMidpointReconstruction(
   context->bindResourceSampler(0, sampler);
   context->bindResourceView(1, currentFrame, nullptr);
   context->bindResourceSampler(1, sampler);
-  context->bindResourceBuffer(2, DxvkBufferSlice(consistentForwardMotion));
+  context->bindResourceBuffer(2, DxvkBufferSlice(forwardMotion));
   context->bindResourceBuffer(3, DxvkBufferSlice(backwardMotion));
   context->bindResourceView(4, midpointOutput, nullptr);
   context->pushConstants(0, sizeof(params), &params);

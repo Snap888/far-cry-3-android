@@ -131,3 +131,15 @@ reducing the search radius, sample count, confidence thresholds, or fallback
 behavior. The expected benefit is lower texture-read pressure in the motion
 search; the actual gain depends on the GPU cache and the number of candidates
 visited and must be measured on the Adreno device.
+
+
+## Fuse motion consistency into reconstruction
+
+The midpoint reconstruction shader now performs the same forward/backward
+round-trip check inline. This removes the standalone consistency compute dispatch
+and its full-size intermediate motion buffer. The round-trip limit (2.5 px),
+minimum confidence (0.05), reverse-tile mapping, and fallback to the current frame
+remain in place. GPU timing now reports four stages: forward motion, backward
+motion, reconstruction (including consistency), and history copy. This removes
+one dispatch and one device-local motion buffer per FrameGen swap chain; actual
+frame-time savings depend on the GPU and scene and require device measurement.

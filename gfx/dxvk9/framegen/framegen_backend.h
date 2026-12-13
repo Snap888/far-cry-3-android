@@ -55,7 +55,7 @@ public:
     const Rc<DxvkImageView>& previousFrame,
     const Rc<DxvkImageView>& currentFrame,
     const Rc<DxvkSampler>& sampler,
-    const Rc<DxvkBuffer>& consistentForwardMotion,
+    const Rc<DxvkBuffer>& forwardMotion,
     const Rc<DxvkBuffer>& backwardMotion,
     const Rc<DxvkImageView>& midpointOutput,
     const DxvkFrameGenReconstructParams& params);
