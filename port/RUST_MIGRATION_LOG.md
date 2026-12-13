@@ -129,6 +129,7 @@ Branch: `rust`, based on `mod_2`.
 ### Integrated
 - Added a Rust VM TLS ownership registry keyed by guest TEB. Each record tracks the static TLS block and the TEB TLS-vector allocation; duplicate and invalid registrations are rejected.
 - Added C ABI register/unregister functions and unit coverage for duplicate registration, successful removal, returned allocation addresses, and repeated removal.
+- Moved the TEB `fs:[0x2C]` vector-pointer write/clear into the Rust `GuestMemory` facade with checked range validation and a dedicated boundary test. The Android NDK link probe now includes this FFI symbol.
 - The C loader registers allocations after the TLS block and vector are fully initialized. If registration fails, it clears the TEB slot and releases both guest allocations.
 - Added a single thread TLS cleanup entry point. In Rust VM mode, Rust returns the owned allocation pair; the existing guest heap releases the actual allocations. The C fallback reads the same TEB layout and releases it directly.
 - Guest thread startup now treats static TLS initialization failure as fatal instead of continuing with a partially initialized TEB.
