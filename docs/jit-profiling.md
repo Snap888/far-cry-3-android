@@ -112,3 +112,22 @@ game actually repeats state writes enough for the cache to help. SetTexture
 remains untouched because it requires resource-wrapper lookup and lifetime
 validation. Draw calls retain the existing safe fast path only when the device
 was created with D3DCREATE_MULTITHREADED.
+
+
+## D3D9 texture and vertex-stream state suppression (0.1.20)
+
+The follow-up profile still shows SetTexture (device method 65) and SetStreamSource
+(method 100) among the frequent D3D9 calls. The bridge now compares the native
+resource pointer for each texture stage and the buffer/offset/stride tuple for
+each vertex stream. Identical writes are skipped only after a prior successful
+native call.
+
+The cache stores non-owning pointers: the D3D9 device itself retains the bound
+resource reference. Entries are invalidated on the same reset and state-block
+boundaries as the other device-state caches. While state-block recording is
+active, calls always go through to D3D9 and are not cached. Invalid stage/stream
+indices also fall through to the native API. New per-interval counters report
+texture and stream skips separately.
+
+This reduces redundant D3D9 API forwarding only; it does not optimize the
+game-thread hotspots inside FC3.dll and must be validated on-device.
