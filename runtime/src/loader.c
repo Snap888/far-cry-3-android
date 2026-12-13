@@ -607,6 +607,87 @@ int tm_bind_imports(void) {
  * its entry point VA (0 if none), or 0xFFFFFFFF on failure. */
 #ifdef FC3_RUST_VM
 typedef struct {
+    char source_dll[64];
+    char source_name[256];
+    char target_dll[64];
+    char target_name[256];
+    unsigned resolved;
+} tm_forwarded_export;
+static tm_forwarded_export g_forwarded_exports[1024];
+static size_t g_nforwarded_exports;
+
+static int tm_queue_forwarded_export(const char *source_dll, const char *source_name,
+                                     const char *forwarder) {
+    if (!source_dll || !source_name || !forwarder || g_nforwarded_exports >=
+        sizeof(g_forwarded_exports) / sizeof(g_forwarded_exports[0])) return -1;
+    const char *dot = strrchr(forwarder, '.');
+    if (!dot || dot == forwarder || !dot[1] || strchr(dot + 1, '.')) return -1;
+    size_t dll_len = (size_t)(dot - forwarder);
+    size_t name_len = strlen(dot + 1);
+    if (dll_len >= sizeof(g_forwarded_exports[0].target_dll) ||
+        name_len >= sizeof(g_forwarded_exports[0].target_name) ||
+        strlen(source_dll) >= sizeof(g_forwarded_exports[0].source_dll) ||
+        strlen(source_name) >= sizeof(g_forwarded_exports[0].source_name)) return -1;
+    /* Ordinal forwarders need an ordinal-aware export registry; keep them
+       pending and report them rather than treating "#N" as a function name. */
+    if (dot[1] == '#') return -2;
+    tm_forwarded_export *p = &g_forwarded_exports[g_nforwarded_exports++];
+    memset(p, 0, sizeof(*p));
+    snprintf(p->source_dll, sizeof p->source_dll, "%s", source_dll);
+    snprintf(p->source_name, sizeof p->source_name, "%s", source_name);
+    memcpy(p->target_dll, forwarder, dll_len);
+    p->target_dll[dll_len] = 0;
+    snprintf(p->target_name, sizeof p->target_name, "%s", dot + 1);
+    return 0;
+}
+
+/* Resolve only after all lifted DLLs have published their exports. Copy the
+ * actual registry payload so native shims, lifted entries and data exports
+ * preserve their distinct dispatch semantics. Iterate for forwarder chains. */
+static void tm_resolve_forwarded_exports(void) {
+    int progress;
+    size_t remaining = g_nforwarded_exports;
+    do {
+        progress = 0;
+        remaining = 0;
+        for (size_t i = 0; i < g_nforwarded_exports; i++) {
+            tm_forwarded_export *p = &g_forwarded_exports[i];
+            if (p->resolved) continue;
+            char target_dll[64], target_key[320], source_dll[64], source_key[320];
+            norm_dll(p->target_dll, target_dll, sizeof target_dll);
+            norm_dll(p->source_dll, source_dll, sizeof source_dll);
+            snprintf(target_key, sizeof target_key, "%s!%s", target_dll, p->target_name);
+            snprintf(source_key, sizeof source_key, "%s!%s", source_dll, p->source_name);
+            pthread_mutex_lock(&g_shim_mu);
+            shims_init();
+            int target = shim_find(target_key);
+            int source = shim_find(source_key);
+            int copied = 0;
+            if (target >= 0 && source >= 0 &&
+                (g_shims[target].fn || g_shims[target].lifted || g_shims[target].data_va)) {
+                g_shims[source].fn = g_shims[target].fn;
+                g_shims[source].lifted = g_shims[target].lifted;
+                g_shims[source].data_va = g_shims[target].data_va;
+                copied = 1;
+            }
+            pthread_mutex_unlock(&g_shim_mu);
+            if (copied) {
+                p->resolved = 1;
+                progress++;
+                TM_INFO("forwarded export resolved %s -> %s", source_key, target_key);
+            } else {
+                remaining++;
+            }
+        }
+    } while (progress && remaining);
+    for (size_t i = 0; i < g_nforwarded_exports; i++) {
+        const tm_forwarded_export *p = &g_forwarded_exports[i];
+        if (!p->resolved)
+            TM_WARN("unresolved forwarded export %s!%s -> %s.%s",
+                    p->source_dll, p->source_name, p->target_dll, p->target_name);
+    }
+}
+typedef struct {
     const tm_lifted_module *module;
     int exports, missing;
     uint32_t hardware_export, score_export;
@@ -616,9 +697,10 @@ static uint32_t tm_rust_register_lifted_export(
     uint32_t ordinal, const char *name, uint32_t fva, const char *forwarder, void *opaque) {
     tm_rust_export_context *ctx = (tm_rust_export_context *)opaque;
     if (forwarder) {
-        TM_WARN("lifted module %s: forwarded export %s (ordinal %u) -> %s is not registered",
-                ctx->module->dll, name ? name : "<ordinal>", ordinal, forwarder);
-        ctx->missing++;
+        int queued = name ? tm_queue_forwarded_export(ctx->module->dll, name, forwarder) : -1;
+        TM_INFO("lifted module %s: queued forwarded export %s (ordinal %u) -> %s status=%d",
+                ctx->module->dll, name ? name : "<ordinal>", ordinal, forwarder, queued);
+        if (queued != 0) ctx->missing++;
         return 1;
     }
     if (!name) return 1;
@@ -818,6 +900,9 @@ void tm_load_lifted_modules(void) {
         uint32_t ok = tm_call_guest(entry, 3, m->base, 1, 0);
         if (!ok) TM_WARN("lifted module %s: DllMain returned FALSE", m->dll);
     }
+#ifdef FC3_RUST_VM
+    tm_resolve_forwarded_exports();
+#endif
 }
 
 /* ------------------------------------------------ static TLS */
