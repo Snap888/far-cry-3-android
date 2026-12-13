@@ -14,6 +14,7 @@
 #include <pthread.h>
 #include <dlfcn.h>
 #include <signal.h>
+#include <ucontext.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,18 +44,36 @@ static void status_sink(const char *line) {
 }
 
 static void on_signal(int sig, siginfo_t *si, void *uc) {
-    (void)uc;
     uintptr_t a = (uintptr_t)si->si_addr, b = (uintptr_t)g_mem_base;
     char msg[256];
-    uint32_t fn = tm_cpu_bound() ? g_cur_func : 0;      /* host-only threads have no guest state */
+    uint32_t fn = tm_cpu_bound() ? g_cur_func : 0;      /* dispatch/JIT function, not necessarily the faulting guest EIP */
     if (a >= b && a < b + 0x100000000ull)
-        snprintf(msg, sizeof msg, "signal %d at guest address %08X in guest function %08X", sig, (unsigned)(a - b), fn);
+        snprintf(msg, sizeof msg, "signal %d at guest address %08X (JIT function %08X)", sig, (unsigned)(a - b), fn);
     else
-        snprintf(msg, sizeof msg, "signal %d at host address %p in guest function %08X", sig, si->si_addr, fn);
+        snprintf(msg, sizeof msg, "signal %d at host address %p (JIT function %08X)", sig, si->si_addr, fn);
     status_sink(msg);
     TM_ERR("CRASH: %s", msg);
+#if defined(__aarch64__)
+    if (uc) {
+        const ucontext_t *ctx = (const ucontext_t *)uc;
+        const mcontext_t *mc = &ctx->uc_mcontext;
+        TM_ERR("HOST_CONTEXT pc=%016llX sp=%016llX x0=%016llX x1=%016llX x2=%016llX x3=%016llX x4=%016llX x5=%016llX x6=%016llX x7=%016llX",
+               (unsigned long long)mc->pc, (unsigned long long)mc->sp,
+               (unsigned long long)mc->regs[0], (unsigned long long)mc->regs[1],
+               (unsigned long long)mc->regs[2], (unsigned long long)mc->regs[3],
+               (unsigned long long)mc->regs[4], (unsigned long long)mc->regs[5],
+               (unsigned long long)mc->regs[6], (unsigned long long)mc->regs[7]);
+    }
+#elif defined(__x86_64__)
+    if (uc) {
+        const ucontext_t *ctx = (const ucontext_t *)uc;
+        TM_ERR("HOST_CONTEXT rip=%016llX rsp=%016llX",
+               (unsigned long long)ctx->uc_mcontext.gregs[REG_RIP],
+               (unsigned long long)ctx->uc_mcontext.gregs[REG_RSP]);
+    }
+#endif
     tm_dump_state(msg);
-    sleep(30);   /* keep the process (and status) visible for the UI poll */
+    /* Do not sleep here: sibling guest threads otherwise keep rendering after a fatal fault. */
     _exit(128 + sig);
 }
 
