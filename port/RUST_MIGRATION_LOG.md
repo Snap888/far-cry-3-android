@@ -115,3 +115,9 @@ Branch: `rust`, based on `mod_2`.
 - Forwarding by ordinal (the `#N` form) is parsed and validated in Rust but not yet resolved by the runtime registry, which currently keys exports by name.
 - Resolution is bounded to 1024 pending aliases per process.
 - This work is integrated only in the Rust PE loader path (`FC3_RUST_VM)); the legacy C export enumerator remains unchanged.
+
+### Ordinal forwarder completion
+- Extended the Rust-path C export registry to publish every lifted export under both its public name and `#ordinal` key.
+- Forwarded exports are now queued by name and ordinal; `DLL.#N` targets are validated as decimal 1..65535 and resolved through the same registry payload-copy path.
+- Ordinal-only exports are also registered, allowing ordinal imports and forwarders to resolve without inventing a code RVA.
+- Still requires runtime/game validation with real DLL forwarder chains; the CI C syntax probes cover AOT and Lazy JIT compilation.
