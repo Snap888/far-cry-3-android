@@ -646,6 +646,9 @@ pub extern "C" fn fc3_rust_tls_register_thread(teb: u32, block: u32, array: u32)
 
 /// Remove a thread's TLS ownership record and return its guest allocations.
 /// Returns 1 when found, 0 when no TLS record exists, and -1 for bad outputs.
+///
+/// # Safety
+/// Both output pointers must be writable for one u32 for the duration of the call.
 #[no_mangle]
 pub unsafe extern "C" fn fc3_rust_tls_unregister_thread(
     teb: u32,
