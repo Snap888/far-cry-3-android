@@ -163,6 +163,15 @@ static void after_present() {
         }
         if (!ft_win_start) ft_win_start = end;
         if (on && end - ft_win_start >= 5000000000ull && ft_frames) {
+            static bool profileStateLogged = false;
+            if (!profileStateLogged) {
+                const char* jitProfile = getenv("FC3_JIT_PROFILE");
+                const char* d3dProfile = getenv("AC_D3D_PROFILE");
+                TM_INFO("CPU profiling state: JIT=%s D3D9=%s",
+                    jitProfile && *jitProfile == '1' ? "on" : "off",
+                    d3dProfile && *d3dProfile == '1' ? "on" : "off");
+                profileStateLogged = true;
+            }
             double s = (end - ft_win_start) / 1e9;
             const double sourceFps = ft_frames / s;
             TM_INFO("frames: %.1f fps, game+D3D %.1f ms, Present %.1f ms per frame", sourceFps, ft_cpu / 1e6 / ft_frames, ft_present / 1e6 / ft_frames);
