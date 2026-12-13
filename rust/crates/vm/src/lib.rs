@@ -627,7 +627,10 @@ fn tls_threads() -> &'static Mutex<std::collections::HashMap<u32, (u32, u32)>> {
     TLS_THREADS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
-/// Read or write the TEB's 32-bit static TLS vector pointer through checked guest memory.
+/// Write the TEB's 32-bit static TLS vector pointer through checked guest memory.
+///
+/// # Safety
+/// `guest_mapping` must point to the complete stable writable guest mapping for this call.
 #[no_mangle]
 pub unsafe extern "C" fn fc3_rust_tls_set_teb_array(
     guest_mapping: *mut u8,
