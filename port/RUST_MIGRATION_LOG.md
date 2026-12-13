@@ -87,3 +87,16 @@ Branch: `rust`, based on `mod_2`.
 2. Build an APK with the Rust VM opt-in and test fixed-address image allocation, heap allocations, decommit/recommit zeroing, query/protect, release/reuse, and concurrent guest threads on device.
 3. Keep the C fallback until those tests pass; then decide whether to enable Rust VM by default.
 4. Implement PE forwarder resolution and port TLS per-thread allocation/TEB vector ownership into Rust while preserving the C shim resolver and missing-import diagnostics.
+
+## 2026-12-13 — PE export forwarder grammar
+
+### Added
+- Added a Rust-side parser for PE forwarded-export targets.
+- Correctly splits at the final dot, preserving module names that already contain the `.dll` suffix (for example, `OTHER.dll.Func`).
+- Supports both named targets and `#ordinal` targets with strict decimal parsing and u16 range checks.
+- Rejects empty components, embedded NULs, non-ASCII input, malformed ordinals and ordinal overflow.
+- Added unit tests for module suffix handling, named/ordinal forms and malformed inputs.
+
+### Remaining integration work
+- This commit parses and validates forwarder strings but does not yet resolve them to loaded-module exports or register aliases in the runtime shim table.
+- Runtime resolution must be deferred until dependent lifted modules are mapped, and must avoid confusing native shim addresses, guest data exports and lifted function pointers.
