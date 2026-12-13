@@ -107,4 +107,6 @@
     <string name="set_framegen_vals">Выкл.|2× (экспериментально)</string>
     <string name="set_cpu_profile">Профилирование CPU (JIT + D3D9)</string>
     <string name="set_cpu_profile_vals">Выкл.|Вкл.</string>
+    <string name="set_cpu_textures">Программное декодирование DXT-текстур</string>
+    <string name="set_cpu_textures_vals">Выкл. (BC на GPU)|Вкл. (декодирование в RGBA8)</string>
 </resources>

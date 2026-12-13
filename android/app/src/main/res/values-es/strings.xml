@@ -107,4 +107,6 @@
     <string name="set_framegen_vals">Desactivada|2× (experimental)</string>
     <string name="set_cpu_profile">Perfil de CPU (JIT + D3D9)</string>
     <string name="set_cpu_profile_vals">Desactivado|Activado</string>
+    <string name="set_cpu_textures">Decodificación por software de texturas DXT</string>
+    <string name="set_cpu_textures_vals">Desactivada (BC nativo)|Activada (conversión RGBA8)</string>
 </resources>

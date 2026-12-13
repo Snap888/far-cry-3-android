@@ -712,6 +712,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         String cpuProfile = "1".equals(Launcher.get(prefs, "cpu_profile")) ? "1" : "0";
         if (!envs.contains(";FC3_JIT_PROFILE=")) nativeSetEnv("FC3_JIT_PROFILE", cpuProfile);
         if (!envs.contains(";AC_D3D_PROFILE=")) nativeSetEnv("AC_D3D_PROFILE", cpuProfile);
+        // Force DXT1/3/5 software decode to RGBA8 when the Vulkan driver's BC sampling is broken.
+        if (!envs.contains(";AC_CPU_TEXTURES="))
+            nativeSetEnv("AC_CPU_TEXTURES", "1".equals(Launcher.get(prefs, "cpu_textures")) ? "1" : "0");
                 // DXVK selects the requested Vulkan present mode when it creates the swapchain.
         String presentMode = Launcher.get(prefs, "present_mode");
         if (!"auto".equalsIgnoreCase(presentMode) && !envs.contains(";FC3_PRESENT_MODE="))

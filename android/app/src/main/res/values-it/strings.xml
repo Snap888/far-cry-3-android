@@ -107,4 +107,6 @@
     <string name="set_framegen_vals">Disattivata|2× (sperimentale)</string>
     <string name="set_cpu_profile">Profilazione CPU (JIT + D3D9)</string>
     <string name="set_cpu_profile_vals">Disattivata|Attivata</string>
+    <string name="set_cpu_textures">Decodifica software delle texture DXT</string>
+    <string name="set_cpu_textures_vals">Disattivata (BC nativo)|Attivata (conversione RGBA8)</string>
 </resources>

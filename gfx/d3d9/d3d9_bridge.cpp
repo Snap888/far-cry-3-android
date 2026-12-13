@@ -433,7 +433,11 @@ D3DPRESENT_PARAMETERS presentation(uint32_t address){
 bool compressedFormat(D3DFORMAT format){return format>=D3DFMT_DXT1&&format<=D3DFMT_DXT5;}
 D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD usage,D3DRESOURCETYPE type){
     if(!compressedFormat(format)||(usage&(D3DUSAGE_RENDERTARGET|D3DUSAGE_DEPTHSTENCIL)))return format;
-    if(forceCpuTextures.load())return D3DFMT_A8B8G8R8;
+    static const bool envCpuTextures = [] {
+        const char* value = std::getenv("AC_CPU_TEXTURES");
+        return value && (*value == '1' || *value == 'y' || *value == 'Y' || *value == 't' || *value == 'T');
+    }();
+    if(forceCpuTextures.load() || envCpuTextures)return D3DFMT_A8B8G8R8;
     IDirect3D9* d3d=nullptr;D3DDEVICE_CREATION_PARAMETERS parameters{};D3DDISPLAYMODE mode{};
     if(FAILED(device->GetDirect3D(&d3d)))return format;
     device->GetCreationParameters(&parameters);d3d->GetAdapterDisplayMode(parameters.AdapterOrdinal,&mode);

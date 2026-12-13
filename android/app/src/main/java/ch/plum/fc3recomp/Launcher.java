@@ -225,8 +225,8 @@ final class Launcher {
     }
 
     // settings: key, labelRes, values (stored), labelsRes (0 = native language names)
-    static final String[] SETTING_KEYS = { "lang", "voice_lang", "driver", "fps", "present_mode", "framegen", "touch", "log", "cpu_profile" };
-    static final int[] SETTING_LABELS = { R.string.set_lang, R.string.set_voice_lang, R.string.set_driver, R.string.set_fps, R.string.set_present_mode, R.string.set_framegen, R.string.set_touch, R.string.set_log, R.string.set_cpu_profile };
+    static final String[] SETTING_KEYS = { "lang", "voice_lang", "driver", "fps", "present_mode", "framegen", "touch", "log", "cpu_profile", "cpu_textures" };
+    static final int[] SETTING_LABELS = { R.string.set_lang, R.string.set_voice_lang, R.string.set_driver, R.string.set_fps, R.string.set_present_mode, R.string.set_framegen, R.string.set_touch, R.string.set_log, R.string.set_cpu_profile, R.string.set_cpu_textures };
     static final String[] SETTING_VALS = {
             "English|German|French|Italian|Spanish|Russian",
             "English|German|French|Italian|Spanish|Russian",
@@ -237,8 +237,9 @@ final class Launcher {
             "auto|on|off",
             "0|1",
             "0|1",
+            "0|1",
     };
-    static final int[] SETTING_VAL_LABELS = { 0, 0, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_present_mode_vals, R.string.set_framegen_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_cpu_profile_vals };
+    static final int[] SETTING_VAL_LABELS = { 0, 0, R.string.set_driver_vals, R.string.set_fps_vals, R.string.set_present_mode_vals, R.string.set_framegen_vals, R.string.set_touch_vals, R.string.set_log_vals, R.string.set_cpu_profile_vals, R.string.set_cpu_textures_vals };
     static final String[] LANG_NAMES = { "English", "Deutsch", "Français", "Italiano", "Español", "Русский" };
 
     static String get(SharedPreferences p, String key) {

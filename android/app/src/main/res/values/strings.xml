@@ -109,4 +109,6 @@
     <string name="set_framegen_vals">Off|2× (experimental)</string>
     <string name="set_cpu_profile">CPU profiling (JIT + D3D9)</string>
     <string name="set_cpu_profile_vals">Off|On</string>
+    <string name="set_cpu_textures">Software DXT texture decoding</string>
+    <string name="set_cpu_textures_vals">Off (native BC)|On (RGBA8 fallback)</string>
 </resources>
