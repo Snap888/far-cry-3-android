@@ -135,13 +135,34 @@ struct D3D9StateCache {
 std::atomic<uint64_t> g_cachedRenderSkips{0}, g_cachedSamplerSkips{0};
 std::atomic<uint64_t> g_cachedVsConstantSkips{0}, g_cachedPsConstantSkips{0};
 std::atomic<uint64_t> g_cachedTextureSkips{0}, g_cachedStreamSkips{0};
+// Cache-hit counters are diagnostic only. Keep the hot render thread on TLS
+// increments and batch the cross-thread atomic updates every 1024 hits.
+struct D3DCacheLocalStats {
+    uint64_t render=0, sampler=0, vs=0, ps=0, texture=0, stream=0;
+};
+thread_local D3DCacheLocalStats g_d3dCacheLocalStats;
+void flushD3DCacheLocalStats() {
+    auto& s = g_d3dCacheLocalStats;
+    if (s.render) g_cachedRenderSkips.fetch_add(s.render, std::memory_order_relaxed);
+    if (s.sampler) g_cachedSamplerSkips.fetch_add(s.sampler, std::memory_order_relaxed);
+    if (s.vs) g_cachedVsConstantSkips.fetch_add(s.vs, std::memory_order_relaxed);
+    if (s.ps) g_cachedPsConstantSkips.fetch_add(s.ps, std::memory_order_relaxed);
+    if (s.texture) g_cachedTextureSkips.fetch_add(s.texture, std::memory_order_relaxed);
+    if (s.stream) g_cachedStreamSkips.fetch_add(s.stream, std::memory_order_relaxed);
+    s = {};
+}
+inline void recordD3DCacheSkip(uint64_t& local) {
+    if ((++local & 1023u) == 0) flushD3DCacheLocalStats();
+}
 extern "C" void acBridgeD3DStateCacheStats(uint64_t* render, uint64_t* sampler, uint64_t* vs, uint64_t* ps) {
+    flushD3DCacheLocalStats();
     if (render) *render = g_cachedRenderSkips.exchange(0, std::memory_order_acq_rel);
     if (sampler) *sampler = g_cachedSamplerSkips.exchange(0, std::memory_order_acq_rel);
     if (vs) *vs = g_cachedVsConstantSkips.exchange(0, std::memory_order_acq_rel);
     if (ps) *ps = g_cachedPsConstantSkips.exchange(0, std::memory_order_acq_rel);
 }
 extern "C" void acBridgeD3DObjectStateCacheStats(uint64_t* texture, uint64_t* stream) {
+    flushD3DCacheLocalStats();
     if (texture) *texture = g_cachedTextureSkips.exchange(0, std::memory_order_acq_rel);
     if (stream) *stream = g_cachedStreamSkips.exchange(0, std::memory_order_acq_rel);
 }
@@ -157,7 +178,7 @@ void invalidateD3D9StateCache() {
 HRESULT cachedSetRenderState(IDirect3DDevice9* device, DWORD state, DWORD value) {
     if (!g_d3dStateCache.recording && state < 256) {
         if (g_d3dStateCache.renderValid[state] && g_d3dStateCache.renderValue[state] == value) {
-            g_cachedRenderSkips.fetch_add(1, std::memory_order_relaxed);
+            recordD3DCacheSkip(g_d3dCacheLocalStats.render);
             return S_OK;
         }
         HRESULT hr = device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(state), value);
@@ -169,7 +190,7 @@ HRESULT cachedSetRenderState(IDirect3DDevice9* device, DWORD state, DWORD value)
 HRESULT cachedSetSamplerState(IDirect3DDevice9* device, DWORD sampler, DWORD state, DWORD value) {
     if (!g_d3dStateCache.recording && sampler < 264 && state > 0 && state < 14) {
         if (g_d3dStateCache.samplerValid[sampler][state] && g_d3dStateCache.samplerValue[sampler][state] == value) {
-            g_cachedSamplerSkips.fetch_add(1, std::memory_order_relaxed);
+            recordD3DCacheSkip(g_d3dCacheLocalStats.sampler);
             return S_OK;
         }
         HRESULT hr = device->SetSamplerState(sampler, static_cast<D3DSAMPLERSTATETYPE>(state), value);
@@ -187,7 +208,7 @@ HRESULT cachedSetTexture(IDirect3DDevice9* device, DWORD stage, IDirect3DBaseTex
     // invalidation (Reset / state-block Apply / recording completion).
     if (!g_d3dStateCache.recording && stage < 264) {
         if (g_d3dStateCache.textureValid[stage] && g_d3dStateCache.textureValue[stage] == texture) {
-            g_cachedTextureSkips.fetch_add(1, std::memory_order_relaxed);
+            recordD3DCacheSkip(g_d3dCacheLocalStats.texture);
             return S_OK;
         }
         HRESULT hr = device->SetTexture(stage, texture);
@@ -204,7 +225,7 @@ HRESULT cachedSetStreamSource(IDirect3DDevice9* device, UINT stream, IDirect3DVe
     if (!g_d3dStateCache.recording && stream < 16) {
         if (g_d3dStateCache.streamValid[stream] && g_d3dStateCache.streamBuffer[stream] == buffer &&
             g_d3dStateCache.streamOffset[stream] == offset && g_d3dStateCache.streamStride[stream] == stride) {
-            g_cachedStreamSkips.fetch_add(1, std::memory_order_relaxed);
+            recordD3DCacheSkip(g_d3dCacheLocalStats.stream);
             return S_OK;
         }
         HRESULT hr = device->SetStreamSource(stream, buffer, offset, stride);
@@ -232,7 +253,7 @@ HRESULT cachedSetFloatConstants(IDirect3DDevice9* device, bool pixel, UINT start
     const size_t byteCount = static_cast<size_t>(count) * 16u;
     const bool rangeValid = std::memchr(valid + start, 0, count) == nullptr;
     if (rangeValid && std::memcmp(cache + start, values, byteCount) == 0) {
-        (pixel ? g_cachedPsConstantSkips : g_cachedVsConstantSkips).fetch_add(1, std::memory_order_relaxed);
+        recordD3DCacheSkip(pixel ? g_d3dCacheLocalStats.ps : g_d3dCacheLocalStats.vs);
         return S_OK;
     }
     HRESULT hr = pixel ? device->SetPixelShaderConstantF(start, values, count)
