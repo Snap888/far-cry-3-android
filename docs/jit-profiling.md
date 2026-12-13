@@ -141,3 +141,21 @@ performed a separate 16-byte comparison and copy for every register. The new
 path preserves bitwise equality semantics, including signed zero and NaN payloads,
 and updates the shadow only after a successful native D3D9 call. Out-of-range,
 empty, null, or state-block-recording calls still use the original native path.
+
+
+## Batched D3D9 cache-hit telemetry (0.1.22)
+
+The state-cache hit counters now accumulate in thread-local counters and are
+merged into the global diagnostic totals in batches of 1024 hits. The periodic
+stats read also flushes the calling thread's pending counts. This avoids an
+atomic read-modify-write on every redundant state call while preserving the
+per-interval counters. A thread that exits before a batch flush can leave at
+most 1023 unreported hits per counter.
+
+## Vulkan WSI telemetry forwarding (0.1.22)
+
+The DXVK presenter continues to write its 120-frame WSI timing sample to the
+DXVK logger and now mirrors the same low-frequency sample through the runtime
+log bridge. This makes acquire, queue-present, pre-acquire, and FPS-limiter
+timings visible in `fc3recomp.log.txt`; it does not change the present path or
+the measured Vulkan operations.
