@@ -174,7 +174,7 @@ static void after_present() {
                 ac_jit_profile_entry hot[8]{};
                 const size_t count = ac_jit_profile_take(hot, 8);
                 if (count == 0) {
-                    TM_INFO("Lazy JIT profile: no samples on the Present thread");
+                    TM_INFO("Lazy JIT profile: no samples across host threads");
                 } else {
                     TM_INFO("Lazy JIT hot guest functions (1/256 dispatches, inclusive thread CPU time):");
                     for (size_t i = 0; i < count; ++i) {
