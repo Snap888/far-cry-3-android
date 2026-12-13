@@ -108,13 +108,13 @@ extern "C" size_t acBridgeD3DProfileTake(uint32_t* methods, uint32_t* samples, u
 // std::unordered_map guarantees element pointer stability across inserts and rehashes;
 // retireGuestObject clears the magic word before freeing.
 constexpr uint32_t kObjMagic=0xAC0D3D91u;
-uint32_t fastDevAddr=0;
-IDirect3DDevice9* fastDev=nullptr;
+std::atomic<uint32_t> fastDevAddr{0};
+std::atomic<IDirect3DDevice9*> fastDev{nullptr};
 std::atomic<bool> fastDevMultithreaded{false};
 void* guestBase;
 uint32_t (*allocateGuest)(uint32_t);
 void (*freeGuest)(uint32_t);
-inline void clearObjCache(){fastDevAddr=0;fastDev=nullptr;}
+inline void clearObjCache(){fastDev.store(nullptr,std::memory_order_release);fastDevAddr.store(0,std::memory_order_relaxed);}
 static inline __attribute__((always_inline)) Object* findObject(uint32_t address){
     if(__builtin_expect(!address,0))return nullptr;
     auto* p=static_cast<uint8_t*>(guestBase)+address;
@@ -179,7 +179,7 @@ uint32_t wrapTexture(IDirect3DBaseTexture9* texture){if(!texture)return 0;switch
 void freeTexStagingForObject(uint32_t address);
 void clearTexStaging();
 void retireGuestObject(uint32_t address){
-    if(address==fastDevAddr)clearObjCache();
+    if(address==fastDevAddr.load(std::memory_order_relaxed))clearObjCache();
     auto found=objects.find(address);if(found==objects.end())return;
     uint8_t* op=static_cast<uint8_t*>(guestBase)+address;
     uint32_t table,zero=0;std::memcpy(&table,op,4);std::memcpy(op+4,&zero,4);
@@ -350,7 +350,8 @@ bool deviceResetPending=false;
  * mutex without exposing the bridge's shared wrapper tables to races. */
 extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind, uint32_t method, uint32_t object) {
     return kind == 2 && (method == 57 || method == 81 || method == 82) &&
-        object == fastDevAddr && fastDev != nullptr &&
+        object == fastDevAddr.load(std::memory_order_relaxed) &&
+        fastDev.load(std::memory_order_acquire) != nullptr &&
         fastDevMultithreaded.load(std::memory_order_acquire);
 }
 
@@ -358,8 +359,9 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     D3DProfileScope profile(((token-methodBase)>>4)&(kD3DProfileMethods-1));
     uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
-    if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
-        auto device=fastDev;
+    IDirect3DDevice9* cachedDevice = fastDev.load(std::memory_order_acquire);
+    if(__builtin_expect(kind==2&&args[0]==fastDevAddr.load(std::memory_order_relaxed)&&cachedDevice!=nullptr&&method>17,1)){
+        auto device=cachedDevice;
         switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
         case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
@@ -389,7 +391,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         throw std::runtime_error("Invalid guest D3D9 COM object");
     }
     auto object=entry->native;
-    if(kind==2&&!fastDev){fastDevAddr=args[0];fastDev=static_cast<IDirect3DDevice9*>(object);}
+    if(kind==2&&!fastDev.load(std::memory_order_acquire)){fastDevAddr.store(args[0],std::memory_order_relaxed);fastDev.store(static_cast<IDirect3DDevice9*>(object),std::memory_order_release);}
     // Android may replace ANativeWindow after backgrounding, even at the same
     // pointer address. Override the destination with this surface generation so
     // DXVK recreates its presenter while keeping the game's device/resources.
