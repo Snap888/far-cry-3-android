@@ -46,6 +46,7 @@ static const char* const kKindNames[kKinds] = {"?", "IDirect3D9", "IDirect3DDevi
     "IDirect3DQuery9", "IDirect3DSwapChain9", "IDirect3DVolumeTexture9", "IDirect3DVolume9"};
 
 extern "C" void acBridgeLockStats(uint64_t* ns, uint64_t* bytesIn, uint64_t* bytesOut, uint32_t* locks, uint32_t* shadowLocks);
+extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind, uint32_t method, uint32_t object);
 extern "C" size_t acBridgeD3DProfileTake(uint32_t* methods, uint32_t* samples, uint64_t* ns, size_t capacity);
 extern "C" int acBridgeLog(int priority, const char* tag, const char* format, ...) {
     char line[1024];
@@ -399,8 +400,12 @@ static __attribute__((noinline, cold)) void call_bridge_slow(uint32_t kind, uint
     if (g_dump == 2) dump_before(kind, method, args);
     uint32_t count = 0, result = 0;
     try {
-        std::lock_guard<std::mutex> d3d_lk(g_d3d_bridge_mu);
-        result = dispatchGuestD3D9(kMethodBase + kind * 4096u + method * 16u, args, &count);
+        if (acD3D9CanSkipBridgeLock(kind, method, args[0])) {
+            result = dispatchGuestD3D9(kMethodBase + kind * 4096u + method * 16u, args, &count);
+        } else {
+            std::lock_guard<std::mutex> d3d_lk(g_d3d_bridge_mu);
+            result = dispatchGuestD3D9(kMethodBase + kind * 4096u + method * 16u, args, &count);
+        }
     } catch (const std::exception& e) {
         tm_fatal("D3D9 %s method %u (this=%08X, caller %08X): %s", kKindNames[kind], method, args[0], g_cur_func, e.what());
     } catch (...) {
@@ -465,7 +470,9 @@ __attribute__((visibility("hidden"))) void acD3D9CallBridge(uint32_t kind, uint3
     recomp_cpu_t* cpu = RECOMP_CPU_GLOBAL;
     const uint32_t* args = reinterpret_cast<const uint32_t*>(static_cast<uintptr_t>(cpu->c_esp + 4u) + g_mem_base);
     uint32_t count = 0;
-    {
+    if (acD3D9CanSkipBridgeLock(kind, method, args[0])) {
+        cpu->c_eax = dispatchGuestD3D9(kMethodBase + (kind << 12) + (method << 4), args, &count);
+    } else {
         std::lock_guard<std::mutex> d3d_lk(g_d3d_bridge_mu);
         cpu->c_eax = dispatchGuestD3D9(kMethodBase + (kind << 12) + (method << 4), args, &count);
     }
