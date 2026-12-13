@@ -627,6 +627,25 @@ fn tls_threads() -> &'static Mutex<std::collections::HashMap<u32, (u32, u32)>> {
     TLS_THREADS.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
 }
 
+/// Read or write the TEB's 32-bit static TLS vector pointer through checked guest memory.
+#[no_mangle]
+pub unsafe extern "C" fn fc3_rust_tls_set_teb_array(
+    guest_mapping: *mut u8,
+    mapped_len: u64,
+    teb: u32,
+    array: u32,
+) -> i32 {
+    if guest_mapping.is_null() || teb.checked_add(0x30).is_none() {
+        return 0;
+    }
+    let Ok(mut memory) =
+        (unsafe { fc3_runtime_core::GuestMemory::from_raw_parts(guest_mapping, mapped_len) })
+    else {
+        return 0;
+    };
+    i32::from(memory.write_u32(GuestAddr(teb + 0x2C), array).is_ok())
+}
+
 /// Register a fully initialized TEB static-TLS vector and its backing block.
 /// Returns 1 on success, 0 for invalid/duplicate registrations.
 #[no_mangle]
@@ -1695,4 +1714,26 @@ mod ffi_tests {
             0
         );
     }
+
+    #[test]
+    fn ffi_tls_teb_vector_pointer_uses_checked_guest_memory() {
+        let mut storage = [0u8; 64];
+        assert_eq!(
+            unsafe {
+                fc3_rust_tls_set_teb_array(storage.as_mut_ptr(), storage.len() as u64, 8, 0x1234_5678)
+            },
+            1
+        );
+        assert_eq!(
+            u32::from_le_bytes(storage[0x2C..0x30].try_into().unwrap()),
+            0x1234_5678
+        );
+        assert_eq!(
+            unsafe {
+                fc3_rust_tls_set_teb_array(storage.as_mut_ptr(), storage.len() as u64, 40, 0)
+            },
+            0
+        );
+    }
+
 }
