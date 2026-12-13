@@ -76,3 +76,21 @@ This is a conditional lock-elision optimization, not a claim of a measured FPS
 gain. The device log reports whether the multithreaded flag was actually set.
 Compare the same scene and inspect CPU time and D3D9 profile output before
 considering broader lock removal.
+
+
+## D3D9 serialized hot-call fast path (0.1.18)
+
+The FC3 log showed a successful D3D9 device created without
+`D3DCREATE_MULTITHREADED` (behavior flags `0x42`). Under the D3D9 threading
+contract, callers must serialize device calls in this mode. When the flag is
+present, the DXVK multithreaded device synchronizes concurrent calls itself.
+For both modes, the bridge now bypasses its wrapper-map mutex only for the
+cached device's `SetRenderState` (57), `DrawPrimitive` (81), and
+`DrawIndexedPrimitive` (82), which do not touch wrapper maps or refcounts.
+Resource creation, wrapper lookup, reference counting, Reset, and all other
+COM methods remain on the original locked path.
+
+This removes one redundant bridge lock from the most frequent device methods.
+The log's measured bridge-lock time was below 1 ms per frame, so this change
+is expected to be a modest CPU reduction, not an explanation for the full
+40–50 ms game-thread cost. FPS improvement must be measured on-device.
