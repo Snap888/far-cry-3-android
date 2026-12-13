@@ -344,15 +344,16 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // lost and needing a reset, which the game handles as on Windows.
 bool deviceResetPending=false;
 
-/* D3D9's MULTITHREADED creation flag makes the native device responsible for
- * synchronizing concurrent calls. These three hot methods touch only the device
- * itself (no bridge object maps/refcounts), so they can bypass the bridge-wide
- * mutex without exposing the bridge's shared wrapper tables to races. */
+/* These three hot methods touch only the cached device pointer: they do not
+ * access bridge wrapper maps or refcounts. D3D9's threading contract guarantees
+ * serialized device calls when D3DCREATE_MULTITHREADED is absent; when it is
+ * present, DXVK's multithreaded device synchronizes concurrent calls itself.
+ * In either mode the bridge-wide wrapper-map mutex is unnecessary for these
+ * device-only methods. All resource/lifetime methods keep the bridge mutex. */
 extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind, uint32_t method, uint32_t object) {
     return kind == 2 && (method == 57 || method == 81 || method == 82) &&
         object == fastDevAddr.load(std::memory_order_relaxed) &&
-        fastDev.load(std::memory_order_acquire) != nullptr &&
-        fastDevMultithreaded.load(std::memory_order_acquire);
+        fastDev.load(std::memory_order_acquire) != nullptr;
 }
 
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
