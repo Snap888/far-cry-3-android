@@ -284,7 +284,7 @@ std::map<IUnknown*,uint32_t> addresses;
 // allocating or copying; the unlock writes back only the 64-byte chunks that changed (or that are
 // unknown since a DISCARD). The game streams UI and particles through a 32 KB ring locked
 // NOOVERWRITE "from the current offset to the end", which used to copy the whole tail in and out.
-struct BufferShadow{uint32_t guest=0,size=0;std::vector<uint8_t> mirror;std::vector<uint64_t> valid;};  // valid: 1 bit per 64 B, 1 word per 4 KB
+struct BufferShadow{uint32_t guest=0,size=0;std::vector<uint8_t> mirror;std::vector<uint64_t> valid;};  // valid: 1 bit per 256 B, 1 word per 4 KB
 std::unordered_map<uint32_t,BufferShadow> bufferShadows;
 struct LockStats{uint64_t ns=0,bytesIn=0,bytesOut=0;uint32_t locks=0,shadowLocks=0;}lockStats;
 extern "C" void acBridgeLockStats(uint64_t* ns,uint64_t* bytesIn,uint64_t* bytesOut,uint32_t* locks,uint32_t* shadowLocks){
