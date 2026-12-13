@@ -131,3 +131,13 @@ texture and stream skips separately.
 
 This reduces redundant D3D9 API forwarding only; it does not optimize the
 game-thread hotspots inside FC3.dll and must be validated on-device.
+
+
+## Bulk shader-constant cache comparison (0.1.21)
+
+The float-constant shadow now validates a contiguous register range once and
+compares/copies the full byte range in one operation. The previous implementation
+performed a separate 16-byte comparison and copy for every register. The new
+path preserves bitwise equality semantics, including signed zero and NaN payloads,
+and updates the shadow only after a successful native D3D9 call. Out-of-range,
+empty, null, or state-block-recording calls still use the original native path.
