@@ -48,6 +48,11 @@ HRESULT lockPixels(uint32_t address,uint32_t subresource,const D3DSURFACE_DESC& 
         uint32_t temporary=allocateGuest(pitch*rows),offset=(region.top/4)*pitch+(region.left/4)*texture.blockBytes();auto& raw=texture.bytes(view.face,view.level);
         if(!(flags&D3DLOCK_DISCARD))for(uint32_t row=0;row<rows;++row)std::memcpy(static_cast<uint8_t*>(pointer(temporary))+row*pitch,raw.data()+offset+row*pitch,bytes);
         resourceLocks.emplace(lockKey(address,subresource),ResourceLock{native.pBits,temporary,pitch*rows,pitch,bytes,rows,flags,view,region,static_cast<uint32_t>(native.Pitch)});
+        static std::atomic<uint32_t> compressedLockLogs{0};
+        if(compressedLockLogs.fetch_add(1,std::memory_order_relaxed)<128)
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXT lock fmt=%u face=%u level=%u size=%ux%u rect=%u,%u-%u,%u flags=%08x guestPitch=%u nativePitch=%d",
+                texture.format,view.face,view.level,fullWidth,fullHeight,unsigned(region.left),unsigned(region.top),
+                unsigned(region.right),unsigned(region.bottom),flags,pitch,native.Pitch);
         write(output,pitch);write(output+4,temporary);return D3D_OK;
     }
     uint32_t rows=blockCompressed(desc.Format)?(height+3)/4:height,bytes=rowBytes(desc.Format,width);
@@ -117,6 +122,12 @@ void copyLockBack(uint32_t address,uint32_t subresource){
         if(!data.compressed.texture)std::memcpy(static_cast<uint8_t*>(data.native)+slice*data.slicePitch+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+slice*data.slicePitch+row*data.pitch,data.rowBytes);
     if(data.compressed.texture&&!(data.flags&D3DLOCK_READONLY)){
         auto& texture=*data.compressed.texture;auto& raw=texture.bytes(data.compressed.face,data.compressed.level);
+        static std::atomic<uint32_t> compressedUploadLogs{0};
+        if(compressedUploadLogs.fetch_add(1,std::memory_order_relaxed)<128)
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXT upload fmt=%u mode=%u face=%u level=%u size=%ux%u rows=%u rowBytes=%u pitch=%u",
+                texture.format,texture.mode(),data.compressed.face,data.compressed.level,
+                texture.mipWidth(data.compressed.level),texture.mipHeight(data.compressed.level),
+                data.rows,data.rowBytes,data.pitch);
         uint32_t offset=(data.rectangle.top/4)*data.pitch+(data.rectangle.left/4)*texture.blockBytes();
         for(uint32_t row=0;row<data.rows;++row)std::memcpy(raw.data()+offset+row*data.pitch,static_cast<const uint8_t*>(pointer(data.guest))+row*data.pitch,data.rowBytes);
         uint32_t width=texture.mipWidth(data.compressed.level),height=texture.mipHeight(data.compressed.level);
