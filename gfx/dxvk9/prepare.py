@@ -265,7 +265,7 @@ replace("src/d3d9/d3d9_swapchain.cpp", "    SyncFrameLatency();\n", """    SyncF
 """)
 # AC_VK_ACQFENCE=1 (experiment): acquire swap chain images with a fence as well and wait for it on the
 # CPU, so the image is never written while the compositor may still read it.
-replace("src/vulkan/vulkan_presenter.cpp", '#include "vulkan_presenter.h"\n', '#include "vulkan_presenter.h"\n#include <atomic>\n#include <chrono>\n')
+replace("src/vulkan/vulkan_presenter.cpp", '#include "vulkan_presenter.h"\n', '#include "vulkan_presenter.h"\n#include <atomic>\n#include <chrono>\nextern "C" int acBridgeLog(int, const char*, const char*, ...) __attribute__((weak));\n')
 replace("src/vulkan/vulkan_presenter.cpp", 'namespace dxvk::vk {\n', """namespace dxvk::vk {
   using WsiClock = std::chrono::steady_clock;
   static std::atomic<uint64_t> g_wsiAcquireNs{0}, g_wsiQueuePresentNs{0},
@@ -311,11 +311,18 @@ replace("src/vulkan/vulkan_presenter.cpp", """    m_fpsLimiter.delay(vsync);
       WsiClock::now() - limiterStart).count()), std::memory_order_relaxed);
     if ((g_wsiSamples.fetch_add(1, std::memory_order_relaxed) + 1) % 120 == 0) {
       const double divisor = 120000000.0; // 120 frames * 1e6 ns/ms -> average milliseconds per frame
-      Logger::info(str::format("DXVK WSI avg/120 frames: acquire=",
-        double(g_wsiAcquireNs.exchange(0, std::memory_order_relaxed)) / divisor,
-        " ms queuePresent=", double(g_wsiQueuePresentNs.exchange(0, std::memory_order_relaxed)) / divisor,
-        " ms preAcquire=", double(g_wsiPrefetchNs.exchange(0, std::memory_order_relaxed)) / divisor,
-        " ms limiter=", double(g_wsiLimiterNs.exchange(0, std::memory_order_relaxed)) / divisor, " ms"));
+      const double acquireMs = double(g_wsiAcquireNs.exchange(0, std::memory_order_relaxed)) / divisor;
+      const double queuePresentMs = double(g_wsiQueuePresentNs.exchange(0, std::memory_order_relaxed)) / divisor;
+      const double preAcquireMs = double(g_wsiPrefetchNs.exchange(0, std::memory_order_relaxed)) / divisor;
+      const double limiterMs = double(g_wsiLimiterNs.exchange(0, std::memory_order_relaxed)) / divisor;
+      Logger::info(str::format("DXVK WSI avg/120 frames: acquire=", acquireMs,
+        " ms queuePresent=", queuePresentMs, " ms preAcquire=", preAcquireMs,
+        " ms limiter=", limiterMs, " ms"));
+      // DXVK's own info log is separate from fc3recomp.log.txt. Mirror this
+      // one low-frequency sample into the game's runtime log for tester reports.
+      if (acBridgeLog)
+        acBridgeLog(4, "DXVK", "DXVK WSI avg/120 frames: acquire=%.3f ms queuePresent=%.3f ms preAcquire=%.3f ms limiter=%.3f ms",
+          acquireMs, queuePresentMs, preAcquireMs, limiterMs);
     }
     return status;""")
 replace("src/vulkan/vulkan_presenter.cpp", 'namespace dxvk::vk {\n', """namespace dxvk::vk {
