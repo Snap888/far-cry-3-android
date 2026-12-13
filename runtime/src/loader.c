@@ -706,6 +706,8 @@ static uint32_t tm_rust_register_lifted_export(
     if (forwarder) {
         const char *source_name = name ? name : ordinal_name;
         int queued = tm_queue_forwarded_export(ctx->module->dll, source_name, forwarder);
+        if (name && strcmp(name, ordinal_name))
+            (void)tm_queue_forwarded_export(ctx->module->dll, ordinal_name, forwarder);
         TM_INFO("lifted module %s: queued forwarded export %s (ordinal %u) -> %s status=%d",
                 ctx->module->dll, source_name, ordinal, forwarder, queued);
         if (queued != 0) ctx->missing++;
