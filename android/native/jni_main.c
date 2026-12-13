@@ -43,6 +43,19 @@ static void status_sink(const char *line) {
     pthread_mutex_unlock(&g_mu);
 }
 
+/* Targeted read-only probe for the FC3.dll manager chain identified from
+ * the original binary: 0x11E232F0 -> optional subobject at +0x68/+0x6C. */
+static uint32_t crash_guest_u32(uint32_t va) {
+    uint32_t value = 0;
+    if (g_mem_base) memcpy(&value, (const void *)(g_mem_base + (uintptr_t)va), sizeof value);
+    return value;
+}
+static uint8_t crash_guest_u8(uint32_t va) {
+    uint8_t value = 0;
+    if (g_mem_base) memcpy(&value, (const void *)(g_mem_base + (uintptr_t)va), sizeof value);
+    return value;
+}
+
 static void on_signal(int sig, siginfo_t *si, void *uc) {
     uintptr_t a = (uintptr_t)si->si_addr, b = (uintptr_t)g_mem_base;
     char msg[256];
@@ -73,6 +86,15 @@ static void on_signal(int sig, siginfo_t *si, void *uc) {
     }
 #endif
     tm_dump_state(msg);
+    if (a >= b && a < b + 0x100000000ull && (uint32_t)(a - b) == 0x848u) {
+        uint32_t manager = crash_guest_u32(0x11E232F0u);
+        uint32_t child = manager >= 0x10000u && manager < 0xF0000000u
+            ? crash_guest_u32(manager + 0x68u) : 0;
+        uint8_t ready = manager >= 0x10000u && manager < 0xF0000000u
+            ? crash_guest_u8(manager + 0x6Cu) : 0;
+        TM_ERR("FC3_MANAGER_PROBE global=11E232F0 manager=%08X ready+6C=%02X child+68=%08X",
+               manager, ready, child);
+    }
     /* Do not sleep here: sibling guest threads otherwise keep rendering after a fatal fault. */
     _exit(128 + sig);
 }
