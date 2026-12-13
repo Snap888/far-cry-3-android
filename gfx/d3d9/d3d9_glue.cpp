@@ -48,6 +48,7 @@ static const char* const kKindNames[kKinds] = {"?", "IDirect3D9", "IDirect3DDevi
 extern "C" void acBridgeLockStats(uint64_t* ns, uint64_t* bytesIn, uint64_t* bytesOut, uint32_t* locks, uint32_t* shadowLocks);
 extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind, uint32_t method, uint32_t object);
 extern "C" size_t acBridgeD3DProfileTake(uint32_t* methods, uint32_t* samples, uint64_t* ns, size_t capacity);
+extern "C" void acBridgeD3DStateCacheStats(uint64_t* render, uint64_t* sampler, uint64_t* vs, uint64_t* ps);
 extern "C" int acBridgeLog(int priority, const char* tag, const char* format, ...) {
     char line[1024];
     va_list ap; va_start(ap, format); vsnprintf(line, sizeof line, format, ap); va_end(ap);
@@ -267,6 +268,11 @@ static void after_present() {
                     double(lsh) / ft_frames, lin / 1024.0 / ft_frames, lout / 1024.0 / ft_frames, lns / 1e6 / ft_frames);
             uint32_t d3dMethods[8]{}, d3dSamples[8]{};
             uint64_t d3dNs[8]{};
+            uint64_t cacheRender=0, cacheSampler=0, cacheVs=0, cachePs=0;
+            acBridgeD3DStateCacheStats(&cacheRender, &cacheSampler, &cacheVs, &cachePs);
+            TM_INFO("D3D9 state cache skipped: render=%llu sampler=%llu VSconst=%llu PSconst=%llu",
+                static_cast<unsigned long long>(cacheRender), static_cast<unsigned long long>(cacheSampler),
+                static_cast<unsigned long long>(cacheVs), static_cast<unsigned long long>(cachePs));
             const size_t d3dCount = acBridgeD3DProfileTake(d3dMethods, d3dSamples, d3dNs, 8);
             for (size_t i = 0; i < d3dCount; ++i) {
                 const uint32_t kind = d3dMethods[i] >> 8;
