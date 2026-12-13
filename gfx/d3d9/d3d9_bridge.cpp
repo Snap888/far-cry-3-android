@@ -46,7 +46,7 @@ inline bool syncQueryEnabled(){static int on=-1;if(on<0){const char* e=std::gete
 std::unordered_map<uint32_t,Object> objects;
 
 /* Optional sampled CPU profile of the D3D9 COM bridge. Disabled by default; when
- * AC_D3D_PROFILE=1, one in 64 calls records host-thread CPU time by COM method.
+ * AC_D3D_PROFILE=1, one in 256 calls records host-thread CPU time by COM method.
  * This isolates native bridge/DXVK submission cost from guest JIT execution. */
 namespace {
 constexpr uint32_t kD3DProfileMethods = 4096;
@@ -67,7 +67,7 @@ struct D3DProfileScope {
     explicit D3DProfileScope(uint32_t key) : method(key), start(0) {
         if (!d3dProfileEnabled() || key >= kD3DProfileMethods) return;
         static thread_local uint32_t calls = 0;
-        if ((++calls & 63u) != 0) return;
+        if ((++calls & 255u) != 0) return;
         start = d3dThreadCpuNs();
     }
     ~D3DProfileScope() {
