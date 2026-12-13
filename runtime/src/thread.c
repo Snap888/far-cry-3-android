@@ -95,7 +95,7 @@ static tm_thread *thread_new(uint32_t stack_size) {
     wr32(teb + 0x20, 0x1234);              /* pid */
     wr32(teb + 0x24, t->tid);
     wr32(teb + 0x30, g_peb);
-    tm_tls_thread_init(teb);
+    if (tm_tls_thread_init(teb) != 0)\n        tm_fatal("static TLS initialization failed for guest thread %u", t->tid);
     return t;
 }
 
@@ -288,6 +288,10 @@ static void *thread_main(void *arg) {
         code = t->exit_code == 259 ? 0 : t->exit_code;
     }
     if (!tm_machine_held()) tm_machine_lock();
+    /* Match DLL_THREAD_ATTACH with DLL_THREAD_DETACH before releasing TLS. */
+    tm_tls_callbacks(3);
+    if (tm_tls_thread_cleanup(t->teb) != 0)
+        TM_WARN("guest thread %u: static TLS cleanup failed", t->tid);
     TM_INFO("guest thread %u exited with %u", t->tid, code);
     thread_finish(t, code);
     tm_machine_unlock();
