@@ -122,3 +122,19 @@ Branch: `rust`, based on `mod_2`.
 - Ordinal-only exports are also registered, allowing ordinal imports and forwarders to resolve without inventing a code RVA.
 - Still requires runtime/game validation with real DLL forwarder chains; the CI C syntax probes cover AOT and Lazy JIT compilation.
 - Lifted DLL entry points are now queued and their `DllMain(DLL_PROCESS_ATTACH)` calls run only after all eligible modules have been mapped and forwarded-export aliases have been resolved. This prevents module initialization from calling an alias before the loader's resolution pass.
+
+
+## 2026-12-13 — Rust-owned static TLS thread lifecycle
+
+### Integrated
+- Added a Rust VM TLS ownership registry keyed by guest TEB. Each record tracks the static TLS block and the TEB TLS-vector allocation; duplicate and invalid registrations are rejected.
+- Added C ABI register/unregister functions and unit coverage for duplicate registration, successful removal, returned allocation addresses, and repeated removal.
+- The C loader registers allocations after the TLS block and vector are fully initialized. If registration fails, it clears the TEB slot and releases both guest allocations.
+- Added a single thread TLS cleanup entry point. In Rust VM mode, Rust returns the owned allocation pair; the existing guest heap releases the actual allocations. The C fallback reads the same TEB layout and releases it directly.
+- Guest thread startup now treats static TLS initialization failure as fatal instead of continuing with a partially initialized TEB.
+- Guest worker-thread exit now invokes TLS/DLL thread-detach callbacks before releasing its static TLS vector and block.
+
+### Boundaries and validation
+- Rust owns the per-TEB TLS allocation association and lifecycle bookkeeping; C still owns guest heap allocation/free and guest callback invocation. This intentionally avoids changing heap semantics during the migration.
+- The process/main-thread TLS allocation remains alive for process lifetime. Existing externally attached worker-thread teardown paths still need a matching detach hook.
+- Android APK build and on-device multithreaded TLS validation remain pending.
