@@ -88,8 +88,8 @@ fn jit_profile_record(va: u32, elapsed_ns: u64) {
 }
 
 #[inline(always)]
-unsafe fn call_guest_profiled(f: AcJitFn, cpu: *mut RecompCpu, mem_base: usize, va: u32) -> u32 {
-    if !jit_profile_enabled() {
+unsafe fn call_guest_profiled(profile_enabled: bool, f: AcJitFn, cpu: *mut RecompCpu, mem_base: usize, va: u32) -> u32 {
+    if !profile_enabled {
         return f(cpu, mem_base);
     }
     let sample = JIT_PROFILE_CALLS.with(|calls| {
@@ -244,6 +244,8 @@ impl JitEngine {
 
     #[inline(always)]
     unsafe fn run_loop(&self, cpu: *mut RecompCpu, mem_base: usize, target_va: u32, expected_ret: u32, first_unwrapped: bool) {
+        // Resolve the opt-in profiler once per guest entry, not on every dispatch.
+        let profile_enabled = jit_profile_enabled();
         let mut va = target_va;
         let mut unwrap_once = first_unwrapped;
 
@@ -252,7 +254,7 @@ impl JitEngine {
                 unwrap_once = false;
                 if let Some(f) = self.find_or_compile(va, true) {
                     (*cpu).c_cur_func = va;
-                    va = call_guest_profiled(f, cpu, mem_base, va);
+                    va = call_guest_profiled(profile_enabled, f, cpu, mem_base, va);
                     continue;
                 }
                 ac_jit_fatal_unresolved(va, (*cpu).c_cur_func);
@@ -263,7 +265,7 @@ impl JitEngine {
                 if va < 0xFFE0_0000 {
                     (*cpu).c_cur_func = va;
                 }
-                va = if va < 0xFFE0_0000 { call_guest_profiled(f, cpu, mem_base, va) } else { f(cpu, mem_base) };
+                va = if va < 0xFFE0_0000 { call_guest_profiled(profile_enabled, f, cpu, mem_base, va) } else { f(cpu, mem_base) };
                 continue;
             }
 
@@ -281,7 +283,7 @@ impl JitEngine {
                 if let Some(f) = self.find_or_compile(exp_va, false) {
                     self.main_table.insert(va, f);
                     (*cpu).c_cur_func = exp_va;
-                    va = call_guest_profiled(f, cpu, mem_base, exp_va);
+                    va = call_guest_profiled(profile_enabled, f, cpu, mem_base, exp_va);
                     continue;
                 }
             }
@@ -297,7 +299,7 @@ impl JitEngine {
             let is_eh = self.is_eh(va);
             if let Some(f) = self.find_or_compile(va, is_eh) {
                 (*cpu).c_cur_func = va;
-                va = call_guest_profiled(f, cpu, mem_base, va);
+                va = call_guest_profiled(profile_enabled, f, cpu, mem_base, va);
                 continue;
             }
 
