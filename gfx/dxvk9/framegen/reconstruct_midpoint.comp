@@ -19,34 +19,54 @@ layout(push_constant) uniform MotionParams {
     float minimumConfidence;
 } params;
 
+// Each 8x8 reconstruction workgroup covers exactly one motion tile.
+// Check round-trip consistency once per workgroup, not once per output pixel.
+shared uint tileConsistent;
+
 void main() {
     ivec2 p = ivec2(gl_GlobalInvocationID.xy);
     if (any(greaterThanEqual(p, params.frameSize)))
         return;
 
-    uvec2 tile = uvec2(p) / 8u;
+    uvec2 tile = uvec2(gl_WorkGroupID.xy);
     uint index = tile.y * params.tilesPerRow + tile.x;
     vec4 forward = forwardTiles[index].motionConfidence;
-
-    // Match the original consistency pass: map the forward tile center into
-    // current-frame tile coordinates, then validate the reverse vector.
     uvec2 tileCount = (uvec2(params.frameSize) + 7u) / 8u;
-    vec2 destination = (vec2(tile) + vec2(0.5)) + forward.xy / 8.0;
-    ivec2 reverseTile = ivec2(floor(destination));
-    bool inBounds = all(greaterThanEqual(reverseTile, ivec2(0))) &&
-                    all(lessThan(reverseTile, ivec2(tileCount)));
-    if (!inBounds || forward.z < params.minimumConfidence) {
+
+    if (gl_LocalInvocationIndex == 0u) {
+        vec2 destination = (vec2(tile) + vec2(0.5)) + forward.xy / 8.0;
+        ivec2 consistencyTile = ivec2(floor(destination));
+        bool inBounds = all(greaterThanEqual(consistencyTile, ivec2(0))) &&
+                        all(lessThan(consistencyTile, ivec2(tileCount)));
+        bool valid = inBounds && forward.z >= params.minimumConfidence;
+        if (valid) {
+            uint consistencyIndex = uint(consistencyTile.y) * params.tilesPerRow
+                                  + uint(consistencyTile.x);
+            vec4 reverse = backwardTiles[consistencyIndex].motionConfidence;
+            float roundTripError = length(forward.xy + reverse.xy);
+            float consistency = clamp(1.0 - roundTripError / 2.5, 0.0, 1.0);
+            float combinedConfidence = forward.z * reverse.z * consistency;
+            valid = reverse.z >= params.minimumConfidence
+                 && roundTripError <= 2.5
+                 && combinedConfidence >= params.minimumConfidence;
+        }
+        tileConsistent = valid ? 1u : 0u;
+    }
+    barrier();
+
+    if (tileConsistent == 0u) {
         imageStore(midpointFrame, p, texelFetch(currentFrame, p, 0));
         return;
     }
 
+    // Preserve the original per-pixel reverse lookup for warping; only the
+    // consistency decision is shared by the 64 pixels in this workgroup.
+    vec2 estimatedCurrent = vec2(p) + 0.5 * forward.xy;
+    ivec2 reverseTile = ivec2(floor(estimatedCurrent / 8.0));
+    reverseTile = clamp(reverseTile, ivec2(0), ivec2(tileCount) - 1);
     uint reverseIndex = uint(reverseTile.y) * params.tilesPerRow + uint(reverseTile.x);
     vec4 backward = backwardTiles[reverseIndex].motionConfidence;
-    float roundTripError = length(forward.xy + backward.xy);
-    float consistency = clamp(1.0 - roundTripError / 2.5, 0.0, 1.0);
-    float combinedConfidence = forward.z * backward.z * consistency;
-    if (backward.z < params.minimumConfidence || roundTripError > 2.5 ||
-        combinedConfidence < params.minimumConfidence) {
+    if (backward.z < params.minimumConfidence) {
         imageStore(midpointFrame, p, texelFetch(currentFrame, p, 0));
         return;
     }
