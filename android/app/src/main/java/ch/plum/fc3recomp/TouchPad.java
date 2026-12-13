@@ -115,9 +115,14 @@ public class TouchPad extends View {
         movementMode = layoutPrefs.getString("touch_movement_mode", "stick");
         cameraMode = layoutPrefs.getString("touch_camera_mode", "stick");
         cameraInvertY = layoutPrefs.getBoolean("touch_camera_invert_y", false);
-        // Assassin's Creed's original HIGH-profile control is a tap-to-toggle latch.
-        for (Btn b : btns) if (b.bit == RT) b.toggleMode = true;
+        // Far Cry 3 fire/throw actions must be momentary by default. Older shared
+        // TouchPad code enabled RT as a toggle for Assassin's Creed; migrate that
+        // inherited default once so a rock action cannot leave FIRE latched.
         loadLayout();
+        if (!layoutPrefs.getBoolean("touch_rt_hold_migrated_v1", false)) {
+            for (Btn b : btns) if (b.bit == RT) { b.toggleMode = false; b.latched = false; }
+            layoutPrefs.edit().putBoolean("touch_rt_hold_migrated_v1", true).apply();
+        }
         ring.setStyle(Paint.Style.STROKE);
         text.setTextAlign(Paint.Align.CENTER);
         text.setTypeface(Typeface.create(Typeface.DEFAULT_BOLD, Typeface.BOLD));
@@ -306,7 +311,16 @@ public class TouchPad extends View {
     }
     boolean setSelectedAction(String label, int bit) {
         if (selectedIndex < 0 || selectedIndex >= btns.size()) return false;
-        Btn b = btns.get(selectedIndex); b.label = label; b.bit = bit; invalidate(); return true;
+        Btn b = btns.get(selectedIndex);
+        // Changing an action while it is pressed/latched must release the old
+        // XInput state before the new mapping is published.
+        b.pointer = -1;
+        b.latched = false;
+        b.label = label;
+        b.bit = bit;
+        report();
+        invalidate();
+        return true;
     }
     boolean selectedToggleMode(){ return selectedIndex >= 0 && selectedIndex < btns.size() && btns.get(selectedIndex).toggleMode; }
     boolean setSelectedToggleMode(boolean enabled){
