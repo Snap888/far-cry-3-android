@@ -835,7 +835,9 @@ pub fn parse_export_forwarder(value: &[u8]) -> Result<PeForwarderTarget, PeForwa
     if value.is_empty() || value.contains(&0) {
         return Err(PeForwarderError::Invalid);
     }
-    let split = value.iter().rposition(|&byte| byte == b'.')
+    let split = value
+        .iter()
+        .rposition(|&byte| byte == b'.')
         .ok_or(PeForwarderError::Invalid)?;
     let dll = &value[..split];
     let symbol = &value[split + 1..];
@@ -848,19 +850,26 @@ pub fn parse_export_forwarder(value: &[u8]) -> Result<PeForwarderTarget, PeForwa
         }
         let mut ordinal: u32 = 0;
         for digit in &symbol[1..] {
-            ordinal = ordinal.checked_mul(10)
+            ordinal = ordinal
+                .checked_mul(10)
                 .and_then(|n| n.checked_add((digit - b'0') as u32))
                 .ok_or(PeForwarderError::OrdinalOutOfRange)?;
         }
         if ordinal == 0 || ordinal > u16::MAX as u32 {
             return Err(PeForwarderError::OrdinalOutOfRange);
         }
-        return Ok(PeForwarderTarget::Ordinal { dll: dll.to_vec(), ordinal: ordinal as u16 });
+        return Ok(PeForwarderTarget::Ordinal {
+            dll: dll.to_vec(),
+            ordinal: ordinal as u16,
+        });
     }
     if symbol.iter().any(|byte| byte.is_ascii_whitespace()) {
         return Err(PeForwarderError::Invalid);
     }
-    Ok(PeForwarderTarget::Name { dll: dll.to_vec(), symbol: symbol.to_vec() })
+    Ok(PeForwarderTarget::Name {
+        dll: dll.to_vec(),
+        symbol: symbol.to_vec(),
+    })
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1417,28 +1426,45 @@ mod tests {
             Err(PeError::InvalidSectionRange(0))
         ));
     }
-    
+
     #[test]
     fn parses_forwarder_names_with_dll_suffix_and_ordinals() {
         assert_eq!(
             parse_export_forwarder(b"OTHER.dll.Func"),
-            Ok(PeForwarderTarget::Name { dll: b"OTHER.dll".to_vec(), symbol: b"Func".to_vec() })
+            Ok(PeForwarderTarget::Name {
+                dll: b"OTHER.dll".to_vec(),
+                symbol: b"Func".to_vec()
+            })
         );
         assert_eq!(
             parse_export_forwarder(b"kernel32.Sleep"),
-            Ok(PeForwarderTarget::Name { dll: b"kernel32".to_vec(), symbol: b"Sleep".to_vec() })
+            Ok(PeForwarderTarget::Name {
+                dll: b"kernel32".to_vec(),
+                symbol: b"Sleep".to_vec()
+            })
         );
         assert_eq!(
             parse_export_forwarder(b"NTDLL.#123"),
-            Ok(PeForwarderTarget::Ordinal { dll: b"NTDLL".to_vec(), ordinal: 123 })
+            Ok(PeForwarderTarget::Ordinal {
+                dll: b"NTDLL".to_vec(),
+                ordinal: 123
+            })
         );
     }
 
     #[test]
     fn rejects_malformed_and_overflowing_forwarders() {
-        for value in [&b""[..], &b"Func"[..], &b".Func"[..], &b"DLL."[..], &b"DLL.#"[..], &b"DLL.#0"[..], &b"DLL.#65536"[..], &b"DLL.#1x"[..]] {
+        for value in [
+            &b""[..],
+            &b"Func"[..],
+            &b".Func"[..],
+            &b"DLL."[..],
+            &b"DLL.#"[..],
+            &b"DLL.#0"[..],
+            &b"DLL.#65536"[..],
+            &b"DLL.#1x"[..],
+        ] {
             assert!(parse_export_forwarder(value).is_err(), "accepted {value:?}");
         }
     }
-
 }
