@@ -21,7 +21,7 @@ use crate::decoder::MappedPe32;
 use core::ffi::{c_char, CStr};
 use std::cell::Cell;
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicPtr, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
 
 static AOT_BUNDLE_PTR: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
