@@ -105,4 +105,6 @@
     <string name="set_present_mode_vals">Авто (по умолчанию драйвера)|FIFO (синхронизация)|MAILBOX (последний кадр)</string>
     <string name="set_framegen">Генерация кадров</string>
     <string name="set_framegen_vals">Выкл.|2× (экспериментально)</string>
+    <string name="set_cpu_profile">Профилирование CPU (JIT + D3D9)</string>
+    <string name="set_cpu_profile_vals">Выкл.|Вкл.</string>
 </resources>
