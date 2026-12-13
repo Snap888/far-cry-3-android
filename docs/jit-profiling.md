@@ -57,3 +57,22 @@ For a clean baseline, collect at least 30 seconds in the same repeatable scene
 with both options disabled, then repeat with profiling enabled. Profiling results
 are diagnostic and carry sampling overhead; do not compare their FPS directly
 against an unprofiled run.
+
+
+## D3D9 hot-call lock reduction (0.1.15)
+
+The Lazy-JIT build does not use the generated-code register ABI, so its D3D9
+COM thunks previously took a bridge-wide mutex around every COM dispatch. The
+bridge now records the `D3DCREATE_MULTITHREADED` flag from successful device
+creation. When that flag is present, only the device-only hot methods
+`SetRenderState` (57), `DrawPrimitive` (81), and `DrawIndexedPrimitive` (82)
+bypass the bridge-wide mutex. These methods do not access or mutate the bridge's
+COM wrapper maps/refcounts; DXVK's multithreaded D3D9 device owns synchronization
+for concurrent device calls. All other COM methods, including resource lifetime
+and wrapper-map operations, retain the existing mutex. Devices not created with
+`D3DCREATE_MULTITHREADED` retain the original fully locked path.
+
+This is a conditional lock-elision optimization, not a claim of a measured FPS
+gain. The device log reports whether the multithreaded flag was actually set.
+Compare the same scene and inspect CPU time and D3D9 profile output before
+considering broader lock removal.
