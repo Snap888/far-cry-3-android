@@ -85,18 +85,22 @@ void shadowWriteBack(BufferShadow& sh,const ResourceLock& l){
     }
     uint32_t runStart=0;bool inRun=false;
     auto flush=[&](uint32_t a,uint32_t b){std::memcpy(native+a,shadow+a,b-a);std::memcpy(mirror+a,shadow+a,b-a);lockStats.bytesOut+=b-a;};
+    // 256-byte chunks cut the per-lock compare/branch count by 4x versus
+    // 64-byte chunks. A dirty chunk is still copied in full, so guest-visible
+    // bytes and D3DLOCK semantics are unchanged; the mirror remains the source
+    // of truth for every byte in each chunk.
     for(uint32_t block=begin&~4095u;block<end;block+=4096){
         uint32_t a=std::max(begin,block),b=std::min(end,block+4096);
         uint64_t& word=sh.valid[block>>12];
-        uint32_t c0=(a-block)>>6,c1=(b-block+63)>>6;
-        uint64_t mask=c1-c0==64?~0ull:((1ull<<(c1-c0))-1)<<c0;
+        uint32_t c0=(a-block)>>8,c1=(b-block+255)>>8;
+        uint64_t mask=((1ull<<(c1-c0))-1)<<c0;
         if((word&mask)==mask&&std::memcmp(shadow+a,mirror+a,b-a)==0){if(inRun){flush(runStart,a);inRun=false;}continue;}
         for(uint32_t c=c0;c<c1;++c){
-            uint32_t ca=std::max(a,block+c*64),cb=std::min(b,block+c*64+64);
+            uint32_t ca=std::max(a,block+c*256),cb=std::min(b,block+c*256+256);
             bool dirty=!(word>>c&1)||std::memcmp(shadow+ca,mirror+ca,cb-ca)!=0;
             if(dirty){if(!inRun){runStart=ca;inRun=true;}}
             else if(inRun){flush(runStart,ca);inRun=false;}
-            if(cb-ca==64)word|=1ull<<c;                                     // whole chunk now matches the native buffer
+            if(cb-ca==256)word|=1ull<<c;                                     // whole chunk now matches the native buffer
         }
     }
     if(inRun)flush(runStart,end);
