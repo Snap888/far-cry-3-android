@@ -88,33 +88,45 @@ static void adpf_report(uint64_t work_ns, int target_fps) {
     using create_fn  = APerformanceHintSession* (*)(APerformanceHintManager*, const int32_t*, size_t, int64_t);
     using target_fn  = int (*)(APerformanceHintSession*, int64_t);
     using report_fn  = int (*)(APerformanceHintSession*, int64_t);
-    static int init = 0;
+    static std::once_flag init_once;
     static APerformanceHintSession* sess = nullptr;
     static target_fn fn_target = nullptr;
     static report_fn fn_report = nullptr;
     static int64_t cur_target = 0;
     int64_t want = (target_fps > 0 && target_fps < 60) ? (1000000000ll / target_fps) : 16666666ll;
-    if (!init) {
-        init = 1;
+    std::call_once(init_once, [&] {
         auto get_mgr = reinterpret_cast<get_mgr_fn>(dlsym(RTLD_DEFAULT, "APerformanceHint_getManager"));
         auto create  = reinterpret_cast<create_fn>(dlsym(RTLD_DEFAULT, "APerformanceHint_createSession"));
         fn_target    = reinterpret_cast<target_fn>(dlsym(RTLD_DEFAULT, "APerformanceHint_updateTargetWorkDuration"));
         fn_report    = reinterpret_cast<report_fn>(dlsym(RTLD_DEFAULT, "APerformanceHint_reportActualWorkDuration"));
-        if (get_mgr && create && fn_report) {
-            if (auto* mgr = get_mgr()) {
-                int32_t tids[2];
-                size_t ntids = 0;
-                int32_t rtid = static_cast<int32_t>(syscall(SYS_gettid));
-                tids[ntids++] = rtid;
-                int32_t mtid = tm_main_os_tid();
-                if (mtid > 0 && mtid != rtid) tids[ntids++] = mtid;
-                sess = create(mgr, tids, ntids, want);
-                cur_target = want;
-                TM_INFO("ADPF performance hint session %s (%zu tids: %d/%d, target %.2f ms)",
-                        sess ? "active" : "unavailable", ntids, tids[0], ntids > 1 ? tids[1] : 0, want / 1e6);
-            }
+        if (!get_mgr || !create || !fn_report) {
+            TM_INFO("ADPF unavailable: manager/create/report symbols missing (mgr=%d create=%d report=%d)",
+                    get_mgr != nullptr, create != nullptr, fn_report != nullptr);
+            return;
         }
-    }
+        auto* mgr = get_mgr();
+        if (!mgr) { TM_INFO("ADPF unavailable: performance hint manager is null"); return; }
+
+        const int32_t renderTid = static_cast<int32_t>(syscall(SYS_gettid));
+        const int32_t mainTid = tm_main_os_tid();
+        int32_t tids[2] = { renderTid, mainTid };
+        if (mainTid > 0 && mainTid != renderTid) {
+            sess = create(mgr, tids, 2, want);
+            if (sess) TM_INFO("ADPF session active for render+main threads (%d/%d)", renderTid, mainTid);
+            else TM_WARN("ADPF createSession failed for render+main threads; retrying render thread");
+        }
+        if (!sess) {
+            sess = create(mgr, &renderTid, 1, want);
+            if (sess) TM_INFO("ADPF session active for render thread %d", renderTid);
+            else TM_WARN("ADPF createSession failed for render thread; retrying main thread");
+        }
+        if (!sess && mainTid > 0 && mainTid != renderTid) {
+            sess = create(mgr, &mainTid, 1, want);
+            if (sess) TM_INFO("ADPF session active for main thread %d", mainTid);
+        }
+        cur_target = want;
+        if (!sess) TM_WARN("ADPF unavailable: session creation failed for all thread sets");
+    });
     if (!sess) return;
     if (fn_target && want != cur_target) { fn_target(sess, want); cur_target = want; }
     if (work_ns > 0 && work_ns < 500000000ull) fn_report(sess, static_cast<int64_t>(work_ns));

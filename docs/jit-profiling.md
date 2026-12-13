@@ -1,7 +1,7 @@
 # Lazy JIT CPU hotspot profiling
 
-The Android launcher enables `FC3_JIT_PROFILE=1` by default for Lazy JIT builds.
-Set `FC3_JIT_PROFILE=0` in the launch environment to disable it.
+Profiling is opt-in so normal gameplay does not pay the per-dispatch TLS counter cost.
+Set `FC3_JIT_PROFILE=1` in the launch environment to enable hotspot reports; leave it unset for performance testing.
 
 Every 256th guest-function dispatch is timed with `CLOCK_THREAD_CPUTIME_ID`.
 At the regular five-second frame-log interval, the profiler prints up to eight

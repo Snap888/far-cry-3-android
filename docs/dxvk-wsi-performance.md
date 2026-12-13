@@ -52,3 +52,14 @@ Android patch now normalizes the expected timeout to that sentinel. The next
 application acquire then performs the regular blocking wait with its acquire
 semaphore. This is a correctness fix for the non-blocking pre-acquire path,
 not a forced frame drop or a change to FIFO/MAILBOX selection.
+
+
+## CPU/GPU bottleneck separation
+
+The five-second frame log measures guest/D3D wall time, Present CPU time, guest-thread CPU time,
+machine-lock wait, and file-read time. A Present interval near 0.1 ms with 50+ ms of guest-thread
+CPU per frame is evidence of a CPU-side bottleneck, not evidence that the GPU is idle: Vulkan
+executes asynchronously and this log does not measure GPU completion. Do not change WSI present
+mode or force extra synchronization based on this metric alone. Use identical scenes and render
+resolutions when comparing driver versions. Lowering render resolution can reduce GPU load, but
+cannot be expected to fix a CPU-bound frame unless GPU time is also material.
