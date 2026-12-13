@@ -915,6 +915,9 @@ static uint32_t load_module(const tm_lifted_module *m) {
 }
 
 void tm_load_lifted_modules(void) {
+    const tm_lifted_module *loaded_modules[32];
+    uint32_t entry_points[32];
+    size_t loaded_count = 0;
     for (const tm_lifted_module *m = tm_lifted_modules; m->dll; m++) {
 #ifndef AC_LAZY_JIT
         if (!m->count || !m->table) {
@@ -925,13 +928,23 @@ void tm_load_lifted_modules(void) {
 #endif
         uint32_t entry = load_module(m);
         if (entry == 0xFFFFFFFFu || !entry) continue;
-        /* DllMain(hinst, DLL_PROCESS_ATTACH, NULL): the DLL's own CRT start-up */
-        uint32_t ok = tm_call_guest(entry, 3, m->base, 1, 0);
-        if (!ok) TM_WARN("lifted module %s: DllMain returned FALSE", m->dll);
+        if (loaded_count < sizeof(loaded_modules) / sizeof(loaded_modules[0])) {
+            loaded_modules[loaded_count] = m;
+            entry_points[loaded_count++] = entry;
+        } else {
+            TM_WARN("lifted module %s: initialization queue is full", m->dll);
+        }
     }
 #ifdef FC3_RUST_VM
+    /* Resolve aliases before any DllMain can call through a forwarded export. */
     tm_resolve_forwarded_exports();
 #endif
+    for (size_t i = 0; i < loaded_count; i++) {
+        const tm_lifted_module *m = loaded_modules[i];
+        /* DllMain(hinst, DLL_PROCESS_ATTACH, NULL): the DLL's own CRT start-up */
+        uint32_t ok = tm_call_guest(entry_points[i], 3, m->base, 1, 0);
+        if (!ok) TM_WARN("lifted module %s: DllMain returned FALSE", m->dll);
+    }
 }
 
 /* ------------------------------------------------ static TLS */
