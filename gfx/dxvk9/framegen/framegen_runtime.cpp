@@ -48,7 +48,8 @@ extern "C" void dxvkFrameGenGetTiming(
     uint64_t* motionNs, uint64_t* consistencyNs, uint64_t* reconstructNs,
     uint64_t* historyCopyNs, uint64_t* totalSubmitNs) {
   if (motionNs) *motionNs = g_frameGenMotionSubmitNs.load(std::memory_order_relaxed);
-  if (consistencyNs) *consistencyNs = g_frameGenConsistencySubmitNs.load(std::memory_order_relaxed);
+  // Consistency validation is fused into midpoint reconstruction; no standalone submit pass remains.
+  if (consistencyNs) *consistencyNs = 0;
   if (reconstructNs) *reconstructNs = g_frameGenReconstructSubmitNs.load(std::memory_order_relaxed);
   if (historyCopyNs) *historyCopyNs = g_frameGenHistoryCopyNs.load(std::memory_order_relaxed);
   if (totalSubmitNs) *totalSubmitNs = g_frameGenTotalSubmitNs.load(std::memory_order_relaxed);
