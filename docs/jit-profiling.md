@@ -26,3 +26,8 @@ before drawing conclusions.
 
 
 The module/RVA and entry bytes let the hot address be matched to the exact loaded PE32 image and independently disassembled without guessing which DLL owns the VA. The byte dump is diagnostic only; it does not copy or store the game image.
+
+
+## Dispatch-path overhead reduction
+
+The profiler enable flag is resolved once at each `run_loop` entry and passed to the dispatch wrapper. The normal (profiling-disabled) path no longer performs a `OnceLock` read for every guest-function dispatch. Profiling remains opt-in and keeps the same 1/256 sampling behavior when enabled. This is a small host-side dispatch optimization; its FPS impact must be measured on-device with the same scene.
