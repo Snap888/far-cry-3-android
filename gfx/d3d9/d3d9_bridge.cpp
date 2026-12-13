@@ -18,6 +18,7 @@
 #endif
 #include <atomic>
 #include <chrono>
+#include <time.h>
 #include <thread>
 #include <cstdlib>
 
@@ -43,6 +44,65 @@ struct Object {IUnknown* native;Kind kind;uint32_t references=1;CompressedView c
 // straight through to DXVK by default; AC_SYNC_QUERY=0 restores the legacy stale-cache mode.
 inline bool syncQueryEnabled(){static int on=-1;if(on<0){const char* e=std::getenv("AC_SYNC_QUERY");on=!(e&&*e=='0');}return on!=0;}
 std::unordered_map<uint32_t,Object> objects;
+
+/* Optional sampled CPU profile of the D3D9 COM bridge. Disabled by default; when
+ * AC_D3D_PROFILE=1, one in 64 calls records host-thread CPU time by COM method.
+ * This isolates native bridge/DXVK submission cost from guest JIT execution. */
+namespace {
+constexpr uint32_t kD3DProfileMethods = 4096;
+std::atomic<uint64_t> g_d3dProfileNs[kD3DProfileMethods]{};
+std::atomic<uint32_t> g_d3dProfileSamples[kD3DProfileMethods]{};
+bool d3dProfileEnabled() {
+    static const bool enabled = [] { const char* e = std::getenv("AC_D3D_PROFILE"); return e && *e == '1'; }();
+    return enabled;
+}
+uint64_t d3dThreadCpuNs() {
+    timespec ts{};
+    return clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts) == 0
+        ? uint64_t(ts.tv_sec) * 1000000000ull + uint64_t(ts.tv_nsec) : 0;
+}
+struct D3DProfileScope {
+    uint32_t method;
+    uint64_t start;
+    explicit D3DProfileScope(uint32_t key) : method(key), start(0) {
+        if (!d3dProfileEnabled() || key >= kD3DProfileMethods) return;
+        static thread_local uint32_t calls = 0;
+        if ((++calls & 63u) != 0) return;
+        start = d3dThreadCpuNs();
+    }
+    ~D3DProfileScope() {
+        if (!start) return;
+        const uint64_t elapsed = d3dThreadCpuNs() - start;
+        g_d3dProfileNs[method].fetch_add(elapsed, std::memory_order_relaxed);
+        g_d3dProfileSamples[method].fetch_add(1, std::memory_order_relaxed);
+    }
+};
+}
+extern "C" size_t acBridgeD3DProfileTake(uint32_t* methods, uint32_t* samples, uint64_t* ns, size_t capacity) {
+    if (!methods || !samples || !ns || !capacity || !d3dProfileEnabled()) return 0;
+    struct Entry { uint32_t method, samples; uint64_t ns; };
+    Entry top[16]{};
+    const size_t limit = std::min<size_t>(capacity, 16);
+    for (uint32_t i = 0; i < kD3DProfileMethods; ++i) {
+        const uint32_t count = g_d3dProfileSamples[i].exchange(0, std::memory_order_acq_rel);
+        const uint64_t elapsed = g_d3dProfileNs[i].exchange(0, std::memory_order_acq_rel);
+        if (!count || !elapsed) continue;
+        Entry candidate{i, count, elapsed};
+        size_t pos = 0;
+        while (pos < limit && top[pos].ns >= elapsed) ++pos;
+        if (pos >= limit) continue;
+        for (size_t j = limit - 1; j > pos; --j) top[j] = top[j - 1];
+        top[pos] = candidate;
+    }
+    size_t written = 0;
+    while (written < limit && top[written].samples) {
+        methods[written] = top[written].method;
+        samples[written] = top[written].samples;
+        ns[written] = top[written].ns;
+        ++written;
+    }
+    return written;
+}
 // Each guest COM object is a 16-byte allocation: [0]=vtable, [4]=magic, [8]=Object*.
 // Direct pointer lookup avoids hashing/collisions on every SetTexture/SetShader/Draw.
 // std::unordered_map guarantees element pointer stability across inserts and rehashes;
@@ -283,6 +343,7 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // lost and needing a reset, which the game handles as on Windows.
 bool deviceResetPending=false;
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
+    D3DProfileScope profile(((token-methodBase)>>4)&(kD3DProfileMethods-1));
     uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
