@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static char g_status[512] = "";
@@ -90,18 +91,23 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     for (int i = 0; i < 4; i++) { const char *u = (*env)->GetStringUTFChars(env, s[i], NULL); snprintf(g_paths[i], 1024, "%s", u); (*env)->ReleaseStringUTFChars(env, s[i], u); }
     setenv("FC3_GAME_DIR", g_paths[1], 1); /* lets the Orbit shim read bin/orbit_api.ini */
     acLoadCustomVulkanDriver(g_paths[3]);
-    acUpdateDxvk262VulkanProcAddr();
-    /* DXVK writes its log and pipeline state cache next to the user data
-     * (the process working directory is not writable on Android). */
-    setenv("DXVK_LOG_PATH", g_paths[2], 1);
-    setenv("DXVK_STATE_CACHE_PATH", g_paths[2], 1);
+    /* Keep the two DXVK generations isolated: their logs, configs and pipeline
+     * caches must never share files or cache keys. */
+    const char *backend = getenv("AC_DXVK_BACKEND");
+    const char *backendTag = backend && strcmp(backend, "2.6.2") == 0 ? "2.6.2" : "1.9.2b";
+    char dxvkDir[1100];
+    snprintf(dxvkDir, sizeof dxvkDir, "%s/dxvk-%s", g_paths[2], backendTag);
+    mkdir(dxvkDir, 0700);
+    setenv("DXVK_LOG_PATH", dxvkDir, 1);
+    setenv("DXVK_STATE_CACHE_PATH", dxvkDir, 1);
     /* Image quality on top of the game's own maximum settings: 16x anisotropic filtering (cheap on
      * mobile GPUs). A dxvk.conf given for development (DXVK_CONFIG_FILE) takes its place. */
     if (!getenv("DXVK_CONFIG_FILE")) {
-        char cp[1100]; snprintf(cp, sizeof cp, "%s/dxvk-fc3.conf", g_paths[2]);
+        char cp[1100]; snprintf(cp, sizeof cp, "%s/dxvk-fc3.conf", dxvkDir);
         FILE *cf = fopen(cp, "w");
         if (cf) { fputs("d3d9.samplerAnisotropy = 4\nd3d9.invariantPosition = True\nd3d9.maxFrameLatency = 2\nd3d9.floatEmulation = True\n", cf); fclose(cf); setenv("DXVK_CONFIG_FILE", cp, 1); }
     }
+    acUpdateDxvk262VulkanProcAddr();
     /* DXVK, OpenAL Soft and the C++ runtime report on stderr, which goes nowhere
      * on Android: keep it next to the runtime log. */
     { char ep[1100]; snprintf(ep, sizeof ep, "%s/stderr.log", g_paths[2]);
