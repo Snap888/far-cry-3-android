@@ -75,6 +75,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     private Launcher launcher;
     private SharedPreferences prefs;
     private CustomDriverManager customDrivers;
+    private LogcatCapture logcatCapture;
     private volatile GameImporter importer;
     static final int REQ_TREE = 11, REQ_ZIP = 12, REQ_DRIVER = 15, REQ_EXPORT_LOG = 16;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -739,6 +740,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
         assignPads();
+        // Persist DXVK/Vulkan surface and D3D9 traces continuously so a full device freeze
+        // can still be diagnosed after reboot, without requiring ADB.
+        if (logcatCapture == null) logcatCapture = new LogcatCapture(user);
+        logcatCapture.start();
         nativeStart(new File(gameDir(), "bin/farcry3.exe").getAbsolutePath(), gameDir().getAbsolutePath(),
                 user.getAbsolutePath(), temp.getAbsolutePath());
     }
@@ -846,6 +851,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
 
     @Override protected void onDestroy() {
         ui.removeCallbacks(fpsHudTicker);
+        if (logcatCapture != null) logcatCapture.stop();
         super.onDestroy();
         if (started && isFinishing()) {
             android.os.Process.killProcess(android.os.Process.myPid());
