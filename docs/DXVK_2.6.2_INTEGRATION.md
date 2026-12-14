@@ -21,6 +21,6 @@ Target branch: `DXVK_2.6.2` (created from `mod_2`).
 
 ## Build and test
 
-The existing Build mod test APK workflow now also runs for pushes to this branch. That provides a clean baseline APK build while the second backend is integrated. It is not, by itself, evidence that DXVK 2.6.2 is already packaged or selectable.
+The existing Build mod test APK workflow now also runs for pushes to this branch. It fetches and verifies the official DXVK 2.6.2 source alongside the existing Android-native 1.9.2b source. The current APK target still links 1.9.2b only; the second backend is not yet packaged or selectable.
 
 The final test build must package both ARM64 runtime variants and verify their ELF dependencies, JNI exports, APK contents, signature/alignment, and startup selection. Device validation will compare startup, first frame, rendering correctness, texture formats, FPS/frame time, Vulkan driver, and crash logs between the two versions.
