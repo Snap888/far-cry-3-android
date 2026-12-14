@@ -8,6 +8,7 @@
 #include <android/log.h>
 #include <dlfcn.h>
 #include <unistd.h>
+#include <atomic>
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +20,12 @@
 #endif
 
 extern "C" void dxvkAndroidSetInstanceProcAddr(void* entry);
+
+static std::atomic<PFN_vkGetInstanceProcAddr> g_selectedVulkanProc{nullptr};
+extern "C" PFN_vkGetInstanceProcAddr acGetVulkanInstanceProcAddr() {
+    auto proc = g_selectedVulkanProc.load(std::memory_order_acquire);
+    return proc ? proc : vkGetInstanceProcAddr;
+}
 
 static char g_vk_summary[384] = "Vulkan driver: System (default, libvulkan.so)";
 extern "C" const char* acGetVulkanDriverSummary(void) { return g_vk_summary; }
@@ -148,6 +155,7 @@ static void* resolveInstanceProcAddr(void* h) {
 }
 
 extern "C" void acLoadCustomVulkanDriver(const char* tempDir) {
+    g_selectedVulkanProc.store(nullptr, std::memory_order_release);
     Dl_info dli{};
     std::string hooks;
     if (dladdr(reinterpret_cast<const void*>(&acLoadCustomVulkanDriver), &dli) && dli.dli_fname) {
@@ -223,6 +231,7 @@ extern "C" void acLoadCustomVulkanDriver(const char* tempDir) {
         void* fn = resolveInstanceProcAddr(h);
         std::string adapterName;
         if (fn && probeVulkanDriverHasAdapter(fn, &adapterName)) {
+            g_selectedVulkanProc.store(reinterpret_cast<PFN_vkGetInstanceProcAddr>(fn), std::memory_order_release);
             dxvkAndroidSetInstanceProcAddr(fn);
             setenv("AC_VSYNC", "0", 0);
             setSummary("Vulkan driver: %s (adapter='%s', path='%s')",
