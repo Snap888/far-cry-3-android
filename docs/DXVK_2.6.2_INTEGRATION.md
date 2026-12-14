@@ -10,13 +10,13 @@ Target branch: `DXVK_2.6.2`, based on `mod_2`.
 - Target: Android `arm64-v8a`, D3D9 only, native Android Vulkan WSI.
 - Existing Android DXVK Native `1.9.2b` remains available and is the default backend.
 
-The two implementations are isolated: 1.9.2b remains statically linked into `libfc3recomp.so`; 2.6.2 is built as a separate `libdxvk262.so` so its global symbols/state do not collide with the legacy backend.
+The two implementations are isolated: 1.9.2b remains statically linked into `libfc3recomp.so`; 2.6.2 is built as a separate `libdxvk262.so` so its global symbols/state do not collide with the legacy backend. The 2.6.2 Android WSI and loader bridge are sourced from the shared [DXVK-Android](https://github.com/Snap888/DXVK-Android) repository at immutable revision `b7d256744e75eba48c05666eb5cf4c5e2960bb4c`; FC3 keeps only its game-specific D3D9 adapter.
 
 ## Runtime selection
 
 The launcher persists a backend choice (`1.9.2b` or experimental `2.6.2`). `MainActivity` sets `AC_DXVK_BACKEND` before native runtime startup and includes the selected backend in diagnostics.
 
-When 2.6.2 is selected, the D3D9 bridge loads `libdxvk262.so`, resolves the separate factory and Android WSI ABI, and forwards the native window, render size and window handle. Missing library/ABI is a hard error; it does not silently fall back to 1.9.2b.
+When 2.6.2 is selected, the D3D9 bridge loads `libdxvk262.so`, resolves `Direct3DCreate9` plus the shared `dxvkAndroid*` C ABI, and forwards the native window, render size and window handle. The WSI retains its own `ANativeWindow` reference and uses a generation-specific opaque HWND token. `createSurface` acquires a temporary window reference and releases the WSI mutex before calling the Vulkan driver, so a driver callback cannot deadlock against window replacement. Missing library/ABI is a hard error; it does not silently fall back to 1.9.2b.
 
 The selected Vulkan driver's `vkGetInstanceProcAddr` is injected into 2.6.2 after System/Turnip/Custom driver selection. The Android WSI bootstrap is selected with `DXVK_WSI_DRIVER=Android`. This is intended to preserve the app's existing custom Turnip/Freedreno loader.
 
@@ -28,7 +28,7 @@ These contain backend-specific logs, default configuration and pipeline cache. L
 
 ## Build pipeline
 
-`tools/fetch_deps.sh` fetches the pinned upstream DXVK revision and its submodules alongside the existing 1.9.2b sources. `tools/prepare_dxvk262.py` stages an isolated source tree, adapts the v2.6.2 WSI bootstrap and Vulkan loader injection, and keeps desktop SDL/GLFW WSI out of the Android target.
+`tools/fetch_deps.sh` fetches the pinned upstream DXVK revision, its submodules, and the immutable DXVK-Android WSI source alongside the existing 1.9.2b sources. `tools/prepare_dxvk262.py` verifies both revisions, stages an isolated source tree, adapts the v2.6.2 WSI bootstrap and Vulkan loader injection, exports the shared Android C ABI, and keeps desktop SDL/GLFW WSI out of the Android target.
 
 The Lazy JIT build then:
 1. Configures a Meson cross-build for Android ARM64 / API 29 using the NDK.
@@ -37,7 +37,7 @@ The Lazy JIT build then:
 4. Builds `libfc3recomp.so` with the existing runtime.
 5. Packages both libraries in the APK, checks both exact JNI paths, and validates 16 KB zip alignment.
 
-The GitHub Actions workflow runs for pushes to this branch and uploads the test APK plus SHA-256 file.
+The GitHub Actions workflow runs for pushes to this branch and uploads the test APK plus SHA-256 file. Runtime WSI messages (`setWindow`, `Vulkan loader handoff`, `createSurface begin/end`, `setRenderSize`) are written to Android logcat under `DXVK-Android-WSI`; D3D9 bridge and `Present` traces remain in the FC3 runtime log.
 
 ## CI validation record
 
@@ -60,3 +60,12 @@ A successful cross-build does not prove the backend works on a device. Test 1.9.
 - DXVK log, Vulkan driver identity and crash behavior.
 
 Keep 1.9.2b selected unless 2.6.2 passes device testing. The 2.6.2 option is experimental.
+
+
+## Shared WSI provenance
+
+- Repository: `https://github.com/Snap888/DXVK-Android`
+- Pinned source revision: `b7d256744e75eba48c05666eb5cf4c5e2960bb4c`
+- Source: `android/native/wsi_android.cpp` and `android/native/wsi_android.h`
+- Exported bridge: `dxvkAndroidSetInstanceProcAddr`, `dxvkAndroidGetInstanceProcAddr`, `dxvkAndroidSetWindow`, `dxvkAndroidGetWindowHandle`, `dxvkAndroidSetRenderSize`
+- The shared WSI is compiled into the isolated 2.6.2 library. The legacy 1.9.2b implementation is unchanged.
