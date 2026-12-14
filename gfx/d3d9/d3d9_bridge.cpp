@@ -295,6 +295,12 @@ D3DFORMAT nativeTextureFormat(IDirect3DDevice9* device,D3DFORMAT format,DWORD us
 }
 void describeOriginal(uint32_t address,D3DSURFACE_DESC* desc){auto view=compressionView(address);if(view.texture&&desc)desc->Format=static_cast<D3DFORMAT>(view.texture->format);}
 }
+extern "C" void acUpdateDxvk262VulkanProcAddr(){
+#ifdef __ANDROID__
+    if(dxvk262Selected()&&ensureDxvk262())
+        dxvk262.setVulkanProcAddr(acGetVulkanInstanceProcAddr());
+#endif
+}
 void setD3D9Compatibility(bool cpuTextures,unsigned backBuffers){
     forceCpuTextures=cpuTextures;configuredBackBuffers=backBuffers<1?1u:backBuffers>3?3u:backBuffers;
 }
