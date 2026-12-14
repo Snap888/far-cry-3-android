@@ -115,6 +115,9 @@ final class LogExporter {
             String nl = n.toLowerCase(Locale.ROOT);
             boolean match = nl.startsWith("stopdump-")
                     || nl.equals("port-last-trap.txt")
+                    || nl.equals("game.log")
+                    || nl.equals("game-previous.log")
+                    || nl.equals("dxvk-wsi-previous.log")
                     || nl.startsWith("crash")
                     || (nl.endsWith(".log") && (nl.contains("dxvk") || nl.contains("driver") || nl.contains("trap")));
             if (match) {
