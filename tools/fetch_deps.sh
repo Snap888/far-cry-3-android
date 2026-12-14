@@ -12,6 +12,10 @@ clone_tag() {   # dir url tag
 clone_tag dxvk-native      https://github.com/Joshua-Ashton/dxvk-native.git native-1.9.2b   # c8dc91fa, zlib
 # Official DXVK 2.6.2 source is fetched side-by-side; do not replace the tested 1.9.2b tree.
 clone_tag dxvk-2.6.2       https://github.com/doitsujin/dxvk.git v2.6.2             # 9d6f54a1, signed upstream tag
+# Official DXVK relies on pinned Vulkan-Headers, SPIRV-Headers and native DirectX headers submodules.
+if [ -f third_party/dxvk-2.6.2/.gitmodules ]; then
+  git -C third_party/dxvk-2.6.2 submodule update --init --depth 1
+fi
 # Custom Vulkan driver loader (BSD-2-Clause) + open-source Mesa Turnip (MIT) for Adreno 6xx/7xx.
 if [ ! -d third_party/libadrenotools/.git ]; then
   echo "fetch libadrenotools"
