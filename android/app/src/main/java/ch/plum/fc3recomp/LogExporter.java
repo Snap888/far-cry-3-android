@@ -86,7 +86,8 @@ final class LogExporter {
 
         for (File aux : findAuxDiagFiles(userDir, primaryLogName)) {
             sb.append("\n=== Diagnostic File (").append(aux.getName()).append(") ===\n");
-            sb.append(collapseTeardownSpam(readTailBytes(aux, 128 * 1024)));
+            int maxBytes = aux.getName().startsWith("dxvk-wsi") ? 1024 * 1024 : 128 * 1024;
+            sb.append(collapseTeardownSpam(readTailBytes(aux, maxBytes)));
         }
 
         String lc = captureRecentLogcat(200);
