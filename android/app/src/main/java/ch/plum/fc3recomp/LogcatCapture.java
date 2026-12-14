@@ -43,7 +43,7 @@ final class LogcatCapture {
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output, true), StandardCharsets.UTF_8));
                 try {
-                    writer.write("\\n=== Logcat capture started ===\\n");
+                    writer.write("\n=== Logcat capture started ===\n");
                     writer.flush();
                     String line;
                     while (!stopping && (line = reader.readLine()) != null) {
@@ -54,7 +54,7 @@ final class LogcatCapture {
                             writer.close();
                             rotateCurrent();
                             writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output, false), StandardCharsets.UTF_8));
-                            writer.write("=== capture continued after 4 MiB rotation ===\\n");
+                            writer.write("=== capture continued after 4 MiB rotation ===\n");
                             writer.flush();
                         }
                     }
@@ -70,7 +70,15 @@ final class LogcatCapture {
         }
     }
 
-    private void rotateCurrent() {\n        File previous = new File(output.getParentFile(), "dxvk-wsi-previous.log");\n        if (previous.exists()) previous.delete();\n        if (!output.renameTo(previous)) {\n            try { new FileOutputStream(output, false).close(); } catch (Exception ignored) { }\n        }\n    }\n\n    private void rotateIfNeeded() {
+    private void rotateCurrent() {
+        File previous = new File(output.getParentFile(), "dxvk-wsi-previous.log");
+        if (previous.exists()) previous.delete();
+        if (!output.renameTo(previous)) {
+            try { new FileOutputStream(output, false).close(); } catch (Exception ignored) { }
+        }
+    }
+
+    private void rotateIfNeeded() {
         if (output.isFile() && output.length() >= MAX_BYTES) {
             File previous = new File(output.getParentFile(), "dxvk-wsi-previous.log");
             if (previous.exists()) previous.delete();
