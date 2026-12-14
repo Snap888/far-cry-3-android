@@ -133,7 +133,7 @@ def main() -> None:
     replace_once(
         d3d9_sym,
         "    Direct3DCreate9On12Ex;\n",
-        "    Direct3DCreate9On12Ex;\n    dxvkAndroidSetInstanceProcAddr;\n    dxvkAndroidSetWindow;\n    dxvkAndroidGetWindowHandle;\n    dxvkAndroidSetRenderSize;\n"
+        "    Direct3DCreate9On12Ex;\n    dxvkAndroidSetInstanceProcAddr;\n    dxvkAndroidGetInstanceProcAddr;\n    dxvkAndroidSetWindow;\n    dxvkAndroidGetWindowHandle;\n    dxvkAndroidSetRenderSize;\n"
     )
 
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
