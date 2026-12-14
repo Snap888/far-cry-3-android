@@ -120,7 +120,7 @@ def main() -> None:
     replace_once(
         instance_cpp,
         "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    m_vkl = args.loaderProc\n      ? new vk::LibraryFn(args.loaderProc)\n      : new vk::LibraryFn();\n  }",
-        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc)\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }"
+        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc)\n      loaderProc = dxvkAndroidGetInstanceProcAddr();\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }"
     )
 
     android_wsi = output / "src/wsi/android/wsi_android.cpp"
