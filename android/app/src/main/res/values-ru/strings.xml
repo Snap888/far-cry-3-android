@@ -101,4 +101,6 @@
     <string name="overlay_exit_confirm_message">Игра и приложение будут закрыты. Продолжить?</string>
     <string name="overlay_exit_cancel">Отмена</string>
     <string name="overlay_exit_confirm">Выйти</string>
+    <string name="set_dxvk">Версия DXVK</string>
+    <string name="set_dxvk_vals">DXVK 1.9.2b (стабильная)|DXVK 2.6.2 (экспериментальная)</string>
 </resources>
