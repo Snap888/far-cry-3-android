@@ -51,7 +51,7 @@ final class LogExporter {
         return sb.toString();
     }
 
-    static String buildFullExport(String header, File userDir, String primaryLogName) {
+    static String buildFullExport(String header, File userDir, String primaryLogName, File appFilesDir) {
         StringBuilder sb = new StringBuilder(64 * 1024);
         sb.append(header);
         if (!header.endsWith("\n")) sb.append('\n');
@@ -72,6 +72,16 @@ final class LogExporter {
         if (stderr.isFile() && stderr.length() > 0) {
             sb.append("\n=== Stderr Log (stderr.log) ===\n");
             sb.append(collapseTeardownSpam(readTailBytes(stderr, EXPORT_AUX_MAX_BYTES)));
+        }
+
+        if (appFilesDir != null) {
+            for (String name : new String[] { "game.log", "game-previous.log" }) {
+                File gameLog = new File(appFilesDir, name);
+                if (gameLog.isFile() && gameLog.length() > 0) {
+                    sb.append("\\n=== Native Game Log (").append(name).append(") ===\\n");
+                    sb.append(collapseTeardownSpam(readTailBytes(gameLog, EXPORT_AUX_MAX_BYTES)));
+                }
+            }
         }
 
         for (File aux : findAuxDiagFiles(userDir, primaryLogName)) {
@@ -122,7 +132,7 @@ final class LogExporter {
                     || (nl.endsWith(".log") && (nl.contains("dxvk") || nl.contains("driver") || nl.contains("trap")));
             if (match) {
                 out.add(f);
-                if (out.size() >= 4) break;
+                if (out.size() >= 8) break;
             }
         }
         return out;
