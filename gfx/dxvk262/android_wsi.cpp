@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <mutex>
 #include <vector>
+#include <iterator>
 
 #include "src/wsi/wsi_platform.h"
 #include "src/wsi/wsi_monitor.h"
@@ -29,6 +30,7 @@ uint32_t g_bufferWidth = 0;
 uint32_t g_bufferHeight = 0;
 uint32_t g_renderWidth = 0;
 uint32_t g_renderHeight = 0;
+std::atomic<PFN_vkGetInstanceProcAddr> g_loaderProcAddr{ nullptr };
 
 HMONITOR monitorToken() {
   return reinterpret_cast<HMONITOR>(kMonitorToken);
@@ -207,7 +209,7 @@ WsiBootstrap AndroidWSI{ "Android", createAndroidDriver };
 
 } // namespace dxvk::wsi
 
-extern "C" void dxvk262AndroidSetWindow(ANativeWindow* window) {
+extern "C" void dxvk262AndroidSetVulkanProcAddr(PFN_vkGetInstanceProcAddr proc) {\n  dxvk::wsi::g_loaderProcAddr.store(proc, std::memory_order_release);\n}\n\nextern "C" PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr() {\n  return dxvk::wsi::g_loaderProcAddr.load(std::memory_order_acquire);\n}\n\nextern "C" void dxvk262AndroidSetWindow(ANativeWindow* window) {
   std::lock_guard<std::mutex> lock(dxvk::wsi::g_mutex);
   if (window == dxvk::wsi::g_window)
     return;
