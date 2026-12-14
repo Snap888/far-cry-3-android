@@ -27,7 +27,7 @@ extern "C" PFN_vkGetInstanceProcAddr acGetVulkanInstanceProcAddr() {
     return proc ? proc : vkGetInstanceProcAddr;
 }
 
-static char g_vk_summary[384] = "Vulkan driver: System (default, libvulkan.so)";
+static char g_vk_summary[384] = "Vulkan driver: Not initialized (loader selection runs at nativeStart)";
 extern "C" const char* acGetVulkanDriverSummary(void) { return g_vk_summary; }
 
 static void setSummary(const char* fmt, const char* a = "", const char* b = "", const char* c = "") {
