@@ -98,6 +98,15 @@ def main() -> None:
     android_wsi.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(ADAPTER, android_wsi)
 
+    # Export only the narrow C ABI consumed by the recomp bridge. DXVK's normal
+    # D3D9 exports remain unchanged and all other C++ symbols stay local.
+    d3d9_sym = output / "src/d3d9/d3d9.sym"
+    replace_once(
+        d3d9_sym,
+        "    Direct3DCreate9On12Ex;\n",
+        "    Direct3DCreate9On12Ex;\n    dxvk262AndroidSetVulkanProcAddr;\n    dxvk262AndroidSetWindow;\n    dxvk262AndroidGetWindowHandle;\n    dxvk262AndroidSetRenderSize;\n"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=project adapter\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
