@@ -115,10 +115,10 @@ bool ensureDxvk262(){
         return false;
     }
     dxvk262.create9=reinterpret_cast<IDirect3D9*(*)(UINT)>(dlsym(dxvk262.handle,"Direct3DCreate9"));
-    dxvk262.setWindow=reinterpret_cast<void(*)(ANativeWindow*)>(dlsym(dxvk262.handle,"dxvk262AndroidSetWindow"));
-    dxvk262.getWindowHandle=reinterpret_cast<HWND(*)()>(dlsym(dxvk262.handle,"dxvk262AndroidGetWindowHandle"));
-    dxvk262.setRenderSize=reinterpret_cast<void(*)(uint32_t,uint32_t)>(dlsym(dxvk262.handle,"dxvk262AndroidSetRenderSize"));
-    dxvk262.setVulkanProcAddr=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(dxvk262.handle,"dxvk262AndroidSetVulkanProcAddr"));
+    dxvk262.setWindow=reinterpret_cast<void(*)(ANativeWindow*)>(dlsym(dxvk262.handle,"dxvkAndroidSetWindow"));
+    dxvk262.getWindowHandle=reinterpret_cast<HWND(*)()>(dlsym(dxvk262.handle,"dxvkAndroidGetWindowHandle"));
+    dxvk262.setRenderSize=reinterpret_cast<void(*)(uint32_t,uint32_t)>(dlsym(dxvk262.handle,"dxvkAndroidSetRenderSize"));
+    dxvk262.setVulkanProcAddr=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(dxvk262.handle,"dxvkAndroidSetInstanceProcAddr"));
     if(!dxvk262.create9||!dxvk262.setWindow||!dxvk262.getWindowHandle||!dxvk262.setRenderSize||!dxvk262.setVulkanProcAddr){
         NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","DXVK 2.6.2 bridge ABI is incomplete");
         dlclose(dxvk262.handle);dxvk262.handle=nullptr;
