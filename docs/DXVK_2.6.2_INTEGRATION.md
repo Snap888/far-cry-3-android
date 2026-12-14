@@ -10,7 +10,7 @@ Target branch: `DXVK_2.6.2`, based on `mod_2`.
 - Target: Android `arm64-v8a`, D3D9 only, native Android Vulkan WSI.
 - Existing Android DXVK Native `1.9.2b` remains available and is the default backend.
 
-The two implementations are isolated: 1.9.2b remains statically linked into `libfc3recomp.so`; 2.6.2 is built as a separate `libdxvk262.so` so its global symbols/state do not collide with the legacy backend. The 2.6.2 Android WSI and loader bridge are sourced from the shared [DXVK-Android](https://github.com/Snap888/DXVK-Android) repository at immutable revision `b7d256744e75eba48c05666eb5cf4c5e2960bb4c`; FC3 keeps only its game-specific D3D9 adapter.
+The two implementations are isolated: 1.9.2b remains statically linked into `libfc3recomp.so`; 2.6.2 is built as a separate `libdxvk262.so` so its global symbols/state do not collide with the legacy backend. The 2.6.2 Android WSI and loader bridge are sourced from the shared [DXVK-Android](https://github.com/Snap888/DXVK-Android) repository at immutable revision `5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71`; FC3 keeps only its game-specific D3D9 adapter.
 
 ## Runtime selection
 
@@ -65,7 +65,7 @@ Keep 1.9.2b selected unless 2.6.2 passes device testing. The 2.6.2 option is exp
 ## Shared WSI provenance
 
 - Repository: `https://github.com/Snap888/DXVK-Android`
-- Pinned source revision: `b7d256744e75eba48c05666eb5cf4c5e2960bb4c`
+- Pinned source revision: `5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71`
 - Source: `android/native/wsi_android.cpp` and `android/native/wsi_android.h`
 - Exported bridge: `dxvkAndroidSetInstanceProcAddr`, `dxvkAndroidGetInstanceProcAddr`, `dxvkAndroidSetWindow`, `dxvkAndroidGetWindowHandle`, `dxvkAndroidSetRenderSize`
 - The shared WSI is compiled into the isolated 2.6.2 library. The legacy 1.9.2b implementation is unchanged.
