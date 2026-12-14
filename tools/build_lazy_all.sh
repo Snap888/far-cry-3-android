@@ -58,6 +58,13 @@ mkdir -p "$ROOT/android/app/src/main/jniLibs/arm64-v8a"
   -o "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" "$DXVK262_SO"
 "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" | grep -q 'AArch64'
 "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" | grep -q 'Direct3DCreate9'
+for symbol in dxvkAndroidSetInstanceProcAddr dxvkAndroidGetInstanceProcAddr dxvkAndroidSetWindow dxvkAndroidGetWindowHandle dxvkAndroidSetRenderSize; do
+  "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only \
+    "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" | grep -q "$symbol" || {
+      echo "DXVK 2.6.2 shared Android WSI ABI is missing: $symbol" >&2
+      exit 1
+    }
+done
 
 step "4/6 Rust clean-room x86-32 -> ARM64 Cranelift Lazy JIT (libacjit.a)"
 export CARGO_HOME="${CARGO_HOME:-$ROOT/work/cargo}"
