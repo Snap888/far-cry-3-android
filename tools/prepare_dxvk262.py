@@ -50,7 +50,7 @@ def main() -> None:
     replace_once(
         meson_root,
         "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n)",
-        "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n)"
+        "if platform == 'android'\n  dep_displayinfo = declare_dependency()\nelse\n  dep_displayinfo = dependency(\n    'libdisplay-info',\n    version: ['>= 0.0.0', '< 0.2.0'],\n    fallback: ['libdisplay-info', 'di_dep'],\n    default_options: ['default_library=static'],\n  )\nendif"
     )
     replace_once(
         meson_root,
