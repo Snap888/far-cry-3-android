@@ -43,7 +43,7 @@ def main() -> None:
     replace_once(
         meson_root,
         "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n)",
-        "if platform == 'android'\n  dep_displayinfo = declare_dependency()\nelse\n  dep_displayinfo = dependency(\n    'libdisplay-info',\n    version: ['>= 0.0.0', '< 0.2.0'],\n    fallback: ['libdisplay-info', 'di_dep'],\n    default_options: ['default_library=static'],\n  )\nendif"
+        "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n)"
     )
     replace_once(
         meson_root,
@@ -55,7 +55,7 @@ def main() -> None:
     replace_once(
         wsi_manifest,
         "wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',",
-        "if platform == 'android'\n  wsi_src = [\n    'wsi_platform.cpp',\n    'android/wsi_android.cpp',\n  ]\n  wsi_deps = []\nelse\n  wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',"
+        "if platform == 'android'\n  wsi_src = [\n    'wsi_edid.cpp',\n    'wsi_platform.cpp',\n    'android/wsi_android.cpp',\n  ]\n  wsi_deps = [ dep_displayinfo ]\nelse\n  wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',"
     )
     replace_once(
         wsi_manifest,
