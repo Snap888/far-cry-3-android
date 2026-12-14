@@ -36,7 +36,7 @@ final class LogcatCapture {
         try {
             output.getParentFile().mkdirs();
             rotateIfNeeded();
-            p = new ProcessBuilder("logcat", "-v", "threadtime", "-b", "main", "-b", "system", "-b", "crash",
+            p = new ProcessBuilder("/system/bin/logcat", "-v", "threadtime",
                     "-s", "DXVK-Android-WSI:D", "D3D9:D", "FC3Recomp:D", "FC3Recomp:W", "FC3Recomp:E")
                     .redirectErrorStream(true).start();
             process = p;
