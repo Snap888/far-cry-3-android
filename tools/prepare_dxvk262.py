@@ -79,7 +79,7 @@ def main() -> None:
     replace_once(
         vulkan_loader_h,
         "#define VK_USE_PLATFORM_WIN32_KHR 1\n#include <vulkan/vulkan.h>",
-        "#if !defined(__ANDROID__)\n#define VK_USE_PLATFORM_WIN32_KHR 1\n#endif\n#include <vulkan/vulkan.h>"
+        "#if !defined(__ANDROID__)\n#define VK_USE_PLATFORM_WIN32_KHR 1\n#endif\n#include <vulkan/vulkan.h>\n#if defined(__ANDROID__)\n#ifndef NOMINMAX\n#define NOMINMAX 1\n#endif\n#include <windows.h>\n#include <vulkan/vulkan_win32.h>\n#endif"
     )
 
     # Android surface lifecycle calls live in libandroid; DXVK's Unix loader
