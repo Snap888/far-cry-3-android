@@ -25,6 +25,7 @@
 #ifdef __ANDROID__
 #include <dlfcn.h>
 #include <vulkan/vulkan.h>
+extern "C" PFN_vkGetInstanceProcAddr acGetVulkanInstanceProcAddr();
 #endif
 
 extern "C" IDirect3D9* Direct3DCreate9(UINT sdk);
@@ -87,7 +88,6 @@ bool bufferShadowEnabled(){static int on=-1;if(on<0){const char* e=std::getenv("
 std::atomic<ANativeWindow*> hostWindow{nullptr};
 std::atomic<uint32_t> requestedRenderWidth{0},requestedRenderHeight{0};
 #ifdef __ANDROID__
-extern "C" PFN_vkGetInstanceProcAddr acGetVulkanInstanceProcAddr();
 struct Dxvk262Backend {
     void* handle=nullptr;
     IDirect3D9* (*create9)(UINT)=nullptr;
