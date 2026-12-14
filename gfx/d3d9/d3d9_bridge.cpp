@@ -20,12 +20,19 @@
 #include <chrono>
 #include <thread>
 #include <cstdlib>
+#include <mutex>
+#include <string>
+#ifdef __ANDROID__
+#include <dlfcn.h>
+#include <vulkan/vulkan.h>
+#endif
 
 extern "C" IDirect3D9* Direct3DCreate9(UINT sdk);
 extern "C" void dxvkAndroidSetWindow(ANativeWindow* window);
 extern "C" HWND dxvkAndroidGetWindowHandle();
 extern "C" void dxvkAndroidSetRenderSize(uint32_t width,uint32_t height);
-void setD3D9RenderSize(unsigned width,unsigned height){dxvkAndroidSetRenderSize(width,height);}
+namespace { void updateD3D9RenderSize(unsigned width,unsigned height); }
+void setD3D9RenderSize(unsigned width,unsigned height){updateD3D9RenderSize(width,height);}
 #ifndef __ANDROID__
 extern "C" ANativeWindow* dxvkCreateTestWindow();
 extern "C" void dxvkDestroyTestWindow(ANativeWindow* window);
@@ -78,6 +85,66 @@ extern "C" void acBridgeLockStats(uint64_t* ns,uint64_t* bytesIn,uint64_t* bytes
 }
 bool bufferShadowEnabled(){static int on=-1;if(on<0){const char* e=std::getenv("AC_VB_SHADOW");on=!(e&&*e=='0');}return on;}
 std::atomic<ANativeWindow*> hostWindow{nullptr};
+std::atomic<uint32_t> requestedRenderWidth{0},requestedRenderHeight{0};
+#ifdef __ANDROID__
+extern "C" PFN_vkGetInstanceProcAddr acGetVulkanInstanceProcAddr();
+struct Dxvk262Backend {
+    void* handle=nullptr;
+    IDirect3D9* (*create9)(UINT)=nullptr;
+    void (*setWindow)(ANativeWindow*)=nullptr;
+    HWND (*getWindowHandle)()=nullptr;
+    void (*setRenderSize)(uint32_t,uint32_t)=nullptr;
+    void (*setVulkanProcAddr)(PFN_vkGetInstanceProcAddr)=nullptr;
+    bool attempted=false;
+};
+Dxvk262Backend dxvk262;
+std::mutex dxvk262Mutex;
+bool dxvk262Selected(){
+    const char* value=std::getenv("AC_DXVK_BACKEND");
+    return value&&std::strcmp(value,"2.6.2")==0;
+}
+bool ensureDxvk262(){
+    std::lock_guard<std::mutex> lock(dxvk262Mutex);
+    if(dxvk262.attempted)
+        return dxvk262.handle&&dxvk262.create9&&dxvk262.setWindow&&dxvk262.getWindowHandle&&dxvk262.setRenderSize&&dxvk262.setVulkanProcAddr;
+    dxvk262.attempted=true;
+    dxvk262.handle=dlopen("libdxvk262.so",RTLD_NOW|RTLD_LOCAL);
+    if(!dxvk262.handle){
+        const char* error=dlerror();
+        NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","DXVK 2.6.2 load failed: %s",error?error:"unknown");
+        return false;
+    }
+    dxvk262.create9=reinterpret_cast<IDirect3D9*(*)(UINT)>(dlsym(dxvk262.handle,"Direct3DCreate9"));
+    dxvk262.setWindow=reinterpret_cast<void(*)(ANativeWindow*)>(dlsym(dxvk262.handle,"dxvk262AndroidSetWindow"));
+    dxvk262.getWindowHandle=reinterpret_cast<HWND(*)()>(dlsym(dxvk262.handle,"dxvk262AndroidGetWindowHandle"));
+    dxvk262.setRenderSize=reinterpret_cast<void(*)(uint32_t,uint32_t)>(dlsym(dxvk262.handle,"dxvk262AndroidSetRenderSize"));
+    dxvk262.setVulkanProcAddr=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(dxvk262.handle,"dxvk262AndroidSetVulkanProcAddr"));
+    if(!dxvk262.create9||!dxvk262.setWindow||!dxvk262.getWindowHandle||!dxvk262.setRenderSize||!dxvk262.setVulkanProcAddr){
+        NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","DXVK 2.6.2 bridge ABI is incomplete");
+        dlclose(dxvk262.handle);dxvk262.handle=nullptr;
+        return false;
+    }
+    dxvk262.setVulkanProcAddr(acGetVulkanInstanceProcAddr());
+    dxvk262.setWindow(hostWindow.load());
+    uint32_t rw=requestedRenderWidth.load(),rh=requestedRenderHeight.load();
+    if(rw&&rh)dxvk262.setRenderSize(rw,rh);
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXVK backend selected: 2.6.2 (isolated shared library)");
+    return true;
+}
+HWND activeD3D9WindowHandle(){
+    if(dxvk262Selected())return ensureDxvk262()?dxvk262.getWindowHandle():nullptr;
+    return dxvkAndroidGetWindowHandle();
+}
+void updateD3D9RenderSize(unsigned width,unsigned height){
+    requestedRenderWidth=width;requestedRenderHeight=height;
+    if(dxvk262Selected()){
+        if(ensureDxvk262())dxvk262.setRenderSize(width,height);
+    }else dxvkAndroidSetRenderSize(width,height);
+}
+#else
+HWND activeD3D9WindowHandle(){return dxvkAndroidGetWindowHandle();}
+void updateD3D9RenderSize(unsigned width,unsigned height){dxvkAndroidSetRenderSize(width,height);}
+#endif
 std::atomic<bool> surfaceRequested{false},surfaceAvailable{false};
 void* pointer(uint32_t address){return address?static_cast<uint8_t*>(guestBase)+address:nullptr;}
 void write(uint32_t address,uint32_t value){if(!address)throw std::runtime_error("Null D3D9 output");std::memcpy(pointer(address),&value,4);}
@@ -212,7 +279,7 @@ UINT hostPresentInterval(){static int v=-1;if(v<0){const char* e=std::getenv("AC
 D3DPRESENT_PARAMETERS presentation(uint32_t address){
     auto p=static_cast<const uint32_t*>(pointer(address));if(!p)throw std::runtime_error("Null D3D9 presentation parameters");
     D3DPRESENT_PARAMETERS result{};result.BackBufferWidth=p[0];result.BackBufferHeight=p[1];result.BackBufferFormat=static_cast<D3DFORMAT>(p[2]);result.BackBufferCount=hostBackBufferCount(p[3]);
-    result.MultiSampleType=static_cast<D3DMULTISAMPLE_TYPE>(p[4]);result.MultiSampleQuality=p[5];result.SwapEffect=static_cast<D3DSWAPEFFECT>(p[6]);result.hDeviceWindow=dxvkAndroidGetWindowHandle();
+    result.MultiSampleType=static_cast<D3DMULTISAMPLE_TYPE>(p[4]);result.MultiSampleQuality=p[5];result.SwapEffect=static_cast<D3DSWAPEFFECT>(p[6]);result.hDeviceWindow=activeD3D9WindowHandle();
     result.Windowed=p[8];result.EnableAutoDepthStencil=p[9];result.AutoDepthStencilFormat=static_cast<D3DFORMAT>(p[10]);result.Flags=p[11];result.FullScreen_RefreshRateInHz=p[12];result.PresentationInterval=hostPresentInterval();return result;
 }
 #include "d3d9_locks.inc"
@@ -257,12 +324,35 @@ void shutdownD3D9Bridge(){
     if(std::getenv("NFS_D3D9_TEST_DISPLAY")){auto window=hostWindow.load();setD3D9HostWindow(nullptr);dxvkDestroyTestWindow(window);}
 #endif
 }
-void setD3D9HostWindow(ANativeWindow* window){hostWindow=window;dxvkAndroidSetWindow(window);}
+void setD3D9HostWindow(ANativeWindow* window){
+    hostWindow=window;
+#ifdef __ANDROID__
+    if(dxvk262Selected()){
+        if(ensureDxvk262())dxvk262.setWindow(window);
+        else NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","DXVK 2.6.2 selected but unavailable; refusing legacy fallback");
+        return;
+    }
+#endif
+    dxvkAndroidSetWindow(window);
+}
 bool d3d9RequestsSurface(){return surfaceRequested;}
 void acknowledgeD3D9Surface(bool available){surfaceAvailable=available;}
 uint32_t createGuestD3D9(uint32_t sdk){
-    auto native=Direct3DCreate9(sdk);
-    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXVK native Direct3DCreate9 sdk=%u",sdk);
+    IDirect3D9* native=nullptr;
+#ifdef __ANDROID__
+    if(dxvk262Selected()){
+        if(ensureDxvk262())native=dxvk262.create9(sdk);
+        else NFS_RUNTIME_LOG(ANDROID_LOG_ERROR,"D3D9","DXVK 2.6.2 selected but unavailable; no fallback was used");
+    }else
+#endif
+    native=Direct3DCreate9(sdk);
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 factory sdk=%u backend=%s",sdk,
+#ifdef __ANDROID__
+        dxvk262Selected()?"2.6.2":"1.9.2b"
+#else
+        "1.9.2b"
+#endif
+    );
     return wrap(native,Kind::D3D9);
 }
 // Logs each vertex declaration type the first time the game uses it, flagging the
@@ -321,7 +411,7 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     // pointer address. Override the destination with this surface generation so
     // DXVK recreates its presenter while keeping the game's device/resources.
     if(__builtin_expect((kind==2&&method==17)||(kind==13&&method==3),0)){
-        *argumentCount=kind==2?5:6;auto window=dxvkAndroidGetWindowHandle();
+        *argumentCount=kind==2?5:6;auto window=activeD3D9WindowHandle();
         if(!window||deviceResetPending)return D3DERR_DEVICELOST;
         auto source=static_cast<const RECT*>(pointer(args[1])),destination=static_cast<const RECT*>(pointer(args[2]));
         auto dirty=static_cast<const RGNDATA*>(pointer(args[4]));
