@@ -85,8 +85,13 @@ def main() -> None:
     instance_cpp = output / "src/dxvk/dxvk_instance.cpp"
     replace_once(
         instance_cpp,
-        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc)\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }",
-        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc) {\n      extern PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr();\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\n    }\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }"
+        '#include "dxvk_instance.h"\n',
+        '#include "dxvk_instance.h"\n#ifdef DXVK_WSI_ANDROID\nextern "C" PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr();\n#endif\n'
+    )
+    replace_once(
+        instance_cpp,
+        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    m_vkl = args.loaderProc\n      ? new vk::LibraryFn(args.loaderProc)\n      : new vk::LibraryFn();\n  }",
+        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc)\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }"
     )
 
     android_wsi = output / "src/wsi/android/wsi_android.cpp"
