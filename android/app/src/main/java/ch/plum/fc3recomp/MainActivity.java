@@ -618,7 +618,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             launcher.setStatusNotice(S.t(R.string.log_exporting));
             new Thread(() -> {
                 try {
-                    String content = LogExporter.buildFullExport(hdr, udir, "fc3recomp.log");
+                    String content = LogExporter.buildFullExport(hdr, udir, "fc3recomp.log", getFilesDir());
                     long n = LogExporter.writeToUri(getContentResolver(), dst, content);
                     ui.post(() -> launcher.setStatusNotice(S.f(R.string.log_exported, Math.max(1L, (n + 1023L) / 1024L))));
                 } catch (Exception e) {
