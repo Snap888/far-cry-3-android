@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <mutex>
 #include <vector>
 #include <iterator>
@@ -210,6 +211,7 @@ WsiBootstrap AndroidWSI{ "Android", createAndroidDriver };
 } // namespace dxvk::wsi
 
 extern "C" void dxvk262AndroidSetVulkanProcAddr(PFN_vkGetInstanceProcAddr proc) {
+  setenv("DXVK_WSI_DRIVER", "Android", 1);
   dxvk::wsi::g_loaderProcAddr.store(proc, std::memory_order_release);
 }
 
