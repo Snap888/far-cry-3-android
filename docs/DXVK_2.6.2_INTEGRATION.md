@@ -58,3 +58,16 @@ A first isolated Android WSI driver now lives at `gfx/dxvk262/android_wsi.cpp`. 
 `tools/prepare_dxvk262.py` verifies the exact upstream commit, stages a separate source tree, adds the Android WSI bootstrap to the upstream dispatcher, disables desktop SDL/GLFW WSI for the Android target, and injects the app-selected Vulkan loader proc into `DxvkInstance`. The build image now installs Meson/Ninja, fetches the official DXVK submodules, and the Lazy JIT build script configures an ARM64 Android cross-build with D3D9 only. The expected output is stripped and ABI/symbol-checked as `libdxvk262.so` in the APK's ARM64 JNI library directory.
 
 This is the first backend build integration step, not yet the final launcher-selectable backend: the D3D9 bridge still creates objects through the legacy statically linked entry point, and runtime backend selection plus loader/window dispatch must be completed before DXVK 2.6.2 can be enabled in settings. Build CI is the next compile gate; any upstream/NDK compile errors must be fixed before packaging is considered validated.
+
+
+## Launcher/runtime dispatch
+
+The launcher now exposes a persisted backend choice (`1.9.2b` by default, `2.6.2` experimental). `MainActivity` passes `AC_DXVK_BACKEND` before starting the native runtime and prints the selection in diagnostics. The D3D9 bridge loads `libdxvk262.so` only when 2.6.2 is selected, resolves its exported factory and Android WSI C ABI, and routes the native window, render-size changes, and window handle to that isolated library. If the requested library or ABI is unavailable, the bridge reports an error and does not silently fall back to 1.9.2b.
+
+The selected Vulkan driver's `vkGetInstanceProcAddr` is exposed by the host and injected into the new DXVK library after driver selection. This preserves custom Turnip/Freedreno loading instead of letting DXVK independently open the system loader. The Android WSI sets `DXVK_WSI_DRIVER=Android` before DXVK instance initialization.
+
+The native launcher now places each backend's logs, default config, and pipeline cache in separate `user/dxvk-1.9.2b/` and `user/dxvk-2.6.2/` directories. The APK stage explicitly checks that both `lib/arm64-v8a/libfc3recomp.so` and `lib/arm64-v8a/libdxvk262.so` are present and validates 16 KB zip alignment.
+
+## Android Vulkan header compatibility
+
+DXVK's D3D9 path still references Win32 external-memory and full-screen-exclusive declarations in shared headers, even though Android does not advertise or use those extensions. The Android preparation patch keeps `VK_USE_PLATFORM_WIN32_KHR` disabled (so no Win32 surface entry points are loaded), then includes the project's Win32 compatibility types and Vulkan's Win32 extension declaration header for compile-time type/constant availability. Runtime extension detection remains driver-reported; unsupported Win32 functionality stays disabled. This avoids inventing Android support for desktop-only extensions.
