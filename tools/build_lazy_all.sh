@@ -124,6 +124,14 @@ if [ -f "$KS" ]; then
     "$APK"
 fi
 "$SDK/build-tools/35.0.0/zipalign" -c -P 16 4 "$APK"
+unzip -Z1 "$APK" | grep -Fxq 'lib/arm64-v8a/libdxvk262.so' || {
+  echo "APK is missing the isolated DXVK 2.6.2 ARM64 backend" >&2
+  exit 1
+}
+unzip -Z1 "$APK" | grep -Fxq 'lib/arm64-v8a/libfc3recomp.so' || {
+  echo "APK is missing the FC3 runtime ARM64 library" >&2
+  exit 1
+}
 (cd out && sha256sum "$(basename "$APK")" > SHA256SUMS.txt)
 ls -lh "$APK" out/SHA256SUMS.txt
 cat out/SHA256SUMS.txt
