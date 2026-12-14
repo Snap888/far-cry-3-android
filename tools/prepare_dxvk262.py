@@ -94,7 +94,7 @@ def main() -> None:
     replace_once(
         wsi_manifest,
         "  wsi_deps = [ dep_displayinfo ]",
-        "  wsi_deps = [ dep_displayinfo, cpp.find_library('android') ]"
+        "  wsi_deps = [ dep_displayinfo, cpp.find_library('android'), cpp.find_library('log') ]"
     )
 
     dxvk_manifest = output / "src/dxvk/meson.build"
