@@ -12,9 +12,9 @@
 #include <vector>
 #include <iterator>
 
-#include "src/wsi/wsi_platform.h"
-#include "src/wsi/wsi_monitor.h"
-#include "src/wsi/wsi_window.h"
+#include "../wsi_platform.h"
+#include "../wsi_monitor.h"
+#include "../wsi_window.h"
 
 namespace dxvk::wsi {
 namespace {
