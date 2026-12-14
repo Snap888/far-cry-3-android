@@ -331,6 +331,13 @@ void shutdownD3D9Bridge(){
 #endif
 }
 void setD3D9HostWindow(ANativeWindow* window){
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","Android host window handoff window=%p backend=%s",
+#ifdef __ANDROID__
+        reinterpret_cast<void*>(window),dxvk262Selected()?"2.6.2":"1.9.2b"
+#else
+        reinterpret_cast<void*>(window),"1.9.2b"
+#endif
+    );
     hostWindow=window;
 #ifdef __ANDROID__
     if(dxvk262Selected()){
@@ -342,7 +349,11 @@ void setD3D9HostWindow(ANativeWindow* window){
     dxvkAndroidSetWindow(window);
 }
 bool d3d9RequestsSurface(){return surfaceRequested;}
-void acknowledgeD3D9Surface(bool available){surfaceAvailable=available;}
+void acknowledgeD3D9Surface(bool available){
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","Android surface acknowledged available=%u requested=%u",
+        unsigned(available),unsigned(surfaceRequested.load()));
+    surfaceAvailable=available;
+}
 uint32_t createGuestD3D9(uint32_t sdk){
     IDirect3D9* native=nullptr;
 #ifdef __ANDROID__
@@ -423,8 +434,16 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         auto dirty=static_cast<const RGNDATA*>(pointer(args[4]));
         if(kind==2)frameCheck(static_cast<IDirect3DDevice9*>(object));
         else{IDirect3DDevice9* d=nullptr;if(SUCCEEDED(static_cast<IDirect3DSwapChain9*>(object)->GetDevice(&d))&&d){frameCheck(d);d->Release();}}
-        return kind==2?static_cast<IDirect3DDevice9*>(object)->Present(source,destination,window,dirty):
-            static_cast<IDirect3DSwapChain9*>(object)->Present(source,destination,window,dirty,args[5]);
+        static std::atomic<uint64_t> presentSequence{0};
+        const uint64_t sequence=++presentSequence;
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","Present begin seq=%llu kind=%u hwnd=%p resetPending=%u",
+            static_cast<unsigned long long>(sequence),kind,reinterpret_cast<void*>(window),unsigned(deviceResetPending));
+        HRESULT presentStatus=kind==2
+            ?static_cast<IDirect3DDevice9*>(object)->Present(source,destination,window,dirty)
+            :static_cast<IDirect3DSwapChain9*>(object)->Present(source,destination,window,dirty,args[5]);
+        NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","Present end seq=%llu result=%08x",
+            static_cast<unsigned long long>(sequence),uint32_t(presentStatus));
+        return presentStatus;
     }
     // Log the first calls of each method; tokens span 0x7e000000..0x7e00ffff.
     static uint8_t methodCalls[4096];auto& calls=methodCalls[((token-methodBase)>>4)&4095];
@@ -476,8 +495,11 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         case 16:{
             *argumentCount=7;auto p=static_cast<const uint32_t*>(pointer(args[5]));if(!p||!args[6])return D3DERR_INVALIDCALL;
             if(!hostWindow.load())throw std::runtime_error("D3D9 CreateDevice requires Android surface");
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CreateDevice waiting for surface hostWindow=%p available=%u",
+                reinterpret_cast<void*>(hostWindow.load()),unsigned(surfaceAvailable.load()));
             surfaceRequested=true;auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
             while(!surfaceAvailable){if(std::chrono::steady_clock::now()>deadline)throw std::runtime_error("Android surface handover timed out");std::this_thread::sleep_for(std::chrono::milliseconds(1));}
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CreateDevice surface ready hostWindow=%p",reinterpret_cast<void*>(hostWindow.load()));
             // Each DXVK backend owns its HWND token. Never pass the legacy 1.9.2b
             // token to the isolated 2.6.2 WSI: it will reject it as an unknown window.
             auto window=activeD3D9WindowHandle();if(!window)return D3DERR_DEVICELOST;
@@ -556,8 +578,20 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         if(method==12){*argumentCount=1;copyLockBack(args[0],0);HRESULT status=kind==6?static_cast<IDirect3DVertexBuffer9*>(object)->Unlock():static_cast<IDirect3DIndexBuffer9*>(object)->Unlock();releaseLock(args[0],0);return status;}}
     if(kind==14){auto texture=static_cast<IDirect3DVolumeTexture9*>(object);
         if(method==18){*argumentCount=3;IDirect3DVolume9* volume=nullptr;HRESULT status=texture->GetVolumeLevel(args[1],&volume);uint32_t address=SUCCEEDED(status)?wrap(volume,Kind::Volume):0;if(address)attachTextureSurface(args[0],address);if(args[2])write(args[2],address);return status;}
-        if(method==19){*argumentCount=5;return lockVolumeTexture(args[0],args[1],args[2],static_cast<const D3DBOX*>(pointer(args[3])),args[4]);}
-        if(method==20){*argumentCount=2;copyLockBack(args[0],args[1]);HRESULT status=texture->UnlockBox(args[1]);releaseLock(args[0],args[1]);return status;}}
+        if(method==19){
+            *argumentCount=5;
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","VolumeTexture LockBox begin object=%08x level=%u flags=%08x",args[0],args[1],args[4]);
+            HRESULT status=lockVolumeTexture(args[0],args[1],args[2],static_cast<const D3DBOX*>(pointer(args[3])),args[4]);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","VolumeTexture LockBox end object=%08x level=%u result=%08x",args[0],args[1],uint32_t(status));
+            return status;
+        }
+        if(method==20){
+            *argumentCount=2;
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","VolumeTexture UnlockBox begin object=%08x level=%u",args[0],args[1]);
+            copyLockBack(args[0],args[1]);HRESULT status=texture->UnlockBox(args[1]);releaseLock(args[0],args[1]);
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","VolumeTexture UnlockBox end object=%08x level=%u result=%08x",args[0],args[1],uint32_t(status));
+            return status;
+        }}
     if(kind==15){auto volume=static_cast<IDirect3DVolume9*>(object);
         if(method==7){*argumentCount=3;if(args[2])write(args[2],0);return E_NOINTERFACE;}
         if(method==9){*argumentCount=4;return lockVolume(args[0],args[1],static_cast<const D3DBOX*>(pointer(args[2])),args[3]);}
