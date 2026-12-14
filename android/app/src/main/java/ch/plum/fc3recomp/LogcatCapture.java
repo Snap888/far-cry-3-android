@@ -37,23 +37,29 @@ final class LogcatCapture {
             output.getParentFile().mkdirs();
             rotateIfNeeded();
             p = new ProcessBuilder("/system/bin/logcat", "-v", "threadtime",
-                    "-s", "DXVK-Android-WSI:D", "D3D9:D", "FC3Recomp:D", "FC3Recomp:W", "FC3Recomp:E")
+                    "-s", "DXVK-Android-WSI:D", "D3D9:D", "FC3Recomp:D")
                     .redirectErrorStream(true).start();
             process = p;
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
-                 BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output, true), StandardCharsets.UTF_8))) {
-                writer.write("\n=== Logcat capture started ===\n");
-                writer.flush();
-                String line;
-                while (!stopping && (line = reader.readLine()) != null) {
-                    writer.write(line);
-                    writer.newLine();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
+                BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output, true), StandardCharsets.UTF_8));
+                try {
+                    writer.write("\\n=== Logcat capture started ===\\n");
                     writer.flush();
-                    if (output.length() >= MAX_BYTES) {
-                        writer.write("=== capture rotated at 4 MiB ===\n");
+                    String line;
+                    while (!stopping && (line = reader.readLine()) != null) {
+                        writer.write(line);
+                        writer.newLine();
                         writer.flush();
-                        break;
+                        if (output.length() >= MAX_BYTES) {
+                            writer.close();
+                            rotateCurrent();
+                            writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(output, false), StandardCharsets.UTF_8));
+                            writer.write("=== capture continued after 4 MiB rotation ===\\n");
+                            writer.flush();
+                        }
                     }
+                } finally {
+                    try { writer.close(); } catch (Exception ignored) { }
                 }
             }
         } catch (Throwable error) {
@@ -64,7 +70,7 @@ final class LogcatCapture {
         }
     }
 
-    private void rotateIfNeeded() {
+    private void rotateCurrent() {\n        File previous = new File(output.getParentFile(), "dxvk-wsi-previous.log");\n        if (previous.exists()) previous.delete();\n        if (!output.renameTo(previous)) {\n            try { new FileOutputStream(output, false).close(); } catch (Exception ignored) { }\n        }\n    }\n\n    private void rotateIfNeeded() {
         if (output.isFile() && output.length() >= MAX_BYTES) {
             File previous = new File(output.getParentFile(), "dxvk-wsi-previous.log");
             if (previous.exists()) previous.delete();
