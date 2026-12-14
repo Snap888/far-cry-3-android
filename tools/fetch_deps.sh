@@ -10,6 +10,8 @@ clone_tag() {   # dir url tag
   git -c advice.detachedHead=false clone -q --depth 1 --branch "$3" "$2" "third_party/$1"
 }
 clone_tag dxvk-native      https://github.com/Joshua-Ashton/dxvk-native.git native-1.9.2b   # c8dc91fa, zlib
+# Official DXVK 2.6.2 source is fetched side-by-side; do not replace the tested 1.9.2b tree.
+clone_tag dxvk-2.6.2       https://github.com/doitsujin/dxvk.git v2.6.2             # 9d6f54a1, signed upstream tag
 # Custom Vulkan driver loader (BSD-2-Clause) + open-source Mesa Turnip (MIT) for Adreno 6xx/7xx.
 if [ ! -d third_party/libadrenotools/.git ]; then
   echo "fetch libadrenotools"
