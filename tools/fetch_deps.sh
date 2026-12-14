@@ -12,6 +12,15 @@ clone_tag() {   # dir url tag
 clone_tag dxvk-native      https://github.com/Joshua-Ashton/dxvk-native.git native-1.9.2b   # c8dc91fa, zlib
 # Official DXVK 2.6.2 source is fetched side-by-side; do not replace the tested 1.9.2b tree.
 clone_tag dxvk-2.6.2       https://github.com/doitsujin/dxvk.git v2.6.2             # 9d6f54a1, signed upstream tag
+# Shared Android WSI/loader bridge: pin the exact reviewed DXVK-Android revision.
+DXVK_ANDROID_PIN=b7d256744e75eba48c05666eb5cf4c5e2960bb4c
+if [ ! -d third_party/dxvk-android/.git ]; then
+  git clone -q https://github.com/Snap888/DXVK-Android.git third_party/dxvk-android
+fi
+git -C third_party/dxvk-android fetch -q --depth 1 origin "$DXVK_ANDROID_PIN"
+git -C third_party/dxvk-android checkout -q --detach "$DXVK_ANDROID_PIN"
+test "$(git -C third_party/dxvk-android rev-parse HEAD)" = "$DXVK_ANDROID_PIN" \
+  || { echo "DXVK-Android source revision mismatch" >&2; exit 1; }
 # Official DXVK relies on pinned Vulkan-Headers, SPIRV-Headers and native DirectX headers submodules.
 if [ -f third_party/dxvk-2.6.2/.gitmodules ]; then
   git -C third_party/dxvk-2.6.2 submodule update --init --depth 1
