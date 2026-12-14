@@ -8,7 +8,9 @@ import subprocess
 
 PIN = "9d6f54a1ade20d1d27dd421024717a636f3d8c68"
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "gfx/dxvk262/android_wsi.cpp"
+ANDROID_SDK = ROOT / "third_party/dxvk-android"
+ANDROID_SDK_PIN = "b7d256744e75eba48c05666eb5cf4c5e2960bb4c"
+ADAPTER = ANDROID_SDK / "android/native/wsi_android.cpp"
 
 def replace_once(path: pathlib.Path, old: str, new: str) -> None:
     data = path.read_text()
@@ -31,7 +33,12 @@ def main() -> None:
     if revision != PIN:
         raise SystemExit(f"Unexpected DXVK 2.6.2 revision: {revision}; expected {PIN}")
     if not ADAPTER.is_file():
-        raise SystemExit(f"Missing Android WSI adapter: {ADAPTER}")
+        raise SystemExit(f"Missing shared DXVK-Android WSI adapter: {ADAPTER}; run tools/fetch_deps.sh first")
+    android_revision = subprocess.check_output(
+        ["git", "-C", str(ANDROID_SDK), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if android_revision != ANDROID_SDK_PIN:
+        raise SystemExit(f"Unexpected DXVK-Android revision: {android_revision}; expected {ANDROID_SDK_PIN}")
 
     if output.exists():
         shutil.rmtree(output)
@@ -108,7 +115,7 @@ def main() -> None:
     replace_once(
         instance_cpp,
         '#include "dxvk_instance.h"\n',
-        '#include "dxvk_instance.h"\n#ifdef DXVK_WSI_ANDROID\nextern "C" PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr();\n#endif\n'
+        '#include "dxvk_instance.h"\n#ifdef DXVK_WSI_ANDROID\nextern "C" PFN_vkGetInstanceProcAddr dxvkAndroidGetInstanceProcAddr();\n#endif\n'
     )
     replace_once(
         instance_cpp,
@@ -126,11 +133,11 @@ def main() -> None:
     replace_once(
         d3d9_sym,
         "    Direct3DCreate9On12Ex;\n",
-        "    Direct3DCreate9On12Ex;\n    dxvk262AndroidSetVulkanProcAddr;\n    dxvk262AndroidSetWindow;\n    dxvk262AndroidGetWindowHandle;\n    dxvk262AndroidSetRenderSize;\n"
+        "    Direct3DCreate9On12Ex;\n    dxvkAndroidSetInstanceProcAddr;\n    dxvkAndroidSetWindow;\n    dxvkAndroidGetWindowHandle;\n    dxvkAndroidSetRenderSize;\n"
     )
 
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
-    marker.write_text(f"upstream={PIN}\nandroid_wsi=project adapter\n")
+    marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
     print(f"Verified upstream revision: {revision}")
 
