@@ -78,7 +78,7 @@ final class LogExporter {
             for (String name : new String[] { "game.log", "game-previous.log" }) {
                 File gameLog = new File(appFilesDir, name);
                 if (gameLog.isFile() && gameLog.length() > 0) {
-                    sb.append("\\n=== Native Game Log (").append(name).append(") ===\\n");
+                    sb.append("\n=== Native Game Log (").append(name).append(") ===\n");
                     sb.append(collapseTeardownSpam(readTailBytes(gameLog, EXPORT_AUX_MAX_BYTES)));
                 }
             }
