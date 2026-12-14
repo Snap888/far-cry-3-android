@@ -8,6 +8,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <vector>
@@ -179,21 +180,43 @@ public:
 
   VkResult createSurface(HWND handle, PFN_vkGetInstanceProcAddr getProc,
                          VkInstance instance, VkSurfaceKHR* surface) override {
-    if (!getProc || !surface)
+    std::fprintf(stderr, "[DXVK262-WSI] createSurface begin hwnd=%p getProc=%p instance=%p\n",
+                 reinterpret_cast<void*>(handle), reinterpret_cast<void*>(getProc),
+                 reinterpret_cast<void*>(instance));
+    std::fflush(stderr);
+    if (!getProc || !surface) {
+      std::fprintf(stderr, "[DXVK262-WSI] createSurface invalid arguments\n");
+      std::fflush(stderr);
       return VK_ERROR_INITIALIZATION_FAILED;
+    }
 
     std::lock_guard<std::mutex> lock(g_mutex);
-    if (!validWindowLocked(handle))
+    if (!validWindowLocked(handle)) {
+      std::fprintf(stderr, "[DXVK262-WSI] createSurface invalid window hwnd=%p current=%p window=%p\n",
+                   reinterpret_cast<void*>(handle), reinterpret_cast<void*>(g_windowHandle),
+                   reinterpret_cast<void*>(g_window));
+      std::fflush(stderr);
       return VK_ERROR_SURFACE_LOST_KHR;
+    }
 
     auto createAndroidSurface =
       reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(getProc(instance, "vkCreateAndroidSurfaceKHR"));
-    if (!createAndroidSurface)
+    if (!createAndroidSurface) {
+      std::fprintf(stderr, "[DXVK262-WSI] vkCreateAndroidSurfaceKHR unavailable\n");
+      std::fflush(stderr);
       return VK_ERROR_EXTENSION_NOT_PRESENT;
+    }
 
     VkAndroidSurfaceCreateInfoKHR info{ VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
     info.window = g_window;
-    return createAndroidSurface(instance, &info, nullptr, surface);
+    std::fprintf(stderr, "[DXVK262-WSI] vkCreateAndroidSurfaceKHR begin window=%p size=%ux%u\n",
+                 reinterpret_cast<void*>(g_window), g_screenWidth, g_screenHeight);
+    std::fflush(stderr);
+    VkResult result = createAndroidSurface(instance, &info, nullptr, surface);
+    std::fprintf(stderr, "[DXVK262-WSI] vkCreateAndroidSurfaceKHR end result=%d surface=%p\n",
+                 int(result), surface ? reinterpret_cast<void*>(*surface) : nullptr);
+    std::fflush(stderr);
+    return result;
   }
 };
 
@@ -220,6 +243,8 @@ extern "C" PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr() {
 }
 
 extern "C" void dxvk262AndroidSetWindow(ANativeWindow* window) {
+  std::fprintf(stderr, "[DXVK262-WSI] setWindow window=%p\n", reinterpret_cast<void*>(window));
+  std::fflush(stderr);
   std::lock_guard<std::mutex> lock(dxvk::wsi::g_mutex);
   if (window == dxvk::wsi::g_window)
     return;
