@@ -209,7 +209,15 @@ WsiBootstrap AndroidWSI{ "Android", createAndroidDriver };
 
 } // namespace dxvk::wsi
 
-extern "C" void dxvk262AndroidSetVulkanProcAddr(PFN_vkGetInstanceProcAddr proc) {\n  dxvk::wsi::g_loaderProcAddr.store(proc, std::memory_order_release);\n}\n\nextern "C" PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr() {\n  return dxvk::wsi::g_loaderProcAddr.load(std::memory_order_acquire);\n}\n\nextern "C" void dxvk262AndroidSetWindow(ANativeWindow* window) {
+extern "C" void dxvk262AndroidSetVulkanProcAddr(PFN_vkGetInstanceProcAddr proc) {
+  dxvk::wsi::g_loaderProcAddr.store(proc, std::memory_order_release);
+}
+
+extern "C" PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr() {
+  return dxvk::wsi::g_loaderProcAddr.load(std::memory_order_acquire);
+}
+
+extern "C" void dxvk262AndroidSetWindow(ANativeWindow* window) {
   std::lock_guard<std::mutex> lock(dxvk::wsi::g_mutex);
   if (window == dxvk::wsi::g_window)
     return;
