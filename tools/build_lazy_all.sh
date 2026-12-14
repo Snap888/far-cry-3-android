@@ -18,11 +18,48 @@ step "1/5 clean-tree audit & third-party sources (DXVK + pcrecomp runtime header
 $PY tools/audit_clean_tree.py
 sh tools/fetch_deps.sh
 
-step "2/5 DXVK (Direct3D 9 -> Vulkan) for Android"
+step "2/6 DXVK Native 1.9.2b (existing fallback)"
 $PY gfx/dxvk9/prepare.py third_party/dxvk-native work/dxvk9-source
 $PY gfx/dxvk9/shaders.py work/dxvk9-source
 
-step "3/5 Rust clean-room x86-32 -> ARM64 Cranelift Lazy JIT (libacjit.a)"
+step "3/6 official DXVK 2.6.2 Android WSI adaptation"
+$PY tools/prepare_dxvk262.py third_party/dxvk-2.6.2 work/dxvk262-source
+DXVK262_CROSS="$ROOT/work/dxvk262-android-aarch64.ini"
+cat > "$DXVK262_CROSS" <<EOF
+[binaries]
+c = '$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang'
+cpp = '$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang++'
+ar = '$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar'
+strip = '$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip'
+pkgconfig = '/usr/bin/pkg-config'
+
+[host_machine]
+system = 'android'
+cpu_family = 'aarch64'
+cpu = 'aarch64'
+endian = 'little'
+
+[built-in options]
+c_args = ['-DVK_USE_PLATFORM_ANDROID_KHR']
+cpp_args = ['-DVK_USE_PLATFORM_ANDROID_KHR']
+EOF
+DXVK262_BUILD="$ROOT/work/build-dxvk262-android"
+rm -rf "$DXVK262_BUILD"
+meson setup "$DXVK262_BUILD" "$ROOT/work/dxvk262-source" \
+  --cross-file "$DXVK262_CROSS" --buildtype release \
+  -Denable_dxgi=false -Denable_d3d8=false -Denable_d3d9=true \
+  -Denable_d3d10=false -Denable_d3d11=false \
+  -Dnative_sdl2=disabled -Dnative_sdl3=disabled -Dnative_glfw=disabled
+meson compile -C "$DXVK262_BUILD" -j "$JOBS" dxvk262_d3d9
+DXVK262_SO=$(find "$DXVK262_BUILD" -type f -name 'libdxvk262_d3d9.so' -print -quit)
+test -n "$DXVK262_SO"
+mkdir -p "$ROOT/android/app/src/main/jniLibs/arm64-v8a"
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded \
+  -o "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" "$DXVK262_SO"
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" -h "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" | grep -q 'AArch64'
+"$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D --defined-only "$ROOT/android/app/src/main/jniLibs/arm64-v8a/libdxvk262.so" | grep -q 'Direct3DCreate9'
+
+step "4/6 Rust clean-room x86-32 -> ARM64 Cranelift Lazy JIT (libacjit.a)"
 export CARGO_HOME="${CARGO_HOME:-$ROOT/work/cargo}"
 export CARGO_TARGET_DIR="$ROOT/work/jit-target"
 export CC_aarch64_linux_android="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android29-clang"
@@ -31,7 +68,7 @@ export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$CC_aarch64_linux_android"
 (cd "$ROOT/jit" && cargo build --release --target aarch64-linux-android --lib)
 JIT_LIB="$CARGO_TARGET_DIR/aarch64-linux-android/release/libacjit.a"
 
-step "4/5 compiling clean-room libfc3recomp.so (AC_LAZY_JIT=ON, zero generated C)"
+step "5/6 compiling clean-room libfc3recomp.so (AC_LAZY_JIT=ON, zero generated C)"
 BD="$ROOT/work/build-android-lazy"
 $CMAKE -S "$ROOT/android/native" -B "$BD" -G Ninja \
   -DCMAKE_MAKE_PROGRAM="$NINJA" \
@@ -63,7 +100,7 @@ if [ -f "$ROOT/third_party/turnip/libvulkan_turnip.so" ]; then
 fi
 ls -lh "$ROOT/android/app/src/main/jniLibs/arm64-v8a/"
 
-step "5/5 APK + SHA-256"
+step "6/6 APK + SHA-256"
 echo "sdk.dir=$SDK" > android/local.properties
 export GRADLE_USER_HOME="$ROOT/work/gradle" ANDROID_USER_HOME="$ROOT/work/android-user"
 rm -rf android/app/build/outputs/apk android/app/build/intermediates/apk android/app/build/intermediates/incremental/packageDebug
