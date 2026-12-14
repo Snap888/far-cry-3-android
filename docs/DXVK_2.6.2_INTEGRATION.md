@@ -23,7 +23,7 @@ Target branch: `DXVK_2.6.2` (created from `mod_2`).
 
 The existing Build mod test APK workflow now also runs for pushes to this branch. It fetches and verifies the official DXVK 2.6.2 source alongside the existing Android-native 1.9.2b source. The current APK target still links 1.9.2b only; the second backend is not yet packaged or selectable.
 
-The final test build must package both ARM64 runtime variants and verify their ELF dependencies, JNI exports, APK contents, signature/alignment, and startup selection. Device validation will compare startup, first frame, rendering correctness, texture formats, FPS/frame time, Vulkan driver, and crash logs between the two versions.
+CI baseline (run 496, commit `623554a`): the ARM64 Lazy JIT APK build and artifact upload both completed successfully. Artifact: `far-cry-3-android-mod-test-496` (4,334,848 bytes; SHA-256 `68c0792be34d5a032bc1c167777b3a1f06b19edb21e20c91ed25310da0ce2316`). This is a baseline APK from the current branch and still contains only the existing 1.9.2b backend; it is not a 2.6.2 test build. The final test build must package both ARM64 runtime variants and verify their ELF dependencies, JNI exports, APK contents, signature/alignment, and startup selection. Device validation will compare startup, first frame, rendering correctness, texture formats, FPS/frame time, Vulkan driver, and crash logs between the two versions.
 
 ## Compatibility audit (upstream v2.6.2)
 
@@ -35,3 +35,10 @@ The upstream tag is signed and resolves to commit `9d6f54a1ade20d1d27dd421024717
 - Therefore the current static `ac_dxvk9` target cannot be switched to upstream 2.6.2 by changing only a source path. The 2.6.2 WSI and Vulkan-loader adaptation must be implemented and built as a separate shared backend before exposing a working launcher selector. A UI-only selector would be misleading and is intentionally not shipped.
 
 Next implementation boundary: build an isolated `libdxvk262.so` with a 2.6.2-specific Android WSI and injected Vulkan loader, then route D3D9 creation and window lifecycle to the selected backend. Keep 1.9.2b statically linked as the fallback.
+
+
+## ABI delta found during WSI port review
+
+The v2.6.2 WSI headers are not source-compatible with the existing adapter even beyond the missing Android implementation. The current adapter's `setWindowMode` takes a `const WsiMode*`, while v2.6.2 requires `const WsiMode&`; `leaveFullscreenMode` must accept the additional `restoreCoordinates` argument; `restoreDisplayMode` no longer accepts a monitor; and the new monitor API includes adapter-LUID enumeration and EDID retrieval. Window operations also use the v2.6.2 `createSurface(HWND, PFN_vkGetInstanceProcAddr, VkInstance, VkSurfaceKHR*)` signature rather than the older `Rc<vk::InstanceFn>` form. The Android port must implement these exact contracts (including stable surface/window lifetime and monitor defaults), not just rename includes.
+
+The Vulkan loader has a supported injection seam already: `vk::LibraryLoader(PFN_vkGetInstanceProcAddr)` and `vk::LibraryFn(PFN_vkGetInstanceProcAddr)`. This can accept the launcher's selected loader entry point, so the 2.6.2 port should inject the existing driver-loader pointer instead of patching `LoadLibraryA` or linking another global Vulkan loader. The remaining integration work is to route the runtime's D3D9 factory to the isolated backend and ensure the Android platform extension advertises `VK_KHR_android_surface`.
