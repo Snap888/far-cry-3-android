@@ -485,6 +485,16 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
             D3DPRESENT_PARAMETERS parameters{};parameters.BackBufferWidth=p[0];parameters.BackBufferHeight=p[1];parameters.BackBufferFormat=static_cast<D3DFORMAT>(p[2]);parameters.BackBufferCount=hostBackBufferCount(p[3]);
             parameters.MultiSampleType=static_cast<D3DMULTISAMPLE_TYPE>(p[4]);parameters.MultiSampleQuality=p[5];parameters.SwapEffect=static_cast<D3DSWAPEFFECT>(p[6]);parameters.hDeviceWindow=window;
             parameters.Windowed=p[8];parameters.EnableAutoDepthStencil=p[9];parameters.AutoDepthStencilFormat=static_cast<D3DFORMAT>(p[10]);parameters.Flags=p[11];parameters.FullScreen_RefreshRateInHz=p[12];parameters.PresentationInterval=hostPresentInterval();
+            NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","CreateDevice backend=%s hwnd=%p adapter=%u type=%u behavior=%08x backbuffer=%ux%u format=%u count=%u msaa=%u swap=%u windowed=%u depth=%u interval=%u",
+#ifdef __ANDROID__
+                dxvk262Selected()?"2.6.2":"1.9.2b",
+#else
+                "1.9.2b",
+#endif
+                reinterpret_cast<void*>(window),args[1],args[2],args[4],parameters.BackBufferWidth,parameters.BackBufferHeight,
+                unsigned(parameters.BackBufferFormat),parameters.BackBufferCount,unsigned(parameters.MultiSampleType),
+                unsigned(parameters.SwapEffect),unsigned(parameters.Windowed),unsigned(parameters.AutoDepthStencilFormat),
+                unsigned(parameters.PresentationInterval));
             IDirect3DDevice9* device=nullptr;HRESULT status=d3d->CreateDevice(args[1],static_cast<D3DDEVTYPE>(args[2]),window,args[4],&parameters,&device);
             NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","D3D9 backbuffer %ux%u CreateDevice result=%08x",parameters.BackBufferWidth,parameters.BackBufferHeight,uint32_t(status));
             // Without a device the game carries on and faults later in its own
