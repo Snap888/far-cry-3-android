@@ -71,3 +71,14 @@ The shared source revision passed DXVK-Android native CI run [#42](https://githu
 - Source: `android/native/wsi_android.cpp` and `android/native/wsi_android.h`
 - Exported bridge: `dxvkAndroidSetInstanceProcAddr`, `dxvkAndroidGetInstanceProcAddr`, `dxvkAndroidSetWindow`, `dxvkAndroidGetWindowHandle`, `dxvkAndroidSetRenderSize`
 - The shared WSI is compiled into the isolated 2.6.2 library. The legacy 1.9.2b implementation is unchanged.
+
+
+## Offline diagnostics capture (no ADB required)
+
+Before starting the game, the launcher starts a bounded background logcat capture into the app's external-files user directory:
+
+- `user/dxvk-wsi.log`: `DXVK-Android-WSI`, `D3D9` and `FC3Recomp` tags, including surface creation, loader handoff and Present begin/end traces.
+- `user/dxvk-wsi-previous.log`: previous capture after the active file reaches the 4 MiB rotation threshold.
+- The export report also includes the native game process logs (`files/game.log` and `files/game-previous.log`), `fc3recomp.log`, `stderr.log`, crash/stopdump files and a recent logcat snapshot.
+
+No USB debugging, computer or ADB connection is needed. After a freeze and device reboot, launch FC3Recomp again, open the launcher diagnostics and use **Export log**. In the Android document picker, save the generated `farcry3-log-*.txt` report to Downloads and share that single file. The capture is started before `nativeStart` so the first Vulkan/WSI messages are retained. This is diagnostic logging only; it does not itself resolve a driver hang.
