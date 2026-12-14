@@ -13,7 +13,7 @@ clone_tag dxvk-native      https://github.com/Joshua-Ashton/dxvk-native.git nati
 # Official DXVK 2.6.2 source is fetched side-by-side; do not replace the tested 1.9.2b tree.
 clone_tag dxvk-2.6.2       https://github.com/doitsujin/dxvk.git v2.6.2             # 9d6f54a1, signed upstream tag
 # Shared Android WSI/loader bridge: pin the exact reviewed DXVK-Android revision.
-DXVK_ANDROID_PIN=b7d256744e75eba48c05666eb5cf4c5e2960bb4c
+DXVK_ANDROID_PIN=5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71
 if [ ! -d third_party/dxvk-android/.git ]; then
   git clone -q https://github.com/Snap888/DXVK-Android.git third_party/dxvk-android
 fi
