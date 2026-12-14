@@ -33,7 +33,7 @@ These contain backend-specific logs, default configuration and pipeline cache. L
 The Lazy JIT build then:
 1. Configures a Meson cross-build for Android ARM64 / API 29 using the NDK.
 2. Builds the D3D9-only target `dxvk262_d3d9`.
-3. Strips and validates the ARM64 shared library and `Direct3DCreate9` export.
+3. Strips and validates the ARM64 shared library, `Direct3DCreate9`, and all five shared Android WSI/loader exports (`dxvkAndroidSetInstanceProcAddr`, `dxvkAndroidGetInstanceProcAddr`, `dxvkAndroidSetWindow`, `dxvkAndroidGetWindowHandle`, `dxvkAndroidSetRenderSize`).
 4. Builds `libfc3recomp.so` with the existing runtime.
 5. Packages both libraries in the APK, checks both exact JNI paths, and validates 16 KB zip alignment.
 
@@ -63,6 +63,8 @@ Keep 1.9.2b selected unless 2.6.2 passes device testing. The 2.6.2 option is exp
 
 
 ## Shared WSI provenance
+
+The shared source revision passed DXVK-Android native CI run [#42](https://github.com/Snap888/DXVK-Android/actions/runs/49349940390): ARM64 static SDK build, package validation, CMake consumer link, and four WSI contract tests. Runtime validation on a physical device remains pending.
 
 - Repository: `https://github.com/Snap888/DXVK-Android`
 - Pinned source revision: `5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71`
