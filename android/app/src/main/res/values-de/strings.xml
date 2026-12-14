@@ -101,4 +101,6 @@
     <string name="overlay_exit_confirm_message">Spiel und App werden geschlossen. Fortfahren?</string>
     <string name="overlay_exit_cancel">Abbrechen</string>
     <string name="overlay_exit_confirm">Beenden</string>
+    <string name="set_dxvk">DXVK-Backend</string>
+    <string name="set_dxvk_vals">DXVK 1.9.2b (stabil)|DXVK 2.6.2 (experimentell)</string>
 </resources>
