@@ -103,4 +103,6 @@
     <string name="overlay_exit_confirm_message">The game and app will close. Continue?</string>
     <string name="overlay_exit_cancel">Cancel</string>
     <string name="overlay_exit_confirm">Exit</string>
+    <string name="set_dxvk">DXVK backend</string>
+    <string name="set_dxvk_vals">DXVK 1.9.2b (stable)|DXVK 2.6.2 (experimental)</string>
 </resources>
