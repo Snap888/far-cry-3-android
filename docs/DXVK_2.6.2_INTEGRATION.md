@@ -24,3 +24,14 @@ Target branch: `DXVK_2.6.2` (created from `mod_2`).
 The existing Build mod test APK workflow now also runs for pushes to this branch. It fetches and verifies the official DXVK 2.6.2 source alongside the existing Android-native 1.9.2b source. The current APK target still links 1.9.2b only; the second backend is not yet packaged or selectable.
 
 The final test build must package both ARM64 runtime variants and verify their ELF dependencies, JNI exports, APK contents, signature/alignment, and startup selection. Device validation will compare startup, first frame, rendering correctness, texture formats, FPS/frame time, Vulkan driver, and crash logs between the two versions.
+
+## Compatibility audit (upstream v2.6.2)
+
+The upstream tag is signed and resolves to commit `9d6f54a1ade20d1d27dd421024717a636f3d8c68`. Its D3D9 entry point remains `Direct3DCreate9`, but its build system and platform layer differ from the existing Android-native 1.9.2b port:
+
+- Upstream v2.6.2 uses Meson source manifests (`src/d3d9/meson.build`, `src/vulkan/meson.build`, `src/wsi/meson.build`), not the existing CMake source globs.
+- Upstream's WSI manifest has Win32, SDL2/3 and GLFW implementations; it does not provide the Android WSI implementation used by this port. `gfx/dxvk9/android_wsi.cpp` is written against the older DXVK WSI interfaces and cannot simply be compiled against 2.6.2.
+- Upstream `LibraryLoader` resolves `libvulkan.so` through `LoadLibraryA`; the current custom/Turnip injection hook in this port must be adapted to the 2.6.2 loader API.
+- Therefore the current static `ac_dxvk9` target cannot be switched to upstream 2.6.2 by changing only a source path. The 2.6.2 WSI and Vulkan-loader adaptation must be implemented and built as a separate shared backend before exposing a working launcher selector. A UI-only selector would be misleading and is intentionally not shipped.
+
+Next implementation boundary: build an isolated `libdxvk262.so` with a 2.6.2-specific Android WSI and injected Vulkan loader, then route D3D9 creation and window lifecycle to the selected backend. Keep 1.9.2b statically linked as the fallback.
