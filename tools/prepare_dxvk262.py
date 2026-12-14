@@ -43,7 +43,7 @@ def main() -> None:
     replace_once(
         meson_root,
         "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n)",
-        "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n  required: platform != 'android',\n)"
+        "if platform == 'android'\n  dep_displayinfo = declare_dependency()\nelse\n  dep_displayinfo = dependency(\n    'libdisplay-info',\n    version: ['>= 0.0.0', '< 0.2.0'],\n    fallback: ['libdisplay-info', 'di_dep'],\n    default_options: ['default_library=static'],\n  )\nendif"
     )
     replace_once(
         meson_root,
@@ -55,7 +55,7 @@ def main() -> None:
     replace_once(
         wsi_manifest,
         "wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',",
-        "if platform == 'android'\n  wsi_src = [\n    'wsi_edid.cpp',\n    'wsi_platform.cpp',\n    'android/wsi_android.cpp',\n  ]\n  wsi_deps = []\nelse\n  wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',"
+        "if platform == 'android'\n  wsi_src = [\n    'wsi_platform.cpp',\n    'android/wsi_android.cpp',\n  ]\n  wsi_deps = []\nelse\n  wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',"
     )
     replace_once(
         wsi_manifest,
@@ -75,6 +75,13 @@ def main() -> None:
         "#if defined(DXVK_WSI_GLFW)\n  extern WsiBootstrap GlfwWSI;\n#endif",
         "#if defined(DXVK_WSI_GLFW)\n  extern WsiBootstrap GlfwWSI;\n#endif\n#if defined(DXVK_WSI_ANDROID)\n  extern WsiBootstrap AndroidWSI;\n#endif"
     )
+    vulkan_loader_h = output / "src/vulkan/vulkan_loader.h"
+    replace_once(
+        vulkan_loader_h,
+        "#define VK_USE_PLATFORM_WIN32_KHR 1\n#include <vulkan/vulkan.h>",
+        "#if !defined(__ANDROID__)\n#define VK_USE_PLATFORM_WIN32_KHR 1\n#endif\n#include <vulkan/vulkan.h>"
+    )
+
     platform_cpp = output / "src/wsi/wsi_platform.cpp"
     replace_once(
         platform_cpp,
