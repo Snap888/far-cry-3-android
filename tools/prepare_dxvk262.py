@@ -42,51 +42,51 @@ def main() -> None:
     meson_root = output / "meson.build"
     replace_once(
         meson_root,
-        "dep_displayinfo = dependency(\\n  'libdisplay-info',\\n  version: ['>= 0.0.0', '< 0.2.0'],\\n  fallback: ['libdisplay-info', 'di_dep'],\\n  default_options: ['default_library=static'],\\n)",
-        "dep_displayinfo = dependency(\\n  'libdisplay-info',\\n  version: ['>= 0.0.0', '< 0.2.0'],\\n  fallback: ['libdisplay-info', 'di_dep'],\\n  default_options: ['default_library=static'],\\n  required: platform != 'android',\\n)"
+        "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n)",
+        "dep_displayinfo = dependency(\n  'libdisplay-info',\n  version: ['>= 0.0.0', '< 0.2.0'],\n  fallback: ['libdisplay-info', 'di_dep'],\n  default_options: ['default_library=static'],\n  required: platform != 'android',\n)"
     )
     replace_once(
         meson_root,
-        "  lib_sdl3 = dependency('sdl3', required: get_option('native_sdl3'))\\n  lib_sdl2 = dependency('sdl2', required: get_option('native_sdl2'))\\n  lib_glfw = dependency('glfw', required: get_option('native_glfw'))\\n  if lib_sdl3.found()\\n    compiler_args += ['-DDXVK_WSI_SDL3']\\n  endif\\n  if lib_sdl2.found()\\n    compiler_args += ['-DDXVK_WSI_SDL2']\\n  endif\\n  if lib_glfw.found()\\n    compiler_args += ['-DDXVK_WSI_GLFW']\\n  endif\\n  if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())\\n    error('SDL3, SDL2, or GLFW are required to build dxvk-native')\\n  endif\\n  \\n  dxvk_name_prefix = 'dxvk_'\\n  dxvk_pkg_prefix = 'dxvk-'",
-        "  if platform == 'android'\\n    compiler_args += ['-DDXVK_WSI_ANDROID']\\n    dxvk_name_prefix = 'dxvk262_'\\n    dxvk_pkg_prefix = 'dxvk262-'\\n  else\\n    lib_sdl3 = dependency('sdl3', required: get_option('native_sdl3'))\\n    lib_sdl2 = dependency('sdl2', required: get_option('native_sdl2'))\\n    lib_glfw = dependency('glfw', required: get_option('native_glfw'))\\n    if lib_sdl3.found()\\n      compiler_args += ['-DDXVK_WSI_SDL3']\\n    endif\\n    if lib_sdl2.found()\\n      compiler_args += ['-DDXVK_WSI_SDL2']\\n    endif\\n    if lib_glfw.found()\\n      compiler_args += ['-DDXVK_WSI_GLFW']\\n    endif\\n    if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())\\n      error('SDL3, SDL2, or GLFW are required to build dxvk-native')\\n    endif\\n    dxvk_name_prefix = 'dxvk_'\\n    dxvk_pkg_prefix = 'dxvk-'\\n  endif"
+        "  lib_sdl3 = dependency('sdl3', required: get_option('native_sdl3'))\n  lib_sdl2 = dependency('sdl2', required: get_option('native_sdl2'))\n  lib_glfw = dependency('glfw', required: get_option('native_glfw'))\n  if lib_sdl3.found()\n    compiler_args += ['-DDXVK_WSI_SDL3']\n  endif\n  if lib_sdl2.found()\n    compiler_args += ['-DDXVK_WSI_SDL2']\n  endif\n  if lib_glfw.found()\n    compiler_args += ['-DDXVK_WSI_GLFW']\n  endif\n  if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())\n    error('SDL3, SDL2, or GLFW are required to build dxvk-native')\n  endif\n  \n  dxvk_name_prefix = 'dxvk_'\n  dxvk_pkg_prefix = 'dxvk-'",
+        "  if platform == 'android'\n    compiler_args += ['-DDXVK_WSI_ANDROID']\n    dxvk_name_prefix = 'dxvk262_'\n    dxvk_pkg_prefix = 'dxvk262-'\n  else\n    lib_sdl3 = dependency('sdl3', required: get_option('native_sdl3'))\n    lib_sdl2 = dependency('sdl2', required: get_option('native_sdl2'))\n    lib_glfw = dependency('glfw', required: get_option('native_glfw'))\n    if lib_sdl3.found()\n      compiler_args += ['-DDXVK_WSI_SDL3']\n    endif\n    if lib_sdl2.found()\n      compiler_args += ['-DDXVK_WSI_SDL2']\n    endif\n    if lib_glfw.found()\n      compiler_args += ['-DDXVK_WSI_GLFW']\n    endif\n    if (not lib_sdl3.found() and not lib_sdl2.found() and not lib_glfw.found())\n      error('SDL3, SDL2, or GLFW are required to build dxvk-native')\n    endif\n    dxvk_name_prefix = 'dxvk_'\n    dxvk_pkg_prefix = 'dxvk-'\n  endif"
     )
 
     wsi_manifest = output / "src/wsi/meson.build"
     replace_once(
         wsi_manifest,
-        "wsi_src = [\\n  'wsi_edid.cpp',\\n  'wsi_platform.cpp',",
-        "if platform == 'android'\\n  wsi_src = [\\n    'wsi_edid.cpp',\\n    'wsi_platform.cpp',\\n    'android/wsi_android.cpp',\\n  ]\\n  wsi_deps = []\\nelse\\n  wsi_src = [\\n  'wsi_edid.cpp',\\n  'wsi_platform.cpp',"
+        "wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',",
+        "if platform == 'android'\n  wsi_src = [\n    'wsi_edid.cpp',\n    'wsi_platform.cpp',\n    'android/wsi_android.cpp',\n  ]\n  wsi_deps = []\nelse\n  wsi_src = [\n  'wsi_edid.cpp',\n  'wsi_platform.cpp',"
     )
     replace_once(
         wsi_manifest,
-        "wsi_deps = [ dep_displayinfo ]\\n\\nif platform == 'windows'",
-        "wsi_deps = [ dep_displayinfo ]\\n\\nif platform == 'windows'"
+        "wsi_deps = [ dep_displayinfo ]\n\nif platform == 'windows'",
+        "wsi_deps = [ dep_displayinfo ]\n\nif platform == 'windows'"
     )
     # Close the desktop-only source/dependency branch before the target declarations.
     replace_once(
         wsi_manifest,
-        "endif\\n\\nwsi_lib = static_library('wsi', wsi_src,",
-        "endif\\nendif # platform != android\\n\\nwsi_lib = static_library('wsi', wsi_src,"
+        "endif\n\nwsi_lib = static_library('wsi', wsi_src,",
+        "endif\nendif # platform != android\n\nwsi_lib = static_library('wsi', wsi_src,"
     )
 
     platform_h = output / "src/wsi/wsi_platform.h"
     replace_once(
         platform_h,
-        "#if defined(DXVK_WSI_GLFW)\\n  extern WsiBootstrap GlfwWSI;\\n#endif",
-        "#if defined(DXVK_WSI_GLFW)\\n  extern WsiBootstrap GlfwWSI;\\n#endif\\n#if defined(DXVK_WSI_ANDROID)\\n  extern WsiBootstrap AndroidWSI;\\n#endif"
+        "#if defined(DXVK_WSI_GLFW)\n  extern WsiBootstrap GlfwWSI;\n#endif",
+        "#if defined(DXVK_WSI_GLFW)\n  extern WsiBootstrap GlfwWSI;\n#endif\n#if defined(DXVK_WSI_ANDROID)\n  extern WsiBootstrap AndroidWSI;\n#endif"
     )
     platform_cpp = output / "src/wsi/wsi_platform.cpp"
     replace_once(
         platform_cpp,
-        "#if defined(DXVK_WSI_GLFW)\\n    &GlfwWSI,\\n#endif",
-        "#if defined(DXVK_WSI_GLFW)\\n    &GlfwWSI,\\n#endif\\n#if defined(DXVK_WSI_ANDROID)\\n    &AndroidWSI,\\n#endif"
+        "#if defined(DXVK_WSI_GLFW)\n    &GlfwWSI,\n#endif",
+        "#if defined(DXVK_WSI_GLFW)\n    &GlfwWSI,\n#endif\n#if defined(DXVK_WSI_ANDROID)\n    &AndroidWSI,\n#endif"
     )
 
     instance_cpp = output / "src/dxvk/dxvk_instance.cpp"
     replace_once(
         instance_cpp,
-        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\\n    m_vkl = args.loaderProc\\n      ? new vk::LibraryFn(args.loaderProc)\\n      : new vk::LibraryFn();\\n  }",
-        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\\n    auto loaderProc = args.loaderProc;\\n#ifdef DXVK_WSI_ANDROID\\n    if (!loaderProc) {\\n      extern PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr();\\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\\n    }\\n#endif\\n    m_vkl = loaderProc\\n      ? new vk::LibraryFn(loaderProc)\\n      : new vk::LibraryFn();\\n  }"
+        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc)\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }",
+        "  void DxvkInstance::createLibraryLoader(const DxvkInstanceImportInfo& args) {\n    auto loaderProc = args.loaderProc;\n#ifdef DXVK_WSI_ANDROID\n    if (!loaderProc) {\n      extern PFN_vkGetInstanceProcAddr dxvk262AndroidGetVulkanProcAddr();\n      loaderProc = dxvk262AndroidGetVulkanProcAddr();\n    }\n#endif\n    m_vkl = loaderProc\n      ? new vk::LibraryFn(loaderProc)\n      : new vk::LibraryFn();\n  }"
     )
 
     android_wsi = output / "src/wsi/android/wsi_android.cpp"
@@ -94,7 +94,7 @@ def main() -> None:
     shutil.copy2(ADAPTER, android_wsi)
 
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
-    marker.write_text(f"upstream={PIN}\\nandroid_wsi=project adapter\\n")
+    marker.write_text(f"upstream={PIN}\nandroid_wsi=project adapter\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
     print(f"Verified upstream revision: {revision}")
 
