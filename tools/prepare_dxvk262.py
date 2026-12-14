@@ -82,6 +82,21 @@ def main() -> None:
         "#if !defined(__ANDROID__)\n#define VK_USE_PLATFORM_WIN32_KHR 1\n#endif\n#include <vulkan/vulkan.h>"
     )
 
+    # Android surface lifecycle calls live in libandroid; DXVK's Unix loader
+    # compatibility layer also uses dlopen/dlsym from libdl.
+    replace_once(
+        wsi_manifest,
+        "  wsi_deps = [ dep_displayinfo ]",
+        "  wsi_deps = [ dep_displayinfo, cpp.find_library('android') ]"
+    )
+
+    dxvk_manifest = output / "src/dxvk/meson.build"
+    replace_once(
+        dxvk_manifest,
+        "if platform == 'linux'\n  dxvk_extra_deps += [ cpp.find_library('dl', required: false) ]\nendif",
+        "if platform == 'linux' or platform == 'android'\n  dxvk_extra_deps += [ cpp.find_library('dl', required: false) ]\nendif"
+    )
+
     platform_cpp = output / "src/wsi/wsi_platform.cpp"
     replace_once(
         platform_cpp,
