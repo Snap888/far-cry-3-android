@@ -101,4 +101,6 @@
     <string name="overlay_exit_confirm_message">Il gioco e l’app verranno chiusi. Continuare?</string>
     <string name="overlay_exit_cancel">Annulla</string>
     <string name="overlay_exit_confirm">Esci</string>
+    <string name="set_dxvk">Backend DXVK</string>
+    <string name="set_dxvk_vals">DXVK 1.9.2b (stabile)|DXVK 2.6.2 (sperimentale)</string>
 </resources>
