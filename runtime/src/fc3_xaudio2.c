@@ -84,6 +84,7 @@ static int g_eng_cb_n;
 static volatile int g_xa_running;
 static int g_xa_worker_started;
 static uint32_t g_xa_destroyed_cnt;
+static uint64_t g_xa_submit_total, g_xa_start_total, g_xa_callback_total;
 
 typedef struct { uint32_t cb, ctx; int slot; } xa_ev_cb_t;
 #define XA_MAX_FLUSH_CBS 1024
@@ -365,9 +366,9 @@ static void *xa_worker_main(void *arg) {
 
         /* Fire pass-start callbacks so DARE/Wwise can submit PCM buffers for this quantum. */
         for (int i = 0; i < n_eng; i++)
-            if (xa_eng_cb_alive(pass_eng[i])) xa_call_cb1(pass_eng[i], 0);
+            if (xa_eng_cb_alive(pass_eng[i])) { pthread_mutex_lock(&g_xamu); g_xa_callback_total++; pthread_mutex_unlock(&g_xamu); xa_call_cb1(pass_eng[i], 0); }
         for (int i = 0; i < n_pv; i++)
-            if (xa_voice_cb_alive(pass_vcb[i])) xa_call_cb2(pass_vcb[i], 0, pass_vreq[i]);
+            if (xa_voice_cb_alive(pass_vcb[i])) { pthread_mutex_lock(&g_xamu); g_xa_callback_total++; pthread_mutex_unlock(&g_xamu); xa_call_cb2(pass_vcb[i], 0, pass_vreq[i]); }
 
         /* Fire OnBufferStart BEFORE mixing frame 0 so DARE captures start_samples == exact
          * buffer start (0) rather than 170 samples late after quantum 0. */
@@ -536,6 +537,24 @@ static void *xa_worker_main(void *arg) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         double dt = (double)(now.tv_sec - last_log.tv_sec) + (double)(now.tv_nsec - last_log.tv_nsec) * 1e-9;
+        if (dt >= 3.0) {
+            pthread_mutex_lock(&g_xamu);
+            int used_v = 0, source_v = 0, playing_v = 0, queued_v = 0;
+            for (int vi = 0; vi < XA_MAX_VOICES; vi++) {
+                xa_voice_t *v = &g_voices[vi];
+                if (!v->used) continue;
+                used_v++;
+                if (v->kind == 1) { source_v++; if (v->playing) playing_v++; queued_v += v->qn; }
+            }
+            uint32_t eng_v = (uint32_t)g_eng_cb_n;
+            uint32_t master_v = g_master_obj;
+            uint64_t submits_v = g_xa_submit_total, starts_v = g_xa_start_total, callbacks_v = g_xa_callback_total;
+            pthread_mutex_unlock(&g_xamu);
+            TM_INFO("[xaudio2] init-trace running=%d worker=1 voices=%d source=%d playing=%d queued=%d engine-cb=%u master=%08X submit=%llu start=%llu callbacks=%llu",
+                    (int)g_xa_running, used_v, source_v, playing_v, queued_v, eng_v, master_v,
+                    (unsigned long long)submits_v, (unsigned long long)starts_v, (unsigned long long)callbacks_v);
+            last_log = now;
+        }
         if (dt >= 10.0) {
             pthread_mutex_lock(&g_ring_mu);
             uint32_t qnow = g_ring_w - g_ring_r, qmin = g_ring_qmin, qmax = g_ring_qmax, ur = g_ring_underruns;
@@ -564,9 +583,10 @@ static void xa_ensure_worker(void) {
     ac_dsound_ensure_started();
     pthread_mutex_lock(&g_xamu);
     if (!g_xa_worker_started) {
-        g_xa_worker_started = 1;
         pthread_t th;
-        if (pthread_create(&th, NULL, xa_worker_main, NULL) == 0) pthread_detach(th);
+        int rc = pthread_create(&th, NULL, xa_worker_main, NULL);
+        if (rc == 0) { g_xa_worker_started = 1; pthread_detach(th); }
+        else TM_ERR("[xaudio2] worker pthread_create failed: %d", rc);
     }
     pthread_mutex_unlock(&g_xamu);
 }
@@ -743,8 +763,11 @@ static void xv_DestroyVoice(void) {
 static void xsv_Start(void) {
     xa_voice_t *v = voice_of(ARG(0));
     pthread_mutex_lock(&g_xamu);
-    if (v) v->playing = 1;
+    if (v) { v->playing = 1; g_xa_start_total++; }
+    uint32_t qn = v ? (uint32_t)v->qn : 0;
     pthread_mutex_unlock(&g_xamu);
+    static int start_log = 0;
+    if (start_log++ < 32) TM_INFO("[xaudio2] SourceVoice::Start voice=%08X valid=%d queued=%u", ARG(0), v != NULL, qn);
     RET(0, 3);
 }
 static void xsv_Stop(void) {
@@ -777,8 +800,9 @@ static void xsv_SubmitSourceBuffer(void) {
         b->started    = 0;
         if (v->qn == 0) { v->cur_pos = (double)b->play_begin; v->loops_left = b->loop_count; }
         v->qn++;
+        g_xa_submit_total++;
         static int sb_log = 0;
-        if (sb_log++ < 12)
+        if (sb_log++ < 32)
             TM_INFO("[xaudio2] SubmitSourceBuffer(v=%08X bytes=%u flags=%#x play=%u+%u loop=%u+%u x%u ctx=%08X)",
                     ARG(0), b->bytes, b->flags, b->play_begin, b->play_len,
                     b->loop_begin, b->loop_len, b->loop_count, b->context);
