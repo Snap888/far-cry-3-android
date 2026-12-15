@@ -63,7 +63,8 @@ static void shim_WriteConsoleW(void) { if (ARG(3)) wr32(ARG(3), ARG(2)); RET(1, 
 static void shim_GetConsoleCP(void) { RET(65001, 0); }
 static void shim_GetConsoleOutputCP(void) { RET(65001, 0); }
 static void shim_GetStringTypeA(void) { RET(0, 5); }
-static void shim_RegisterClassW(void) { RET(0xC001u, 1); }
+uint32_t tm_user32_register_class_w(uint32_t c);
+static void shim_RegisterClassW(void) { RET(tm_user32_register_class_w(ARG(0)), 1); }
 static void shim_UnregisterClassW(void) { RET(1, 2); }
 static void shim_LoadStringA(void) { if (ARG(2) && ARG(3)) wr8(ARG(2), 0); RET(0, 4); }
 static void shim_ChoosePixelFormat(void) { RET(1, 2); }
