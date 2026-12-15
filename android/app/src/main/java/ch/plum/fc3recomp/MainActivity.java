@@ -437,7 +437,11 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override public void onWindowFocusChanged(boolean f) { super.onWindowFocusChanged(f); if (f) immersive(); }
 
     // ---- surface -------------------------------------------------------------
-    @Override public void surfaceCreated(SurfaceHolder h) { }
+    @Override public void surfaceCreated(SurfaceHolder h) {
+        Log.i(TAG, "surfaceCreated valid=" + h.getSurface().isValid()
+                + " size=" + gameView.getWidth() + "x" + gameView.getHeight()
+                + " started=" + started + " resumed=" + resumed);
+    }
     /** The frame rate the game is capped to (setting "Bildrate", or TM_MAX_FPS in the "env" extra). */
     int targetFps() {
         String envs = getIntent().getStringExtra("env");
@@ -496,6 +500,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (started && resumed) nativePause(false);
     }
     @Override public void surfaceDestroyed(SurfaceHolder h) {
+        Log.i(TAG, "surfaceDestroyed valid=" + h.getSurface().isValid()
+                + " size=" + gameView.getWidth() + "x" + gameView.getHeight()
+                + " started=" + started + " resumed=" + resumed);
         surfaceReady = false;
         // The game waits at its next frame (see onPause) until a new surface arrives;
         // the swap chain is rebuilt on it. "--ez exit_on_background true" restores the
@@ -508,12 +515,14 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         nativeSetSurface(null);
     }
     @Override protected void onPause() {
+        Log.i(TAG, "activity onPause started=" + started + " surfaceReady=" + surfaceReady);
         resumed = false;
         if (started) nativePause(true);      // returns when no frame is being presented any more
         super.onPause();
     }
     @Override protected void onResume() {
         super.onResume();
+        Log.i(TAG, "activity onResume started=" + started + " surfaceReady=" + surfaceReady);
         resumed = true;
         immersive();
         if (started && surfaceReady) nativePause(false);
