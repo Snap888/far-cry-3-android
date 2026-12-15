@@ -444,8 +444,13 @@ def main() -> None:
         "      }\n"
         "      if (m_specInfo.set<SpecVertexInputScaledMask>(scaledMask))\n"
         "        m_flags.set(D3D9DeviceFlag::DirtySpecializationEntries);\n"
-        "      if (unsupScaled)\n"
-        "        Logger::warn(str::format(\"D3D9: scaled vertex input fallback enabled, mask=\", unsupScaled));\n\n"
+        "      if (unsupScaled) {\n"
+        "        static bool loggedScaledFallback = false;\n"
+        "        if (!loggedScaledFallback) {\n"
+        "          Logger::warn(str::format(\"D3D9: scaled vertex input fallback enabled, mask=\", unsupScaled));\n"
+        "          loggedScaledFallback = true;\n"
+        "        }\n"
+        "      }\n\n"
         "      EmitCs(["
     )
     replace_once(
