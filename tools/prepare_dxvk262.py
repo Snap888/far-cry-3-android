@@ -298,6 +298,31 @@ def main() -> None:
         "#endif\n"
     )
 
+    # Android landscape surfaces can report VK_SUBOPTIMAL_KHR persistently while
+    # remaining usable. Treat it as a successful acquire/present; otherwise DXVK
+    # destroys and recreates the swapchain on every frame.
+    presenter_cpp = output / "src/dxvk/dxvk_presenter.cpp"
+    replace_once(
+        presenter_cpp,
+        "    if (m_acquireStatus != VK_SUCCESS && m_swapchain)\n      Logger::info(str::format(\"Presenter: Got \", m_acquireStatus, \", recreating swapchain\"));",
+        "#ifdef DXVK_WSI_ANDROID\n    if (m_acquireStatus != VK_SUCCESS && m_acquireStatus != VK_SUBOPTIMAL_KHR && m_swapchain)\n#else\n    if (m_acquireStatus != VK_SUCCESS && m_swapchain)\n#endif\n      Logger::info(str::format(\"Presenter: Got \", m_acquireStatus, \", recreating swapchain\"));"
+    )
+    replace_once(
+        presenter_cpp,
+        "    if (m_acquireStatus != VK_SUCCESS || !m_swapchain) {",
+        "#ifdef DXVK_WSI_ANDROID\n    if ((m_acquireStatus != VK_SUCCESS && m_acquireStatus != VK_SUBOPTIMAL_KHR) || !m_swapchain) {\n#else\n    if (m_acquireStatus != VK_SUCCESS || !m_swapchain) {\n#endif"
+    )
+    replace_once(
+        presenter_cpp,
+        "    if (status == VK_SUCCESS) {\n      PresenterSync& nextSync = m_semaphores.at(m_frameIndex);",
+        "#ifdef DXVK_WSI_ANDROID\n    if (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR) {\n#else\n    if (status == VK_SUCCESS) {\n#endif\n      PresenterSync& nextSync = m_semaphores.at(m_frameIndex);"
+    )
+    replace_once(
+        presenter_cpp,
+        "    // Recreate the swapchain on the next acquire, even if we get suboptimal.\n    // There is no guarantee that suboptimal state is returned by both functions.\n    std::lock_guard lock(m_surfaceMutex);\n\n    if (status != VK_SUCCESS) {\n      Logger::info(str::format(\"Presenter: Got \", status, \", recreating swapchain\"));\n\n      m_dirtySwapchain = true;\n    }",
+        "    // Android landscape surfaces may remain suboptimal without requiring a\n    // swapchain rebuild. Other WSI backends retain the upstream recreation policy.\n    std::lock_guard lock(m_surfaceMutex);\n\n#ifdef DXVK_WSI_ANDROID\n    if (status != VK_SUCCESS && status != VK_SUBOPTIMAL_KHR) {\n#else\n    if (status != VK_SUCCESS) {\n#endif\n      Logger::info(str::format(\"Presenter: Got \", status, \", recreating swapchain\"));\n\n      m_dirtySwapchain = true;\n    }"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
