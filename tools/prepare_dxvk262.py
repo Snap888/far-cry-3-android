@@ -270,8 +270,12 @@ def main() -> None:
             if relative.endswith("meta_copy.cpp")
             else "    rsState.depthClampEnable    = VK_TRUE;\n"
         )
-        replace_once(meta_cpp, old_depth_clamp, "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n")
         if relative.endswith("meta_copy.cpp"):
+            meta_text = meta_cpp.read_text()
+            if meta_text.count(old_depth_clamp) != 2:
+                raise SystemExit(f"DXVK 2.6.2 patch mismatch in {meta_cpp}: expected two depth-clamp states")
+            meta_cpp.write_text(meta_text.replace(old_depth_clamp, "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n"))
+        else:
             replace_once(meta_cpp, old_depth_clamp, "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n")
 
     # DXVK's default native logger writes to stderr. Mirror its messages to
