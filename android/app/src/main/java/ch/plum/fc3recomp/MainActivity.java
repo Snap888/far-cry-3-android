@@ -754,6 +754,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         // the engine only looks for newly connected XInput pads now and then, so a
         // first button press on a "not yet connected" pad would be missed.
         assignPads();
+        // Capture guest CPU registers/call trails when startup stops before the first
+        // Present. The watchdog is intentionally enabled by default for this Android
+        // build; an explicit TM_WATCHDOG value in the launch env still takes precedence.
+        if (!envs.contains(";TM_WATCHDOG=")) nativeSetEnv("TM_WATCHDOG", "20,10");
         // Persist DXVK/Vulkan surface and D3D9 traces continuously so a full device freeze
         // can still be diagnosed after reboot, without requiring ADB.
         if (logcatCapture == null) logcatCapture = new LogcatCapture(user);
