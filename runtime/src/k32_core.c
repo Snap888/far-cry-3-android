@@ -423,6 +423,15 @@ static void fill_sysinfo(uint32_t p) {
  */
 #define GUEST_LOGICAL_PROCESSORS 4u
 #define GUEST_LPI_RECORD_SIZE 24u
+static void shim_GetSystemInfo(void) {
+    fill_sysinfo(ARG(0));
+    RET(0, 1);
+}
+static void shim_GetNativeSystemInfo(void) {
+    /* The guest executable is x86 even when the Android host is ARM64. */
+    fill_sysinfo(ARG(0));
+    RET(0, 1);
+}
 static void shim_GetLogicalProcessorInformation(void) {
     uint32_t buffer = ARG(0), returned = ARG(1);
     const uint32_t required = GUEST_LOGICAL_PROCESSORS * GUEST_LPI_RECORD_SIZE;
