@@ -182,11 +182,16 @@ extern "C" int tm_wsi_pause(int paused, int wait_ms) {
     g_paused = paused != 0;
     g_pause_cv.notify_all();
     if (!g_paused) return 1;
-    // Acknowledgement means no Present call is still using the old swap chain.
-    // On timeout the caller must retain the old ANativeWindow reference.
+    // g_paused is set while holding g_pause_mu. Every future before_present()
+    // must observe it and park before incrementing g_present_active. Therefore
+    // active==0 is already a complete quiescence barrier: requiring
+    // g_present_parked as well incorrectly times out when the render thread is
+    // still doing game/JIT work and has not reached Present yet (or the game has
+    // not produced its first frame). This caused surface detach to retain a
+    // stale ANativeWindow even though no Present was using it.
     const auto timeout = std::chrono::milliseconds(wait_ms > 0 ? wait_ms : 0);
     return g_pause_cv.wait_for(lk, timeout, [] {
-        return g_present_active == 0 && g_present_parked;
+        return g_present_active == 0;
     }) ? 1 : 0;
 }
 
