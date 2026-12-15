@@ -543,7 +543,9 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             for (File root : dirs) {
                 if (root == null) continue;
                 File cand = new File(root, folder);
-                if (GameImporter.installed(cand)) return cand;
+                /* Prefer an existing core install even if it predates the loose-data
+                 * importer fix; the launcher can then repair that same directory. */
+                if (GameImporter.hasCoreFiles(cand)) return cand;
             }
             // 2. Otherwise pick the mounted volume with the most free space for importing (~12.2 GB).
             File best = null; long bestFree = -1;
