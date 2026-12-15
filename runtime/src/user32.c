@@ -287,11 +287,27 @@ static void shim_SetWindowPos(void) {
     RET(1, 7);
 }
 static void put_rect(uint32_t r, int l, int t, int rr, int b) { wr32(r, (uint32_t)l); wr32(r + 4, (uint32_t)t); wr32(r + 8, (uint32_t)rr); wr32(r + 12, (uint32_t)b); }
-static void shim_GetClientRect(void) { tm_window *w = win_get(ARG(0)); if (!w) RET(0, 2); put_rect(ARG(1), 0, 0, w->w, w->h); RET(1, 2); }
+static void shim_GetClientRect(void) {
+    uint32_t hwnd = ARG(0), rect = ARG(1);
+    if (hwnd == 0 || hwnd == 0x10000) {
+        put_rect(rect, 0, 0, g_screen_w > 0 ? g_screen_w : 1920, g_screen_h > 0 ? g_screen_h : 1080);
+        RET(1, 2);
+    }
+    tm_window *w = win_get(hwnd);
+    if (!w) RET(0, 2);
+    put_rect(rect, 0, 0, w->w, w->h);
+    RET(1, 2);
+}
 static void shim_GetWindowRect(void) {
-    tm_window *w = win_get(ARG(0));
-    if (!w) { if (ARG(0) == 0x10000) { put_rect(ARG(1), 0, 0, g_screen_w, g_screen_h); RET(1, 2); } RET(0, 2); }
-    put_rect(ARG(1), w->x, w->y, w->x + w->w, w->y + w->h); RET(1, 2);
+    uint32_t hwnd = ARG(0), rect = ARG(1);
+    if (hwnd == 0 || hwnd == 0x10000) {
+        put_rect(rect, 0, 0, g_screen_w > 0 ? g_screen_w : 1920, g_screen_h > 0 ? g_screen_h : 1080);
+        RET(1, 2);
+    }
+    tm_window *w = win_get(hwnd);
+    if (!w) RET(0, 2);
+    put_rect(rect, w->x, w->y, w->x + w->w, w->y + w->h);
+    RET(1, 2);
 }
 static void shim_SetRect(void) { put_rect(ARG(0), (int)ARG(1), (int)ARG(2), (int)ARG(3), (int)ARG(4)); RET(1, 5); }
 static void shim_GetDesktopWindow(void) { RET(0x10000, 0); }
