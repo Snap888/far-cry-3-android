@@ -470,6 +470,27 @@ def main() -> None:
         "              attrib.offset  = element.Offset;"
     )
 
+    # Keep the surface teardown safe when Android destroys the native window
+    # before the presenter has finished its lifecycle transition.
+    replace_once(
+        presenter_cpp,
+        "    m_vki->vkDestroySurfaceKHR(m_vki->instance(), m_surface, nullptr);",
+        "    if (m_surface != VK_NULL_HANDLE)\n"
+        "      m_vki->vkDestroySurfaceKHR(m_vki->instance(), m_surface, nullptr);"
+    )
+
+    shader_cpp = output / "src/dxvk/dxvk_shader.cpp"
+    replace_once(
+        shader_cpp,
+        "namespace dxvk {\n",
+        "namespace dxvk {\n\n  extern bool g_dxvk262DepthClamp;\n"
+    )
+    replace_once(
+        shader_cpp,
+        "    rsInfo.depthClampEnable   = VK_TRUE;",
+        "    rsInfo.depthClampEnable   = g_dxvk262DepthClamp ? VK_TRUE : VK_FALSE;"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
