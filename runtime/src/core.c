@@ -630,7 +630,7 @@ void tm_machine_lock(void) {
         w->granted = 0; w->next = NULL;
         if (g_mach_tail) g_mach_tail->next = w; else g_mach_head = w;
         g_mach_tail = w;
-        uint64_t t0 = g_diag > 0 ? tm_now_ns() : 0;
+        uint64_t t0 = tm_diag_on() > 0 ? tm_now_ns() : 0;
         while (!w->granted) pthread_cond_wait(&w->cv, &g_mach_mu);
         if (t0) t_diag_ns[0] += tm_now_ns() - t0;
     }
