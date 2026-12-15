@@ -371,8 +371,7 @@ def main() -> None:
     replace_once(
         dxso_cpp,
         "    // Main function of the vertex shader\n    m_vs.functionId = m_module.allocateId();",
-        "    m_vs.inputScaledSpec = m_module.specConst32(m_module.defIntType(32, 0), 0);\n"
-        "    m_module.decorateSpecId(m_vs.inputScaledSpec, D3D9SpecializationInfo::Layout[SpecVertexInputScaledMask].dwordOffset);\n"
+        "    m_vs.inputScaledSpec = m_spec.get(m_module, m_specUbo, SpecVertexInputScaledMask, 0, 32);\n"
         "    m_module.setDebugName(m_vs.inputScaledSpec, \"vs_input_scaled\");\n\n"
         "    // Main function of the vertex shader\n    m_vs.functionId = m_module.allocateId();"
     )
