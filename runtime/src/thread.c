@@ -431,12 +431,40 @@ static void *watchdog_log_main(void *arg) {
                        target_module, target_module ? wait_handle - target_module : 0,
                        rd32(r.esp), rd32(r.esp + 4), rd32(r.esp + 8), rd32(r.esp + 12),
                        rd32(r.esp + 16), rd32(r.esp + 20), rd32(r.esp + 24), rd32(r.esp + 28));
-                if (target_module) {
-                    const uint8_t *bytes = (const uint8_t *)G2H(wait_handle);
-                    char hex[3 * 32 + 1];
+                /*
+                 * FC3.dll+0x5A9374 calls an internal helper at +0x1A with
+                 * (this+0x1F0, -1). The +0x1F0 value is opaque, not a Win32 HANDLE.
+                 * Capture the helper's actual code to identify the blocked path.
+                 */
+                uint32_t call_va = r.func + 0x1Au;
+                uint32_t call_target = 0;
+                if (rd8(call_va) == 0xE8) {
+                    call_target = call_va + 5u + (uint32_t)(int32_t)rd32(call_va + 1u);
+                    uint32_t call_module = tm_loaded_module_for_addr(call_target);
+                    const uint8_t *call_bytes = (const uint8_t *)G2H(call_target);
+                    char call_hex[3 * 96 + 1];
+                    for (unsigned i = 0; i < 96; i++)
+                        snprintf(call_hex + i * 3, sizeof(call_hex) - i * 3, "%02X%s",
+                                 call_bytes[i], i == 95 ? "" : " ");
+                    TM_ERR("WD_FC3_CALL_TARGET tid=%u call=%08X target=%08X module=%s base=%08X rva=%08X this=%08X arg=-1 bytes=%s",
+                           r.tid, call_va, call_target,
+                           call_module ? tm_loaded_module_name(call_module) : "<image-or-thunk>",
+                           call_module, call_module ? call_target - call_module : 0,
+                           r.esi + 0x1F0u, call_hex);
+                } else {
+                    TM_ERR("WD_FC3_CALL_TARGET tid=%u call=%08X opcode=%02X (expected E8)",
+                           r.tid, call_va, rd8(call_va));
+                }
+                uint32_t caller_return = rd32(r.esp);
+                if (caller_return >= 5u) {
+                    uint32_t caller_start = caller_return - 5u;
+                    const uint8_t *caller_bytes = (const uint8_t *)G2H(caller_start);
+                    char caller_hex[3 * 32 + 1];
                     for (unsigned i = 0; i < 32; i++)
-                        snprintf(hex + i * 3, sizeof(hex) - i * 3, "%02X%s", bytes[i], i == 31 ? "" : " ");
-                    TM_ERR("WD_FC3_OBJECT_BYTES tid=%u target=%08X bytes=%s", r.tid, wait_handle, hex);
+                        snprintf(caller_hex + i * 3, sizeof(caller_hex) - i * 3, "%02X%s",
+                                 caller_bytes[i], i == 31 ? "" : " ");
+                    TM_ERR("WD_FC3_CALLER tid=%u return=%08X bytes_at_return_minus_5=%s",
+                           r.tid, caller_return, caller_hex);
                 }
                 uint32_t func_module = tm_loaded_module_for_addr(r.func);
                 if (func_module) {
