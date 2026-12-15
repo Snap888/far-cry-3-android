@@ -104,3 +104,30 @@ Expected runtime evidence on the next test:
 - If the hang persists, the next investigation should follow the caller's
   post-topology path and the unresolved Toolhelp APIs; this shim alone does not
   prove the startup hang is fixed.
+
+## Android surface detach synchronization
+
+The DXVK 1.9.2b device log showed successful D3D9 `Present` calls followed by
+an Android `surfaceDestroyed` handoff (`window=0x0`). The JNI path previously
+released the bridge's `ANativeWindow` reference immediately after requesting a
+pause. The WSI pause flag did not wait for an in-flight `Present`, despite the
+Java lifecycle code relying on that behavior.
+
+The bridge now tracks active `Present` calls. Pausing waits up to 750 ms for
+the active call count to reach zero; the render thread parks at the next
+`Present` boundary while paused. A null-surface handoff repeats this safety
+check. If the wait times out, the JNI layer deliberately retains the previous
+DXVK-owned `ANativeWindow` reference instead of releasing it while the
+swap-chain may still be using it. The next valid surface replaces the retained
+reference.
+
+The Android activity also records `surfaceCreated`, `surfaceChanged`,
+`surfaceDestroyed`, `onPause`, and `onResume` state to the FC3 log. This
+distinguishes a real activity/background transition from an unexpected
+SurfaceView recreation during gameplay.
+
+This is a lifetime/race fix and diagnostic improvement, not yet proof that
+the device-side black screen or hang is resolved. Verify on device with both
+DXVK 1.9.2b and 2.6.2. Expected logs include
+`pause Present-quiesced=1`, `surfaceDestroyed`, and a later
+`surfaceChanged` / `resume Present-quiesced=1` after returning to the app.
