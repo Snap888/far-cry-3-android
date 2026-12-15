@@ -127,21 +127,31 @@ static tm_wclass *cls_find(uint32_t name) {
         "MDICLIENT", "TOOLTIPS_CLASS32", "SysListView32", "SysTreeView32",
         "ComboBoxEx32", "msctls_trackbar32", "msctls_progress32"
     };
+    int is_predefined = 0;
     for (size_t i = 0; i < sizeof builtin_names / sizeof builtin_names[0]; i++) {
-        if (strcasecmp(n, builtin_names[i])) continue;
-        if (g_ncls >= 64) return NULL;
-        tm_wclass *k = &g_cls[g_ncls];
-        memset(k, 0, sizeof *k);
-        snprintf(k->name, sizeof k->name, "%s", builtin_names[i]);
-        k->wndproc = tm_proc_address("user32.dll", "DefWindowProcW");
-        k->atom = 0xC000u + (uint32_t)g_ncls;
-        k->builtin = 1;
-        g_ncls++;
-        TM_INFO("RegisterBuiltinWindowClass(%s, wndproc %08X) -> %04X",
-                k->name, k->wndproc, k->atom);
-        return k;
+        if (!strcasecmp(n, builtin_names[i])) {
+            is_predefined = 1;
+            break;
+        }
     }
-    return NULL;
+
+    /* Gear's SystemDetection also creates private, hidden probe classes which
+     * are not registered by the game. Windows can create these after the
+     * detection DLL has registered them; this runtime does not implement the
+     * full class-registration lifecycle for that helper. Give these probes a
+     * safe DefWindowProc-backed class instead of aborting adapter detection.
+     * Never forward such helper windows to Android's surface callback. */
+    if (g_ncls >= 64) return NULL;
+    tm_wclass *k = &g_cls[g_ncls];
+    memset(k, 0, sizeof *k);
+    snprintf(k->name, sizeof k->name, "%s", n[0] ? n : "__FC3_EMPTY_PROBE__");
+    k->wndproc = tm_proc_address("user32.dll", "DefWindowProcW");
+    k->atom = 0xC000u + (uint32_t)g_ncls;
+    k->builtin = 1;
+    g_ncls++;
+    TM_INFO("RegisterBuiltinWindowClass(%s, predefined=%d, wndproc %08X) -> %04X",
+            k->name, is_predefined, k->wndproc, k->atom);
+    return k;
 }
 
 /* ------------------------------------------------------------ windows */
@@ -154,7 +164,7 @@ static void shim_CreateWindowExW(void) {
         char requested_class[128];
         if (clsname < 0x10000) snprintf(requested_class, sizeof requested_class, "#%u", clsname);
         else tm_w2u(clsname, requested_class, sizeof requested_class);
-        TM_WARN("CreateWindowExW: unknown class '%s'", requested_class);
+        TM_WARN("CreateWindowExW: unresolved class '%s' (value=%08X)", requested_class, clsname);
         tm_set_last_error(1407);
         RET(0, 12);
     }
