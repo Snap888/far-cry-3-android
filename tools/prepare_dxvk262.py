@@ -229,6 +229,12 @@ def main() -> None:
     )
     replace_once(
         fixed_cpp,
+        "    m_module.enableCapability(spv::CapabilityClipDistance);\n",
+        "    if (g_dxvk262ClipDistance)\n"
+        "      m_module.enableCapability(spv::CapabilityClipDistance);\n"
+    )
+    replace_once(
+        fixed_cpp,
         "    if (m_vsKey.Data.Contents.VertexClipping)\n"
         "      emitVsClipping(vtx);\n",
         "    if (m_vsKey.Data.Contents.VertexClipping && g_dxvk262ClipDistance)\n"
