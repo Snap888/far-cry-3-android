@@ -531,6 +531,12 @@ static void shim_LoadStringA(void) {
  * helpers; the game itself blits through Direct3D, so these only need to answer sensibly) */
 static void shim_GetWindowLongA(void) { shim_GetWindowLongW(); }
 static void shim_GetActiveWindow(void) { RET(g_focus ? g_focus : g_win[0].hwnd, 0); }
+static void shim_GetLastActivePopup(void) {
+    uint32_t hwnd = ARG(0);
+    /* The minimal window model has no owned-popup stack: a valid top-level
+     * window is therefore also its last active popup. */
+    RET(win_get(hwnd) ? hwnd : 0, 1);
+}
 static void shim_GetWindowThreadProcessId(void) { if (ARG(1)) wr32(ARG(1), 0x1000); RET(tm_thread_id(), 2); }
 static void shim_GetClassLongA(void) { RET(0, 2); }
 static void shim_RegisterClassA(void) { static uint32_t a = 0xC100; RET(a++, 1); }
@@ -564,7 +570,7 @@ static const tm_shim_def user32_shims[] = {
     U(UnhookWindowsHookEx), U(CallNextHookEx), U(AdjustWindowRect), U(EnumDisplayMonitors), U(LoadStringA),
     U(GetWindowLongA), U(GetActiveWindow), U(GetWindowThreadProcessId), U(GetClassLongA), U(RegisterClassA),
     U(UnregisterClassA), U(ChangeDisplaySettingsA), U(GetTopWindow), U(GetWindow), U(BeginPaint), U(EndPaint),
-    U(ClientToScreen), U(SetCursor),
+    U(ClientToScreen), U(SetCursor), U(GetLastActivePopup),
 #undef U
 };
 void tm_user32_register(void) { tm_register_shims(user32_shims, sizeof user32_shims / sizeof user32_shims[0]); }
