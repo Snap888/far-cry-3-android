@@ -76,7 +76,8 @@ final class GameImporter {
     static boolean installed(File dir) {
         return new File(dir, "bin/farcry3.exe").isFile()
             && new File(dir, "bin/FC3.dll").isFile()
-            && new File(dir, "data_win32/common.dat").isFile();
+            && new File(dir, "data_win32/common.dat").isFile()
+            && new File(dir, "data/engine/shaders").isDirectory();
     }
 
     static String sha256(File f) throws IOException {
