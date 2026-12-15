@@ -148,6 +148,7 @@ JNIEXPORT jstring JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeLogTail(JNIE
 
 /* ---- presentation target + input ---- */
 void ac_d3d9_set_window(void *window, int available); /* gfx/d3d9/d3d9_glue.cpp */
+int tm_wsi_pause(int paused, int wait_ms);            /* 1 = render thread parked, 0 = timeout */
 uint32_t tm_gfx_present_count(void);                /* gfx/d3d9/d3d9_glue.cpp */
 void tm_user32_set_screen(int w, int h);
 void tm_user32_set_fill(int on);
@@ -236,7 +237,6 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeKey(JNIEnv *env
  * extras: must be set before nativeStart. */
 /* Activity paused / resumed: hold the game at its next frame and silence the audio
  * device, so the surface can be destroyed and replaced under a running game. */
-int tm_wsi_pause(int paused, int wait_ms);
 void tm_audio_pause(int paused);
 JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativePause(JNIEnv *env, jclass c, jboolean paused) {
     (void)env; (void)c;
