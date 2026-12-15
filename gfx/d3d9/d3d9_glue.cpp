@@ -55,6 +55,9 @@ static std::atomic<int> g_max_fps{0};
 static std::mutex g_pause_mu;
 static std::condition_variable g_pause_cv;
 static bool g_paused = false;
+// Number of Present calls currently inside DXVK. Surface destruction must not
+// release the ANativeWindow while a swap-chain Present is still using it.
+static uint32_t g_present_active = 0;
 /* Frame timing (every 5 s, AC_FRAME_LOG=0 turns it off): frames, time from the end of one Present
  * to the start of the next (the game's CPU work + all other D3D calls) and time inside Present
  * (DXVK submission + waiting for a swap-chain image / vsync). */
@@ -106,14 +109,24 @@ static void adpf_report(uint64_t work_ns, int target_fps) {
 static void before_present() {
     ft_start = ft_now();
     std::unique_lock<std::mutex> lk(g_pause_mu);
-    if (!g_paused) return;
-    int held = tm_machine_held();
-    if (held) tm_machine_unlock();
-    g_pause_cv.wait(lk, [] { return !g_paused; });
-    lk.unlock();
-    if (held) tm_machine_lock();
+    if (g_paused) {
+        // Do not hold the guest machine lock while parked: the Android UI thread
+        // may need it while coordinating a pause/surface transition.
+        int held = tm_machine_held();
+        if (held) tm_machine_unlock();
+        g_pause_cv.wait(lk, [] { return !g_paused; });
+        lk.unlock();
+        if (held) tm_machine_lock();
+        lk.lock();
+    }
+    ++g_present_active;
 }
 static void after_present() {
+    {
+        std::lock_guard<std::mutex> lk(g_pause_mu);
+        if (g_present_active) --g_present_active;
+    }
+    g_pause_cv.notify_all();
     g_presents.fetch_add(1, std::memory_order_relaxed);
     uint64_t last_cpu_ns = 0;
     {
@@ -158,10 +171,15 @@ static void after_present() {
 }
 extern "C" uint32_t tm_gfx_present_count(void) { return g_presents.load(); }
 extern "C" void tm_gfx_set_max_fps(int fps) { g_max_fps = fps; }
-extern "C" void tm_wsi_pause(int paused, int wait_ms) {
-    (void)wait_ms;
-    { std::lock_guard<std::mutex> lk(g_pause_mu); g_paused = paused != 0; }
+extern "C" int tm_wsi_pause(int paused, int wait_ms) {
+    std::unique_lock<std::mutex> lk(g_pause_mu);
+    g_paused = paused != 0;
     g_pause_cv.notify_all();
+    if (!g_paused) return 1;
+    // Acknowledgement means no Present call is still using the old swap chain.
+    // On timeout the caller must retain the old ANativeWindow reference.
+    const auto timeout = std::chrono::milliseconds(wait_ms > 0 ? wait_ms : 0);
+    return g_pause_cv.wait_for(lk, timeout, [] { return g_present_active == 0; }) ? 1 : 0;
 }
 
 /* Diagnostic trace (AC_D3D_TRACE): 1 = log every distinct render state value, FOURCC format checks,
