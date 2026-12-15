@@ -259,19 +259,14 @@ def main() -> None:
             "namespace dxvk {\n",
             "namespace dxvk {\n\n  extern bool g_dxvk262DepthClamp;\n"
         )
-        replace_once(
-            meta_cpp,
+        old_depth_clamp = (
             "    rsState.depthClampEnable = VK_TRUE;\n"
             if relative.endswith("meta_copy.cpp")
-            else "    rsState.depthClampEnable    = VK_TRUE;\n",
-            "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n"
+            else "    rsState.depthClampEnable    = VK_TRUE;\n"
         )
+        replace_once(meta_cpp, old_depth_clamp, "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n")
         if relative.endswith("meta_copy.cpp"):
-            replace_once(
-                meta_cpp,
-                "    rsState.depthClampEnable = VK_TRUE;\n",
-                "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n"
-            )
+            replace_once(meta_cpp, old_depth_clamp, "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n")
 
     # DXVK's default native logger writes to stderr. Mirror its messages to
     # logcat so the existing offline FC3 log export contains Vulkan/D3D errors.
