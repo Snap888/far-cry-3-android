@@ -57,12 +57,17 @@ std::unordered_map<uint32_t,Object> objects;
 // std::unordered_map guarantees element pointer stability across inserts and rehashes;
 // retireGuestObject clears the magic word before freeing.
 constexpr uint32_t kObjMagic=0xAC0D3D91u;
-uint32_t fastDevAddr=0;
-IDirect3DDevice9* fastDev=nullptr;
+std::atomic<uint32_t> fastDevAddr{0};
+std::atomic<IDirect3DDevice9*> fastDev{nullptr};
+std::atomic<bool> fastDevMultithreaded{false};
 void* guestBase;
 uint32_t (*allocateGuest)(uint32_t);
 void (*freeGuest)(uint32_t);
-inline void clearObjCache(){fastDevAddr=0;fastDev=nullptr;}
+inline void clearObjCache(){
+    fastDev.store(nullptr,std::memory_order_release);
+    fastDevAddr.store(0,std::memory_order_relaxed);
+    fastDevMultithreaded.store(false,std::memory_order_release);
+}
 static inline __attribute__((always_inline)) Object* findObject(uint32_t address){
     if(__builtin_expect(!address,0))return nullptr;
     auto* p=static_cast<uint8_t*>(guestBase)+address;
@@ -207,7 +212,7 @@ uint32_t wrapTexture(IDirect3DBaseTexture9* texture){if(!texture)return 0;switch
 void freeTexStagingForObject(uint32_t address);
 void clearTexStaging();
 void retireGuestObject(uint32_t address){
-    if(address==fastDevAddr)clearObjCache();
+    if(address==fastDevAddr.load(std::memory_order_relaxed))clearObjCache();
     auto found=objects.find(address);if(found==objects.end())return;
     uint8_t* op=static_cast<uint8_t*>(guestBase)+address;
     uint32_t table,zero=0;std::memcpy(&table,op,4);std::memcpy(op+4,&zero,4);
@@ -411,11 +416,23 @@ void noteVertexDeclaration(const D3DVERTEXELEMENT9* elements){
 // crash (null dereference, Mali reports); until a Reset succeeds the device reads as
 // lost and needing a reset, which the game handles as on Windows.
 bool deviceResetPending=false;
+
+/* A MULTITHREADED D3D9 device serializes draw submission internally. These
+ * draw methods do not touch bridge maps or shadow state, so avoid nesting the
+ * bridge mutex around DXVK's own device lock. */
+extern "C" bool acD3D9CanSkipBridgeLock(uint32_t kind,uint32_t method,uint32_t object) {
+    return kind==2&&(method==81||method==82)
+        &&object==fastDevAddr.load(std::memory_order_relaxed)
+        &&fastDev.load(std::memory_order_acquire)!=nullptr
+        &&fastDevMultithreaded.load(std::memory_order_acquire);
+}
 uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumentCount){
     uint32_t kind=(token-methodBase)>>12,method=((token-methodBase)&4095u)>>4;
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
-    if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
-        auto device=fastDev;
+    IDirect3DDevice9* cachedDevice=fastDev.load(std::memory_order_acquire);
+    const uint32_t cachedDeviceAddr=fastDevAddr.load(std::memory_order_relaxed);
+    if(__builtin_expect(kind==2&&args[0]==cachedDeviceAddr&&cachedDevice!=nullptr&&method>17,1)){
+        auto device=cachedDevice;
         // Trace the first draw submissions. The freeze report reaches shader creation
         // but never Present; this distinguishes a missing scene/draw phase from a
         // later presenter/queue stall without flooding the log with render-state calls.
@@ -459,7 +476,10 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         throw std::runtime_error("Invalid guest D3D9 COM object");
     }
     auto object=entry->native;
-    if(kind==2&&!fastDev){fastDevAddr=args[0];fastDev=static_cast<IDirect3DDevice9*>(object);}
+    if(kind==2&&!fastDev.load(std::memory_order_acquire)){
+        fastDevAddr.store(args[0],std::memory_order_relaxed);
+        fastDev.store(static_cast<IDirect3DDevice9*>(object),std::memory_order_release);
+    }
     // Trace scene boundaries and explicit clears. No Present in the latest device log
     // means these milestones identify the last stage reached before the game stalls.
     if(kind==2&&(method==16||method==41||method==42||method==43)){
@@ -571,7 +591,11 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
             if(FAILED(status)&&failures<2)return status;
             if(FAILED(status))throw std::runtime_error("La GPU no pudo crear el dispositivo grafico (Vulkan, CreateDevice "+
                 std::to_string(uint32_t(status))+"). Usa \"Probar driver\" en el launcher para ver que le falta.");
-            write(args[6],wrap(device,Kind::Device));return status;
+            const uint32_t guestDevice=wrap(device,Kind::Device);
+            fastDevAddr.store(guestDevice,std::memory_order_relaxed);
+            fastDev.store(device,std::memory_order_release);
+            fastDevMultithreaded.store((args[4]&D3DCREATE_MULTITHREADED)!=0,std::memory_order_release);
+            write(args[6],guestDevice);return status;
         }
         }
     }
