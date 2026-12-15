@@ -598,9 +598,14 @@ static tm_waiter *g_mach_head, *g_mach_tail;
 /* Diagnostics (TM_FRAME_LOG, see sc_Present in the bridge): per thread, the time it spent
  * waiting for the machine (kind 0) and inside host file reads (kind 1). */
 static __thread uint64_t t_diag_ns[4];
-static int g_diag = -1;
+static pthread_once_t g_diag_once = PTHREAD_ONCE_INIT;
+static int g_diag;
+static void tm_diag_init(void) {
+    const char *e = getenv("TM_FRAME_LOG");
+    g_diag = e && *e && atoi(e) > 0 ? atoi(e) : 0;
+}
 int tm_diag_on(void) {
-    if (g_diag < 0) { const char *e = getenv("TM_FRAME_LOG"); g_diag = e && *e && atoi(e) > 0 ? atoi(e) : 0; }
+    pthread_once(&g_diag_once, tm_diag_init);
     return g_diag;
 }
 void tm_diag_add(int kind, uint64_t ns) { t_diag_ns[kind & 3] += ns; }
@@ -655,13 +660,15 @@ void tm_machine_unlock(void) {
 
 int tm_machine_held(void) { return t_holds; }
 
+static pthread_once_t g_parallel_jit_once = PTHREAD_ONCE_INIT;
+static int g_parallel_jit = 1;
+static void tm_parallel_jit_init(void) {
+    const char *e = getenv("TM_PARALLEL_JIT");
+    g_parallel_jit = !(e && *e == '0');
+}
 int tm_parallel_jit_enabled(void) {
-    static int v = -1;
-    if (v < 0) {
-        const char *e = getenv("TM_PARALLEL_JIT");
-        v = !(e && *e == '0');
-    }
-    return v;
+    pthread_once(&g_parallel_jit_once, tm_parallel_jit_init);
+    return g_parallel_jit;
 }
 
 void ac_jit_invoke_shim(tm_shim_fn fn) {
