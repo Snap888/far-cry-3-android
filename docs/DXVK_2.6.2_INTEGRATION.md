@@ -10,7 +10,7 @@ Target branch: `DXVK_2.6.2`, based on `mod_2`.
 - Target: Android `arm64-v8a`, D3D9 only, native Android Vulkan WSI.
 - Existing Android DXVK Native `1.9.2b` remains available and is the default backend.
 
-The two implementations are isolated: 1.9.2b remains statically linked into `libfc3recomp.so`; 2.6.2 is built as a separate `libdxvk262.so` so its global symbols/state do not collide with the legacy backend. The 2.6.2 Android WSI and loader bridge are sourced from the shared [DXVK-Android](https://github.com/Snap888/DXVK-Android) repository at immutable revision `5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71`; FC3 keeps only its game-specific D3D9 adapter.
+The two implementations are isolated: 1.9.2b remains statically linked into `libfc3recomp.so`; 2.6.2 is built as a separate `libdxvk262.so` so its global symbols/state do not collide with the legacy backend. The 2.6.2 Android WSI and loader bridge are sourced from the shared [DXVK-Android](https://github.com/Snap888/DXVK-Android) repository at immutable revision `8eb26bbec59ab48a1781df5c2200699664b38d00`; FC3 keeps only its game-specific D3D9 adapter.
 
 ## Runtime selection
 
@@ -45,7 +45,8 @@ The GitHub Actions workflow runs for pushes to this branch and uploads the test 
 
 - Run `49326096887` / run number `529`, commit `534d607ea4c8cd9ff222275f32752729a87466d4`: successful ARM64 compile and APK assembly; log confirms the separate 3.4 MB `libdxvk262.so` and 12 MB `libfc3recomp.so` were built. Artifact: `far-cry-3-android-mod-test-529`.
 - That run predates the final APK-internal ZIP entry assertions and the last documentation-only commit. It is a successful compile/package checkpoint, not proof that the latest HEAD has passed the final APK assertions.
-- A fresh build of the current branch head is required to validate the final APK's exact JNI entries and 16 KB alignment.
+- Run `49487187055` / run number `592`, commit `91cbb25a690325c4e7417216b68bc7f31e967213`: successful current-head ARM64 APK build; artifact `far-cry-3-android-mod-test-592`, SHA-256 `5f22e99b3b555672fd27e8e6b959431506a3150dd53c581b7ae66b283ff6db81`.
+- Run #592 validates compilation and APK packaging for the Surface/backend selection changes; it does not validate device runtime stability.
 
 ## Android Vulkan header note
 
@@ -69,7 +70,7 @@ Keep 1.9.2b selected unless 2.6.2 passes device testing. The 2.6.2 option is exp
 The shared source revision passed DXVK-Android native CI run [#42](https://github.com/Snap888/DXVK-Android/actions/runs/49349940390): ARM64 static SDK build, package validation, CMake consumer link, and four WSI contract tests. Runtime validation on a physical device remains pending.
 
 - Repository: `https://github.com/Snap888/DXVK-Android`
-- Pinned source revision: `5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71`
+- Pinned source revision: `8eb26bbec59ab48a1781df5c2200699664b38d00`
 - Source: `android/native/wsi_android.cpp` and `android/native/wsi_android.h`
 - Exported bridge: `dxvkAndroidSetInstanceProcAddr`, `dxvkAndroidGetInstanceProcAddr`, `dxvkAndroidSetWindow`, `dxvkAndroidGetWindowHandle`, `dxvkAndroidSetRenderSize`
 - The shared WSI is compiled into the isolated 2.6.2 library. The legacy 1.9.2b implementation is unchanged.
@@ -143,3 +144,10 @@ the device-side black screen or hang is resolved. Verify on device with both
 DXVK 1.9.2b and 2.6.2. Expected logs include
 `pause Present-quiesced=1`, `surfaceDestroyed`, and a later
 `surfaceChanged` / `resume Present-quiesced=1` after returning to the app.
+
+
+## Surface replacement and BufferQueue lock ordering
+
+The Activity now explicitly pauses the render loop around a live `surfaceChanged` handoff (when the game is already running and the Activity is resumed), then resumes only after JNI has registered the replacement window. This covers the Android callback sequence where `surfaceChanged` can deliver a replacement without a preceding `surfaceDestroyed`.
+
+The shared Android WSI also no longer calls `ANativeWindow_setBuffersGeometry` while holding its global window-state mutex. It snapshots the geometry and retains the target `ANativeWindow` under the mutex, releases the mutex before entering Android's BufferQueue/framework path, then drops the temporary reference. This prevents a framework wait from blocking WSI callbacks that need the same mutex. It is a deadlock-risk reduction, not proof that a vendor Vulkan driver cannot hang inside `vkCreateAndroidSurfaceKHR`, `vkQueuePresentKHR`, or `vkDeviceWaitIdle`.
