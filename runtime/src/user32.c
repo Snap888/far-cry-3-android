@@ -114,9 +114,13 @@ static tm_wclass *cls_find(uint32_t name) {
     char n[128];
     if (name < 0x10000) {
         for (int i = 0; i < g_ncls; i++) if (g_cls[i].atom == name) return &g_cls[i];
-        return NULL;
+        /* A few vendor-detection helpers pass a null or private atom for
+         * their temporary probe window. Preserve the value in the fallback
+         * class name so it remains diagnosable. */
+        snprintf(n, sizeof n, "#%u", name);
+    } else {
+        tm_w2u(name, n, sizeof n);
     }
-    tm_w2u(name, n, sizeof n);
     for (int i = 0; i < g_ncls; i++) if (!strcasecmp(g_cls[i].name, n)) return &g_cls[i];
 
     /* Windows provides these classes without RegisterClassEx. Gear's hardware
