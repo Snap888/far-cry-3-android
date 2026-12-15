@@ -111,7 +111,7 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     if (!getenv("DXVK_CONFIG_FILE")) {
         char cp[1100]; snprintf(cp, sizeof cp, "%s/dxvk-fc3.conf", dxvkDir);
         FILE *cf = fopen(cp, "w");
-        if (cf) { fputs("d3d9.samplerAnisotropy = 4\nd3d9.invariantPosition = True\nd3d9.maxFrameLatency = 2\nd3d9.floatEmulation = True\ndxvk.enableGraphicsPipelineLibrary = False\ndxvk.numCompilerThreads = 2\n", cf); fclose(cf); setenv("DXVK_CONFIG_FILE", cp, 1); }
+        if (cf) { fputs("d3d9.samplerAnisotropy = 4\nd3d9.invariantPosition = True\nd3d9.maxFrameLatency = 2\nd3d9.floatEmulation = True\ndxvk.enableGraphicsPipelineLibrary = True\ndxvk.numCompilerThreads = 2\n", cf); fclose(cf); setenv("DXVK_CONFIG_FILE", cp, 1); }
     }
     acUpdateDxvk262VulkanProcAddr();
     /* DXVK, OpenAL Soft and the C++ runtime report on stderr, which goes nowhere
