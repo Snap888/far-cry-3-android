@@ -494,10 +494,15 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
     @Override public void surfaceChanged(SurfaceHolder h, int fmt, int w, int ht) {
         if (started) requestRefreshRate(h.getSurface());
         Log.i(TAG, "surfaceChanged " + w + "x" + ht);
+        // A Surface can be replaced by surfaceChanged without a preceding
+        // surfaceDestroyed. Park the render thread before handing its native
+        // window to another WSI, then resume only after the new window is live.
+        boolean handoff = started && resumed;
+        if (handoff) nativePause(true);
         nativeSetSurface(h.getSurface());
         surfaceReady = true;
         if (startPending) { startPending = false; startGame(); }
-        if (started && resumed) nativePause(false);
+        if (handoff) nativePause(false);
     }
     @Override public void surfaceDestroyed(SurfaceHolder h) {
         Log.i(TAG, "surfaceDestroyed valid=" + h.getSurface().isValid()
