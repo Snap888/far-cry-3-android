@@ -337,6 +337,139 @@ def main() -> None:
         "#ifdef DXVK_WSI_ANDROID\n    if (m_latencyTracker && (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)) {\n#else\n    if (m_latencyTracker && status == VK_SUCCESS) {\n#endif"
     )
 
+    # Adreno 7xx and other mobile Vulkan drivers may omit optional scaled
+    # vertex formats. Emulate UBYTE4/SHORT2/SHORT4 with UNORM/SNORM inputs and
+    # a vertex-shader specialization mask, preserving the Dunia engine's data.
+    spec_constants = output / "src/d3d9/d3d9_spec_constants.h"
+    replace_once(
+        spec_constants,
+        "    SpecClipPlaneCount,",
+        "    SpecClipPlaneCount,\n    SpecVertexInputScaledMask,"
+    )
+    replace_once(
+        spec_constants,
+        "    static constexpr uint32_t MaxSpecDwords = 6;",
+        "    static constexpr uint32_t MaxSpecDwords = 7;"
+    )
+    replace_once(
+        spec_constants,
+        "      { 5, 0, 3 },   // ClipPlaneCount\n    }};",
+        "      { 5, 0, 3 },   // ClipPlaneCount\n      { 6, 0, 32 },  // VertexInputScaledMask\n    }};"
+    )
+    replace_once(
+        spec_constants,
+        "    uint32_t get(SpirvModule &module, uint32_t specUbo, D3D9SpecConstantId id, uint32_t bitOffset, uint32_t bitCount, uint32_t uboOverride = 0) {\n      const auto &layout = D3D9SpecializationInfo::Layout[id];",
+        "    uint32_t get(SpirvModule &module, uint32_t specUbo, D3D9SpecConstantId id, uint32_t bitOffset, uint32_t bitCount, uint32_t uboOverride = 0) {\n      if (id == SpecVertexInputScaledMask)\n        return getSpecConstDword(module, D3D9SpecializationInfo::Layout[id].dwordOffset);\n      const auto &layout = D3D9SpecializationInfo::Layout[id];"
+    )
+
+    dxso_h = output / "src/dxso/dxso_compiler.h"
+    replace_once(
+        dxso_h,
+        "  struct DxsoCompilerVsPart {\n    uint32_t functionId       = 0;\n",
+        "  struct DxsoCompilerVsPart {\n    uint32_t functionId       = 0;\n    uint32_t inputScaledSpec  = 0;\n"
+    )
+    replace_once(
+        dxso_cpp,
+        "    // Main function of the vertex shader\n    m_vs.functionId = m_module.allocateId();",
+        "    m_vs.inputScaledSpec = m_module.specConst32(m_module.defIntType(32, 0), 0);\n"
+        "    m_module.decorateSpecId(m_vs.inputScaledSpec, D3D9SpecializationInfo::Layout[SpecVertexInputScaledMask].dwordOffset);\n"
+        "    m_module.setDebugName(m_vs.inputScaledSpec, \"vs_input_scaled\");\n\n"
+        "    // Main function of the vertex shader\n    m_vs.functionId = m_module.allocateId();"
+    )
+    replace_once(
+        dxso_cpp,
+        "      workingReg.id = m_module.opVectorShuffle(getVectorTypeId(workingReg.type),\n"
+        "        workingReg.id, indexVal.id, 4, indices.data());\n",
+        "      workingReg.id = m_module.opVectorShuffle(getVectorTypeId(workingReg.type),\n"
+        "        workingReg.id, indexVal.id, 4, indices.data());\n\n"
+        "      if (m_programInfo.type() == DxsoProgramType::VertexShader && slot < 16) {\n"
+        "        uint32_t u32Type  = m_module.defIntType(32, 0);\n"
+        "        uint32_t bType    = m_module.defBoolType();\n"
+        "        uint32_t vec4Type = getVectorTypeId(workingReg.type);\n"
+        "        uint32_t bvec4    = m_module.defVectorType(bType, 4);\n"
+        "        uint32_t code = m_module.opBitwiseAnd(u32Type,\n"
+        "          m_module.opShiftRightLogical(u32Type, m_vs.inputScaledSpec, m_module.constu32(slot * 2)),\n"
+        "          m_module.constu32(3u));\n"
+        "        auto splatBool = [&](uint32_t b) {\n"
+        "          std::array<uint32_t, 4> c = { b, b, b, b };\n"
+        "          return m_module.opCompositeConstruct(bvec4, 4, c.data());\n"
+        "        };\n"
+        "        uint32_t isUbyte4 = m_module.opIEqual(bType, code, m_module.constu32(1u));\n"
+        "        uint32_t isShort2 = m_module.opIEqual(bType, code, m_module.constu32(2u));\n"
+        "        uint32_t isShort4 = m_module.opIEqual(bType, code, m_module.constu32(3u));\n"
+        "        uint32_t isAny    = m_module.opINotEqual(bType, code, m_module.constu32(0u));\n"
+        "        uint32_t scale = m_module.constvec4f32(1.0f, 1.0f, 1.0f, 1.0f);\n"
+        "        scale = m_module.opSelect(vec4Type, splatBool(isUbyte4), m_module.constvec4f32(255.0f, 255.0f, 255.0f, 255.0f), scale);\n"
+        "        scale = m_module.opSelect(vec4Type, splatBool(isShort2), m_module.constvec4f32(32767.0f, 32767.0f, 1.0f, 1.0f), scale);\n"
+        "        scale = m_module.opSelect(vec4Type, splatBool(isShort4), m_module.constvec4f32(32767.0f, 32767.0f, 32767.0f, 32767.0f), scale);\n"
+        "        uint32_t scaled  = m_module.opFMul(vec4Type, workingReg.id, scale);\n"
+        "        uint32_t rounded = m_module.opRound(vec4Type, scaled);\n"
+        "        workingReg.id = m_module.opSelect(vec4Type, splatBool(isAny), rounded, workingReg.id);\n"
+        "      }\n"
+    )
+
+    replace_once(
+        device_cpp,
+        "    if (m_state.vertexDecl == nullptr) {\n      EmitCs([&cIaState = m_iaState] (DxvkContext* ctx) {\n        cIaState.streamsUsed = 0;\n        ctx->setInputLayout(0, nullptr, 0, nullptr);\n      });",
+        "    if (m_state.vertexDecl == nullptr) {\n      if (m_specInfo.set<SpecVertexInputScaledMask>(0u))\n        m_flags.set(D3D9DeviceFlag::DirtySpecializationEntries);\n      EmitCs([&cIaState = m_iaState] (DxvkContext* ctx) {\n        cIaState.streamsUsed = 0;\n        ctx->setInputLayout(0, nullptr, 0, nullptr);\n      });"
+    )
+    replace_once(
+        device_cpp,
+        "      if (UseProgrammableVS())\n        vertexShader = m_state.vertexShader;\n\n      EmitCs([",
+        "      if (UseProgrammableVS())\n        vertexShader = m_state.vertexShader;\n\n"
+        "      uint32_t unsupScaled = 0;\n"
+        "      auto vkAdapter = m_adapter->GetDXVKAdapter();\n"
+        "      if (!(vkAdapter->formatProperties(VK_FORMAT_R8G8B8A8_USCALED).bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT)) unsupScaled |= 1u;\n"
+        "      if (!(vkAdapter->formatProperties(VK_FORMAT_R16G16_SSCALED).bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT)) unsupScaled |= 2u;\n"
+        "      if (!(vkAdapter->formatProperties(VK_FORMAT_R16G16B16A16_SSCALED).bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT)) unsupScaled |= 4u;\n"
+        "\n"
+        "      uint32_t scaledMask = 0;\n"
+        "      const auto& elements = m_state.vertexDecl->GetElements();\n"
+        "      const auto& isgn = vertexShader != nullptr\n"
+        "        ? GetCommonShader(vertexShader)->GetIsgn()\n"
+        "        : GetFixedFunctionIsgn();\n"
+        "      for (uint32_t i = 0; i < isgn.elemCount && i < 16; i++) {\n"
+        "        const auto& decl = isgn.elems[i];\n"
+        "        for (const auto& element : elements) {\n"
+        "          DxsoSemantic elementSemantic = { static_cast<DxsoUsage>(element.Usage), element.UsageIndex };\n"
+        "          if (elementSemantic.usage == DxsoUsage::PositionT)\n"
+        "            elementSemantic.usage = DxsoUsage::Position;\n"
+        "          if (elementSemantic == decl.semantic) {\n"
+        "            VkFormat format = DecodeDecltype(D3DDECLTYPE(element.Type));\n"
+        "            if (format == VK_FORMAT_R8G8B8A8_USCALED && (unsupScaled & 1u)) scaledMask |= 1u << (i * 2);\n"
+        "            else if (format == VK_FORMAT_R16G16_SSCALED && (unsupScaled & 2u)) scaledMask |= 2u << (i * 2);\n"
+        "            else if (format == VK_FORMAT_R16G16B16A16_SSCALED && (unsupScaled & 4u)) scaledMask |= 3u << (i * 2);\n"
+        "            break;\n"
+        "          }\n"
+        "        }\n"
+        "      }\n"
+        "      if (m_specInfo.set<SpecVertexInputScaledMask>(scaledMask))\n"
+        "        m_flags.set(D3D9DeviceFlag::DirtySpecializationEntries);\n"
+        "      if (unsupScaled)\n"
+        "        Logger::warn(str::format(\"D3D9: scaled vertex input fallback enabled, mask=\", unsupScaled));\n\n"
+        "      EmitCs(["
+    )
+    replace_once(
+        device_cpp,
+        "        cStreamFreq       = streamFreq\n      ] (DxvkContext* ctx) {",
+        "        cStreamFreq       = streamFreq,\n"
+        "        cUnsupScaled      = unsupScaled\n"
+        "      ] (DxvkContext* ctx) {"
+    )
+    replace_once(
+        device_cpp,
+        "              attrib.format  = DecodeDecltype(D3DDECLTYPE(element.Type));\n"
+        "              attrib.offset  = element.Offset;",
+        "              attrib.format  = DecodeDecltype(D3DDECLTYPE(element.Type));\n"
+        "              if (attrib.format == VK_FORMAT_R8G8B8A8_USCALED && (cUnsupScaled & 1u))\n"
+        "                attrib.format = VK_FORMAT_R8G8B8A8_UNORM;\n"
+        "              else if (attrib.format == VK_FORMAT_R16G16_SSCALED && (cUnsupScaled & 2u))\n"
+        "                attrib.format = VK_FORMAT_R16G16_SNORM;\n"
+        "              else if (attrib.format == VK_FORMAT_R16G16B16A16_SSCALED && (cUnsupScaled & 4u))\n"
+        "                attrib.format = VK_FORMAT_R16G16B16A16_SNORM;\n"
+        "              attrib.offset  = element.Offset;"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
