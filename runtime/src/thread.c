@@ -10,6 +10,7 @@ extern const char *tm_loaded_module_name(uint32_t base);
 #include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <errno.h>
 #include <string.h>
 #include <unistd.h>
 #include <sched.h>
@@ -379,23 +380,51 @@ uint32_t tm_tls_get(uint32_t i) { return i < 64 && T_SELF_OK && t_self ? rd32(t_
 int tm_tls_set(uint32_t i, uint32_t v) { if (i >= 64 || !T_SELF_OK || !t_self) return 0; wr32(t_self->teb + 0xE10 + 4 * i, v); return 1; }
 
 /* ------------------------------------------------ boot */
-/* TM_WATCHDOG=first[,every] (seconds): dump every live guest thread's state at
- * that time - where a run that looks stuck actually is. Each thread prints its
- * own registers and call trail from a signal handler (they are thread-local). */
+/* TM_WATCHDOG=first[,every] (seconds): request guest-thread register snapshots.
+ * The signal handler must remain async-signal-safe: it only copies TLS registers
+ * into a fixed-size record and writes to a nonblocking pipe. Logging, formatting,
+ * guest-memory reads and mutex acquisition happen on a separate reader thread.
+ * Calling TM_ERR from a signal handler can deadlock if the signal interrupts a
+ * guest thread while log_sink holds its mutex (which also blocks the Android UI). */
 #include <signal.h>
+#include <fcntl.h>
 #ifndef __ANDROID__
 #include <execinfo.h>
 #endif
+typedef struct watchdog_record {
+    uint32_t tid, func, eax, ecx, esp, ebp;
+} watchdog_record;
+static int g_watchdog_pipe[2] = {-1, -1};
+
 static void watchdog_sig(int sig) {
     (void)sig;
-    if (!tm_cpu_bound()) return;
-    uint32_t s0 = 0, s1 = 0, s2 = 0, s3 = 0, ra = 0;
-    if (g_esp >= 0x00100000u && g_esp < 0xF0000000u) {
-        s0 = rd32(g_esp); s1 = rd32(g_esp + 4); s2 = rd32(g_esp + 8); s3 = rd32(g_esp + 12);
+    if (g_watchdog_pipe[1] < 0 || !tm_cpu_bound()) return;
+    watchdog_record r;
+    r.tid = tm_thread_id();
+    r.func = g_cur_func;
+    r.eax = g_eax;
+    r.ecx = g_ecx;
+    r.esp = g_esp;
+    r.ebp = g_ebp;
+    /* write() is async-signal-safe; O_NONBLOCK prevents a full pipe from
+     * stalling the guest thread being inspected. A dropped record is harmless. */
+    (void)write(g_watchdog_pipe[1], &r, sizeof(r));
+}
+static void *watchdog_log_main(void *arg) {
+    (void)arg;
+    watchdog_record r;
+    for (;;) {
+        ssize_t n = read(g_watchdog_pipe[0], &r, sizeof(r));
+        if (n == (ssize_t)sizeof(r)) {
+            TM_ERR("WD tid=%u func=%08X eax=%08X ecx=%08X esp=%08X ebp=%08X",
+                   r.tid, r.func, r.eax, r.ecx, r.esp, r.ebp);
+        } else if (n < 0 && errno == EINTR) {
+            continue;
+        } else if (n <= 0) {
+            break;
+        }
     }
-    if (g_ebp >= 0x00100000u && g_ebp < 0xF0000000u) ra = rd32(g_ebp + 4);
-    TM_ERR("WD tid=%u func=%08X eax=%08X ecx=%08X esp=%08X ebp=%08X [esp]=%08X %08X %08X %08X [ebp+4]=%08X",
-           tm_thread_id(), g_cur_func, g_eax, g_ecx, g_esp, g_ebp, s0, s1, s2, s3, ra);
+    return NULL;
 }
 static void *watchdog_main(void *arg) {
     int first = ((int *)arg)[0], every = ((int *)arg)[1];
@@ -404,7 +433,8 @@ static void *watchdog_main(void *arg) {
         TM_ERR("==== watchdog: state of all guest threads ====");
         pthread_mutex_lock(&g_tid_mu);
         for (int i = 0; i < MAX_THREADS; i++)
-            if (g_threads[i] && g_threads[i]->exit_code == 259 && g_threads[i]->host) pthread_kill(g_threads[i]->host, SIGUSR2);
+            if (g_threads[i] && g_threads[i]->exit_code == 259 && g_threads[i]->host)
+                pthread_kill(g_threads[i]->host, SIGUSR2);
         pthread_mutex_unlock(&g_tid_mu);
         if (every <= 0) break;
         sleep((unsigned)every);
@@ -415,9 +445,27 @@ static void watchdog_start(void) {
     static int cfg[2];
     const char *e = getenv("TM_WATCHDOG");
     if (!e || sscanf(e, "%d,%d", &cfg[0], &cfg[1]) < 1 || cfg[0] <= 0) return;
-    struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = watchdog_sig; sa.sa_flags = SA_RESTART;
+    if (pipe(g_watchdog_pipe) != 0) {
+        g_watchdog_pipe[0] = g_watchdog_pipe[1] = -1;
+        TM_WARN("watchdog disabled: cannot create snapshot pipe");
+        return;
+    }
+    int flags = fcntl(g_watchdog_pipe[1], F_GETFL, 0);
+    if (flags >= 0) fcntl(g_watchdog_pipe[1], F_SETFL, flags | O_NONBLOCK);
+    pthread_t logger;
+    if (pthread_create(&logger, NULL, watchdog_log_main, NULL) != 0) {
+        close(g_watchdog_pipe[0]); close(g_watchdog_pipe[1]);
+        g_watchdog_pipe[0] = g_watchdog_pipe[1] = -1;
+        TM_WARN("watchdog disabled: cannot start snapshot logger");
+        return;
+    }
+    pthread_detach(logger);
+    struct sigaction sa; memset(&sa, 0, sizeof sa);
+    sa.sa_handler = watchdog_sig; sa.sa_flags = SA_RESTART;
     sigaction(SIGUSR2, &sa, NULL);
-    pthread_t t; pthread_create(&t, NULL, watchdog_main, cfg); pthread_detach(t);
+    pthread_t t;
+    if (pthread_create(&t, NULL, watchdog_main, cfg) == 0) pthread_detach(t);
+    else TM_WARN("watchdog snapshot scheduler could not start");
 }
 
 void ac_game_register(void);
