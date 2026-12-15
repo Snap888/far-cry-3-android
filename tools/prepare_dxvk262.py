@@ -9,7 +9,7 @@ import subprocess
 PIN = "9d6f54a1ade20d1d27dd421024717a636f3d8c68"
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ANDROID_SDK = ROOT / "third_party/dxvk-android"
-ANDROID_SDK_PIN = "5eb921e5ec4de2d1cc17d0a850b03ebce4dfed71"
+ANDROID_SDK_PIN = "8eb26bbec59ab48a1781df5c2200699664b38d00"
 ADAPTER = ANDROID_SDK / "android/native/wsi_android.cpp"
 
 def replace_once(path: pathlib.Path, old: str, new: str) -> None:
