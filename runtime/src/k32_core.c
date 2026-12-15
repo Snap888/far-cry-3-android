@@ -848,7 +848,15 @@ static void cs_enter(uint32_t cs) {
             tm_sync_unlock();
             break;
         }
+        /* Never acquire/release the machine lock while holding g_sync_mu.
+         * Other guest threads can hold the machine lock and enter a sync shim;
+         * the reverse order here deadlocks startup (machine -> sync vs sync -> machine).
+         * The waiter count is already published. After dropping the machine lock,
+         * reacquire g_sync_mu and re-check owner/gen before sleeping, so a Leave
+         * in this small gap cannot become a lost wakeup. */
+        tm_sync_unlock();
         if (held) tm_machine_unlock();
+        tm_sync_lock();
         uint64_t start = tm_now_ns();
         while (g_cs_gen == gen && __atomic_load_n(owner_p, __ATOMIC_ACQUIRE) != 0)
             if (!tm_sync_wait_keys(&key, 1, 50, start)) break;
