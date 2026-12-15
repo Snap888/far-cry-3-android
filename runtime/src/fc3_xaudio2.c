@@ -322,8 +322,9 @@ static void *xa_worker_main(void *arg) {
 
     float peak = 0.0f, raw_peak = 0.0f;
     uint64_t stat_frames = 0, stat_cbs = 0;
-    struct timespec last_log;
+    struct timespec last_log, last_trace;
     clock_gettime(CLOCK_MONOTONIC, &last_log);
+    last_trace = last_log;
 
     for (;;) {
         if (!g_xa_running) { usleep(10000); continue; }
@@ -537,7 +538,8 @@ static void *xa_worker_main(void *arg) {
         struct timespec now;
         clock_gettime(CLOCK_MONOTONIC, &now);
         double dt = (double)(now.tv_sec - last_log.tv_sec) + (double)(now.tv_nsec - last_log.tv_nsec) * 1e-9;
-        if (dt >= 3.0) {
+        double trace_dt = (double)(now.tv_sec - last_trace.tv_sec) + (double)(now.tv_nsec - last_trace.tv_nsec) * 1e-9;
+        if (trace_dt >= 3.0) {
             pthread_mutex_lock(&g_xamu);
             int used_v = 0, source_v = 0, playing_v = 0, queued_v = 0;
             for (int vi = 0; vi < XA_MAX_VOICES; vi++) {
@@ -553,7 +555,7 @@ static void *xa_worker_main(void *arg) {
             TM_INFO("[xaudio2] init-trace running=%d worker=1 voices=%d source=%d playing=%d queued=%d engine-cb=%u master=%08X submit=%llu start=%llu callbacks=%llu",
                     (int)g_xa_running, used_v, source_v, playing_v, queued_v, eng_v, master_v,
                     (unsigned long long)submits_v, (unsigned long long)starts_v, (unsigned long long)callbacks_v);
-            last_log = now;
+            last_trace = now;
         }
         if (dt >= 10.0) {
             pthread_mutex_lock(&g_ring_mu);
