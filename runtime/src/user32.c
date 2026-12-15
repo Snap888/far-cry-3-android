@@ -94,12 +94,52 @@ static uint32_t send_msg(uint32_t hwnd, uint32_t msg, uint32_t wp, uint32_t lp) 
 }
 
 /* ------------------------------------------------------------ classes */
+uint32_t tm_user32_register_class_w(uint32_t c) {
+    if (!c) { tm_set_last_error(87); return 0; }
+    uint32_t name = rd32(c + 36);
+    char class_name[128];
+    if (name < 0x10000) snprintf(class_name, sizeof class_name, "#%u", name);
+    else tm_w2u(name, class_name, sizeof class_name);
+    if (!class_name[0]) { tm_set_last_error(87); return 0; }
+
+    /* RegisterClassW takes WNDCLASSW (36-byte prefix), not WNDCLASSEXW.
+     * The FC2 compatibility shim used to return a fixed atom without
+     * registering the class. SystemDetection then passed the class name to
+     * CreateWindowExW and the hidden OpenGL probe window could never be found. */
+    for (int i = 0; i < g_ncls; i++) {
+        if (!strcasecmp(g_cls[i].name, class_name)) {
+            tm_set_last_error(1410);
+            return 0;
+        }
+    }
+    if (g_ncls >= 64) { tm_set_last_error(1410); return 0; }
+
+    tm_wclass *k = &g_cls[g_ncls];
+    memset(k, 0, sizeof *k);
+    k->style = rd32(c + 0);
+    k->wndproc = rd32(c + 4);
+    k->extra = rd32(c + 8);
+    k->extra_wnd = rd32(c + 12);
+    k->instance = rd32(c + 16);
+    k->icon = rd32(c + 20);
+    k->cursor = rd32(c + 24);
+    k->bg = rd32(c + 28);
+    k->menu = rd32(c + 32);
+    snprintf(k->name, sizeof k->name, "%s", class_name);
+    k->atom = 0xC000u + (uint32_t)g_ncls;
+    g_ncls++;
+    TM_INFO("RegisterClassW(%s, wndproc %08X) -> %04X", k->name, k->wndproc, k->atom);
+    return k->atom;
+}
+
 static void shim_RegisterClassExW(void) {
     uint32_t c = ARG(0);
     if (g_ncls >= 64) RET(0, 1);
     tm_wclass *k = &g_cls[g_ncls];
+    memset(k, 0, sizeof *k);
     k->style = rd32(c + 4); k->wndproc = rd32(c + 8); k->extra = rd32(c + 12); k->extra_wnd = rd32(c + 16);
     k->instance = rd32(c + 20); k->icon = rd32(c + 24); k->cursor = rd32(c + 28);
+    k->bg = rd32(c + 32); k->menu = rd32(c + 36);
     uint32_t name = rd32(c + 40);
     if (name < 0x10000) snprintf(k->name, sizeof k->name, "#%u", name);
     else tm_w2u(name, k->name, sizeof k->name);
