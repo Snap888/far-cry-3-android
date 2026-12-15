@@ -85,8 +85,14 @@ namespace dxvk {
     m_savedSize = data.size();
     if (!data.empty())
       Logger::info(str::format("DxvkPipelineCache: loaded ", data.size(), " bytes"));
-    if (!m_path.empty())
+    // vkGetPipelineCacheData requires external host synchronization with
+    // pipeline-cache use. This Android writer has no lock shared with DXVK 2.6.2
+    // pipeline compilation, so allow loading old data but disable background
+    // snapshots when DXVK_STATE_CACHE_WRITE=0.
+    if (!m_path.empty() && env::getEnvVar("DXVK_STATE_CACHE_WRITE") != "0")
       m_writer = std::thread([this] { run(); });
+    else if (!m_path.empty())
+      Logger::info("DxvkPipelineCache: background writer disabled");
   }
 
 
