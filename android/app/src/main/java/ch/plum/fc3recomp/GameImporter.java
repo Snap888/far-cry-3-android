@@ -24,11 +24,11 @@ import java.util.zip.ZipInputStream;
  *
  * The APK carries no game data: the recompiled code is built from AssassinsCreed_Dx9.exe of
  * one specific build (SHA-256 below), and everything the game loads at run time -- the exe
- * image itself, its DLLs, the DataPC*.forge archives and the videos -- comes from the player's
- * copy, picked as a folder (Storage Access Framework) or as a ZIP of that folder. Only what the
- * game uses is copied: AssassinsCreed_Dx9.exe, the DLLs, DefaultBindings.map, *.forge, Resources/
- * and Videos/ (about 6.5 GB); installers, manuals and GOG support files are left out. Files that are already there with the
- * same size are kept, so an interrupted import continues where it stopped.
+ * image itself, its DLLs, DataPC*.forge archives, loose data/ resources (including engine
+ * shaders and configuration), and videos -- come from the player's copy, picked as a folder
+ * (Storage Access Framework) or as a ZIP. Only game directories are copied; installers, manuals
+ * and GOG support files are left out. Files already present with the same size are kept, so an
+ * interrupted import continues where it stopped.
  */
 final class GameImporter {
     /** Reference farcry3.exe (PC DX9); Lazy JIT accepts any unencrypted PC DX9 build. */
@@ -57,6 +57,10 @@ final class GameImporter {
         String l = rel.toLowerCase(Locale.ROOT);
         if (l.contains("..") || l.endsWith("/")) return false;
         if (l.startsWith("data_win32/")) return true;
+        /* FC3.dll loads loose resources from data/ as well as Data_Win32 archives.
+         * data/engine/shaders contains shader includes/config files required before
+         * the first D3D9 Present. */
+        if (l.startsWith("data/")) return true;
         if (l.startsWith("bin/")) {
             String b = l.substring(4);
             if (b.startsWith("pb/")) return false;
@@ -202,13 +206,13 @@ final class GameImporter {
         }
     }
 
-    /** Drops leading folders until the path starts with bin/ or Data_Win32/. */
+    /** Drops leading folders until the path starts with bin/, data/ or Data_Win32/. */
     private static String strip(String name) {
         String s = name;
         while (true) {
             String first = s.contains("/") ? s.substring(0, s.indexOf('/')) : s;
             String l = first.toLowerCase(Locale.ROOT);
-            if (l.equals("bin") || l.equals("data_win32")) return s;
+            if (l.equals("bin") || l.equals("data") || l.equals("data_win32")) return s;
             if (!s.contains("/")) return null;
             s = s.substring(s.indexOf('/') + 1);
         }
@@ -258,6 +262,12 @@ final class GameImporter {
     }
 
     private Result finish(int n) throws IOException {
+        /* The engine opens this directory with OPEN_EXISTING during startup.
+         * Some source installs have an empty shader cache, so create it even
+         * when there were no loose shader files to copy. */
+        File shaderDir = new File(dest, "data/engine/shaders");
+        if (!shaderDir.isDirectory() && !shaderDir.mkdirs())
+            throw new IOException("cannot create data/engine/shaders");
         if (!installed(dest)) return new Result(false, S.t(R.string.imp_incomplete), n, done);
         try (FileOutputStream o = new FileOutputStream(new File(dest, MARKER))) {
             o.write(("files=" + n + "\nbytes=" + done + "\n").getBytes("UTF-8"));
