@@ -112,7 +112,7 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
         if (cf) {
             fputs("d3d9.samplerAnisotropy = 4\nd3d9.invariantPosition = True\nd3d9.maxFrameLatency = 2\nd3d9.floatEmulation = True\n", cf);
             if (strcmp(backendTag, "2.6.2") == 0)
-                fputs("dxvk.enableGraphicsPipelineLibrary = True\ndxvk.numCompilerThreads = 2\n", cf);
+                fputs("dxvk.enableGraphicsPipelineLibrary = False\ndxvk.numCompilerThreads = 2\n", cf);
             fclose(cf);
             setenv("DXVK_CONFIG_FILE", cp, 1);
         }
