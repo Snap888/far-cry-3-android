@@ -136,6 +136,163 @@ def main() -> None:
         "    Direct3DCreate9On12Ex;\n    dxvkAndroidSetInstanceProcAddr;\n    dxvkAndroidGetInstanceProcAddr;\n    dxvkAndroidSetWindow;\n    dxvkAndroidGetWindowHandle;\n    dxvkAndroidSetRenderSize;\n"
     )
 
+    # Match the Android portability policy already used by the 1.9.2b
+    # backend: never enable optional Vulkan features the selected physical
+    # device did not report. Keep shader/rasterizer generation consistent
+    # with the negotiated feature set.
+    device_cpp = output / "src/d3d9/d3d9_device.cpp"
+    replace_once(
+        device_cpp,
+        "namespace dxvk {\n",
+        "namespace dxvk {\n\n"
+        "  bool g_dxvk262ClipDistance = true;\n"
+        "  bool g_dxvk262DepthClamp = true;\n"
+        "  bool g_dxvk262FillModeNonSolid = true;\n"
+    )
+    replace_once(
+        device_cpp,
+        "    DxvkDeviceFeatures supported = adapter->features();\n"
+        "    DxvkDeviceFeatures enabled = {};\n",
+        "    DxvkDeviceFeatures supported = adapter->features();\n"
+        "    DxvkDeviceFeatures enabled = {};\n"
+        "    g_dxvk262ClipDistance = supported.core.features.shaderClipDistance;\n"
+        "    g_dxvk262DepthClamp = supported.core.features.depthClamp;\n"
+        "    g_dxvk262FillModeNonSolid = supported.core.features.fillModeNonSolid;\n"
+    )
+    optional_features = {
+        "enabled.core.features.geometryShader = VK_TRUE;":
+            "enabled.core.features.geometryShader = supported.core.features.geometryShader;",
+        "enabled.vk12.samplerMirrorClampToEdge = VK_TRUE;":
+            "enabled.vk12.samplerMirrorClampToEdge = supported.vk12.samplerMirrorClampToEdge;",
+        "enabled.vk13.shaderDemoteToHelperInvocation = VK_TRUE;":
+            "enabled.vk13.shaderDemoteToHelperInvocation = supported.vk13.shaderDemoteToHelperInvocation;",
+        "enabled.core.features.imageCubeArray = VK_TRUE;":
+            "enabled.core.features.imageCubeArray = supported.core.features.imageCubeArray;",
+        "enabled.core.features.depthClamp = VK_TRUE;":
+            "enabled.core.features.depthClamp = supported.core.features.depthClamp;",
+        "enabled.core.features.depthBiasClamp = VK_TRUE;":
+            "enabled.core.features.depthBiasClamp = supported.core.features.depthBiasClamp;",
+        "enabled.core.features.fillModeNonSolid = VK_TRUE;":
+            "enabled.core.features.fillModeNonSolid = supported.core.features.fillModeNonSolid;",
+        "enabled.core.features.sampleRateShading = VK_TRUE;":
+            "enabled.core.features.sampleRateShading = supported.core.features.sampleRateShading;",
+        "enabled.core.features.shaderClipDistance = VK_TRUE;":
+            "enabled.core.features.shaderClipDistance = supported.core.features.shaderClipDistance;",
+        "enabled.core.features.shaderCullDistance = VK_TRUE;":
+            "enabled.core.features.shaderCullDistance = supported.core.features.shaderCullDistance;",
+        "enabled.core.features.textureCompressionBC = VK_TRUE;":
+            "enabled.core.features.textureCompressionBC = supported.core.features.textureCompressionBC;",
+        "enabled.core.features.occlusionQueryPrecise = VK_TRUE;":
+            "enabled.core.features.occlusionQueryPrecise = supported.core.features.occlusionQueryPrecise;",
+        "enabled.core.features.multiViewport = VK_TRUE;":
+            "enabled.core.features.multiViewport = supported.core.features.multiViewport;",
+        "enabled.core.features.independentBlend = VK_TRUE;":
+            "enabled.core.features.independentBlend = supported.core.features.independentBlend;",
+    }
+    for old, new in optional_features.items():
+        replace_once(device_cpp, old, new)
+
+    replace_once(
+        device_cpp,
+        "    state.setPolygonMode(DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE])));\n",
+        "    state.setPolygonMode(g_dxvk262FillModeNonSolid\n"
+        "      ? DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE]))\n"
+        "      : VK_POLYGON_MODE_FILL);\n"
+    )
+
+    dxso_cpp = output / "src/dxso/dxso_compiler.cpp"
+    replace_once(
+        dxso_cpp,
+        "namespace dxvk {\n",
+        "namespace dxvk {\n\n  extern bool g_dxvk262ClipDistance;\n"
+    )
+    replace_once(
+        dxso_cpp,
+        "    m_module.enableCapability(spv::CapabilityClipDistance);\n",
+        "    if (g_dxvk262ClipDistance)\n"
+        "      m_module.enableCapability(spv::CapabilityClipDistance);\n"
+    )
+    replace_once(
+        dxso_cpp,
+        "    this->emitLinkerOutputSetup();\n\n"
+        "    this->emitVsClipping();\n",
+        "    this->emitLinkerOutputSetup();\n\n"
+        "    if (g_dxvk262ClipDistance)\n"
+        "      this->emitVsClipping();\n"
+    )
+
+    fixed_cpp = output / "src/d3d9/d3d9_fixed_function.cpp"
+    replace_once(
+        fixed_cpp,
+        "namespace dxvk {\n",
+        "namespace dxvk {\n\n  extern bool g_dxvk262ClipDistance;\n"
+    )
+    replace_once(
+        fixed_cpp,
+        "    if (m_vsKey.Data.Contents.VertexClipping)\n"
+        "      emitVsClipping(vtx);\n",
+        "    if (m_vsKey.Data.Contents.VertexClipping && g_dxvk262ClipDistance)\n"
+        "      emitVsClipping(vtx);\n"
+    )
+
+    graphics_cpp = output / "src/dxvk/dxvk_graphics.cpp"
+    replace_once(
+        graphics_cpp,
+        "namespace dxvk {\n",
+        "namespace dxvk {\n\n  extern bool g_dxvk262DepthClamp;\n"
+    )
+    replace_once(
+        graphics_cpp,
+        "    rsInfo.depthClampEnable         = VK_TRUE;\n",
+        "    rsInfo.depthClampEnable         = g_dxvk262DepthClamp;\n"
+    )
+    replace_once(
+        graphics_cpp,
+        "      rsInfo.depthClampEnable = !state.rs.depthClipEnable();\n",
+        "      rsInfo.depthClampEnable = g_dxvk262DepthClamp && !state.rs.depthClipEnable();\n"
+    )
+
+    for relative in ("src/dxvk/dxvk_meta_copy.cpp", "src/dxvk/dxvk_meta_resolve.cpp"):
+        meta_cpp = output / relative
+        replace_once(
+            meta_cpp,
+            "namespace dxvk {\n",
+            "namespace dxvk {\n\n  extern bool g_dxvk262DepthClamp;\n"
+        )
+        replace_once(
+            meta_cpp,
+            "    rsState.depthClampEnable = VK_TRUE;\n"
+            if relative.endswith("meta_copy.cpp")
+            else "    rsState.depthClampEnable    = VK_TRUE;\n",
+            "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n"
+        )
+        if relative.endswith("meta_copy.cpp"):
+            replace_once(
+                meta_cpp,
+                "    rsState.depthClampEnable = VK_TRUE;\n",
+                "    rsState.depthClampEnable = g_dxvk262DepthClamp;\n"
+            )
+
+    # DXVK's default native logger writes to stderr. Mirror its messages to
+    # logcat so the existing offline FC3 log export contains Vulkan/D3D errors.
+    log_cpp = output / "src/util/log/log.cpp"
+    replace_once(
+        log_cpp,
+        '#include "log.h"\n',
+        '#include "log.h"\n#ifdef __ANDROID__\n#include <android/log.h>\n#endif\n'
+    )
+    replace_once(
+        log_cpp,
+        "          std::cerr << adjusted;\n",
+        "          std::cerr << adjusted;\n"
+        "#ifdef __ANDROID__\n"
+        "          if (level >= LogLevel::Info)\n"
+        "            __android_log_print(level >= LogLevel::Error ? ANDROID_LOG_ERROR\n"
+        "              : level >= LogLevel::Warn ? ANDROID_LOG_WARN : ANDROID_LOG_INFO,\n"
+        '              "DXVK", "%s", adjusted.c_str());\n'
+        "#endif\n"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
