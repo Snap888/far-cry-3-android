@@ -474,6 +474,33 @@ def main() -> None:
         "              attrib.offset  = element.Offset;"
     )
 
+    # Adreno Vulkan drivers can dereference descriptor state while resetting
+    # command buffers if the descriptor pools were recycled first. Reset the
+    # command pools while all resources referenced by those buffers still exist.
+    cmdlist_cpp = output / "src/dxvk/dxvk_cmdlist.cpp"
+    replace_once(
+        cmdlist_cpp,
+        "  void DxvkCommandList::reset() {\n"
+        "    // Free resources and other objects\n"
+        "    // that are no longer in use\n"
+        "    m_objectTracker.clear();",
+        "  void DxvkCommandList::reset() {\n"
+        "    // Android: invalidate recorded command buffers before recycling\n"
+        "    // descriptor pools or releasing resources they reference.\n"
+        "    m_graphicsPool->reset();\n"
+        "    m_transferPool->reset();\n\n"
+        "    // Free resources and other objects\n"
+        "    // that are no longer in use\n"
+        "    m_objectTracker.clear();"
+    )
+    replace_once(
+        cmdlist_cpp,
+        "    // Reset actual command buffers and pools\n"
+        "    m_graphicsPool->reset();\n"
+        "    m_transferPool->reset();",
+        "    // Command buffers were reset before releasing their referenced resources."
+    )
+
     # Keep the surface teardown safe when Android destroys the native window
     # before the presenter has finished its lifecycle transition.
     replace_once(
