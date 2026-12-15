@@ -41,6 +41,14 @@ The Lazy JIT build then:
 
 The GitHub Actions workflow runs for pushes to this branch and uploads the test APK plus SHA-256 file. Runtime WSI messages (`setWindow`, `Vulkan loader handoff`, `createSurface begin/end`, `setRenderSize`) are written to Android logcat under `DXVK-Android-WSI`; D3D9 bridge and `Present` traces remain in the FC3 runtime log.
 
+## Android Vulkan feature negotiation and diagnostics
+
+The DXVK 2.6.2 preparation step now applies the Android portability policy used by the 1.9.2b path: optional Vulkan features are enabled only when the selected physical device reports support. This covers geometry shaders, sampler mirror clamp, shader demote, cube arrays, depth clamp/bias clamp, non-solid fill, sample-rate shading, clip/cull distances, BC compression, precise occlusion queries, multi-viewport and independent blending. Vertex clip-distance SPIR-V generation is disabled when the feature is unavailable; rasterizer depth clamp is gated in regular and meta pipelines; unsupported wireframe/point fill modes fall back to solid fill.
+
+DXVK Info/Warn/Error messages are mirrored to Android logcat under the `DXVK` tag. Together with the `DXVK-Android-WSI` loader/surface traces and the FC3 D3D9 bridge traces, exported diagnostics can now distinguish compiler/device-feature issues from loader, surface and present failures.
+
+These compatibility changes do not claim that the startup hang is fixed. The build verifies the patched source, Android ARM64 compiler/linker path, the D3D9 export and all five WSI/loader ABI exports. First-frame behavior still requires the device log from the test APK.
+
 ## CI validation record
 
 - Run `49326096887` / run number `529`, commit `534d607ea4c8cd9ff222275f32752729a87466d4`: successful ARM64 compile and APK assembly; log confirms the separate 3.4 MB `libdxvk262.so` and 12 MB `libfc3recomp.so` were built. Artifact: `far-cry-3-android-mod-test-529`.
