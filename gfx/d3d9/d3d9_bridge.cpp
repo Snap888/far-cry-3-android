@@ -15,6 +15,7 @@
 #include <stdexcept>
 #ifdef __ANDROID__
 #include <android/native_window.h>
+#include <unistd.h>
 #endif
 #include <atomic>
 #include <chrono>
