@@ -510,6 +510,12 @@ static uint32_t new_sync(int kind, int manual, int initial, int count, int max) 
     return tm_handle_new(o);
 }
 
+/* Startup sync diagnostics are capped to avoid flooding the Android log. */
+static uint32_t g_fc3_sync_diag_count;
+static int fc3_sync_diag_enabled(void) {
+    return __atomic_fetch_add(&g_fc3_sync_diag_count, 1u, __ATOMIC_RELAXED) < 384u;
+}
+
 /* named objects: the game uses names for single-instance checks only */
 typedef struct { char name[128]; uint32_t h; } named_obj;
 static named_obj g_named[64];
@@ -524,11 +530,21 @@ static void named_add(const char *n, uint32_t h) {
 static uint32_t create_named(const char *name, int kind, int manual, int initial, int count, int max) {
     if (name && *name) {
         uint32_t h = named_lookup(name);
-        if (h) { tm_set_last_error(ERROR_ALREADY_EXISTS); return tm_handle_dup(h); }
+        if (h) {
+            uint32_t dup = tm_handle_dup(h);
+            tm_set_last_error(ERROR_ALREADY_EXISTS);
+            if (fc3_sync_diag_enabled())
+                TM_INFO("FC3_SYNC_CREATE kind=%d handle=%08X reused=1 name=%s caller=%08X tid=%u",
+                        kind, dup, name, g_cur_func, tm_thread_id());
+            return dup;
+        }
     }
     uint32_t h = new_sync(kind, manual, initial, count, max);
     if (name && *name) named_add(name, h);
     tm_set_last_error(0);
+    if (fc3_sync_diag_enabled())
+        TM_INFO("FC3_SYNC_CREATE kind=%d handle=%08X reused=0 name=%s manual=%d initial=%d count=%d max=%d caller=%08X tid=%u",
+                kind, h, name ? name : "", manual, initial, count, max, g_cur_func, tm_thread_id());
     return h;
 }
 
@@ -553,6 +569,9 @@ static void shim_SetEvent(void) {
     tm_object *o = tm_handle_get(h, TMO_EVENT);
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 1); }
     tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock();
+    if (fc3_sync_diag_enabled())
+        TM_INFO("FC3_SYNC_SIGNAL op=set handle=%08X kind=%u caller=%08X tid=%u",
+                h, (unsigned)o->kind, g_cur_func, tm_thread_id());
     if (h == 0x378u) TM_INFO("FC3_MOBILE_EVENT_SET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     if (fc3_is_tracked_wait_handle(h))
         TM_INFO("FC3_WAIT_EVENT_SET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
@@ -563,6 +582,9 @@ static void shim_ResetEvent(void) {
     tm_object *o = tm_handle_get(h, TMO_EVENT);
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 1); }
     tm_sync_lock(); o->signaled = 0; tm_sync_unlock();
+    if (fc3_sync_diag_enabled())
+        TM_INFO("FC3_SYNC_SIGNAL op=reset handle=%08X kind=%u caller=%08X tid=%u",
+                h, (unsigned)o->kind, g_cur_func, tm_thread_id());
     if (h == 0x378u) TM_INFO("FC3_MOBILE_EVENT_RESET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     if (fc3_is_tracked_wait_handle(h))
         TM_INFO("FC3_WAIT_EVENT_RESET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
@@ -673,6 +695,16 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
 
 static void shim_WaitForSingleObject(void) {
     uint32_t h = ARG(0), ms = ARG(1);
+    tm_object *diag_o = tm_handle_get(h, 0);
+    uint32_t diag_kind = diag_o ? (uint32_t)diag_o->kind : 0xFFFFFFFFu;
+    uint32_t diag_signaled = 0;
+    if (diag_o) {
+        tm_sync_lock(); diag_signaled = (uint32_t)is_signaled(diag_o); tm_sync_unlock();
+    }
+    int diag_log = fc3_sync_diag_enabled();
+    if (diag_log)
+        TM_INFO("FC3_SYNC_WAIT_BEGIN api=single handle=%08X kind=%u timeout=%u signaled=%u caller=%08X tid=%u",
+                h, diag_kind, ms, diag_signaled, g_cur_func, tm_thread_id());
     if (ms == 0xFFFFFFFFu) {
         tm_object *o = tm_handle_get(h, 0);
         uint32_t kind = o ? (uint32_t)o->kind : 0xFFFFFFFFu;
@@ -688,6 +720,9 @@ static void shim_WaitForSingleObject(void) {
                 h, kind, signaled, manual, g_cur_func, tm_thread_id());
     }
     uint32_t result = tm_wait_multiple(1, &h, 0, ms);
+    if (diag_log)
+        TM_INFO("FC3_SYNC_WAIT_END api=single handle=%08X result=%08X caller=%08X tid=%u",
+                h, result, g_cur_func, tm_thread_id());
     if (h == 0x378u && (ms != 0 || result != WAIT_TIMEOUT))
         TM_INFO("FC3_MOBILE_EVENT_WAIT handle=%08X timeout=%u result=%08X caller=%08X tid=%u",
                 h, ms, result, g_cur_func, tm_thread_id());
@@ -697,8 +732,16 @@ static void shim_WaitForSingleObject(void) {
     RET(result, 2);
 }
 static void shim_WaitForSingleObjectEx(void) {
-    uint32_t h = ARG(0);
-    RET(tm_wait_multiple(1, &h, 0, ARG(1)), 3);
+    uint32_t h = ARG(0), ms = ARG(1);
+    int diag_log = fc3_sync_diag_enabled();
+    if (diag_log)
+        TM_INFO("FC3_SYNC_WAIT_BEGIN api=single_ex handle=%08X timeout=%u caller=%08X tid=%u",
+                h, ms, g_cur_func, tm_thread_id());
+    uint32_t result = tm_wait_multiple(1, &h, 0, ms);
+    if (diag_log)
+        TM_INFO("FC3_SYNC_WAIT_END api=single_ex handle=%08X result=%08X caller=%08X tid=%u",
+                h, result, g_cur_func, tm_thread_id());
+    RET(result, 3);
 }
 static void shim_WaitForMultipleObjects(void) {
     uint32_t n = ARG(0), arr = ARG(1), hs[64];
@@ -709,6 +752,10 @@ static void shim_WaitForMultipleObjects(void) {
 static void shim_CloseHandle(void) {
     uint32_t h = ARG(0);
     if (h == TM_PSEUDO_PROCESS || h == TM_PSEUDO_THREAD) RET(1, 1);
+    tm_object *diag_o = tm_handle_get(h, 0);
+    if (diag_o && fc3_sync_diag_enabled())
+        TM_INFO("FC3_SYNC_CLOSE handle=%08X kind=%u caller=%08X tid=%u",
+                h, (unsigned)diag_o->kind, g_cur_func, tm_thread_id());
     int ok = tm_handle_close(h);
     if (!ok) { TM_TRACE("CloseHandle(%08X) invalid", h); tm_set_last_error(ERROR_INVALID_HANDLE); }
     RET(ok, 1);
