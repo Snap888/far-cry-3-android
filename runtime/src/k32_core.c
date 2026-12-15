@@ -546,6 +546,8 @@ static void shim_CreateSemaphoreA(void) { RET(create_named(ARGS(3), TMO_SEMAPHOR
 static void shim_CreateSemaphoreW(void) { char n[256]; RET(create_named(ARG(3) ? tm_w2u(ARG(3), n, sizeof n) : NULL, TMO_SEMAPHORE, 0, 0, (int)ARG(1), (int)ARG(2)), 4); }
 static void shim_CreateSemaphoreExW(void) { char n[256]; RET(create_named(ARG(3) ? tm_w2u(ARG(3), n, sizeof n) : NULL, TMO_SEMAPHORE, 0, 0, (int)ARG(1), (int)ARG(2)), 6); }
 
+static int fc3_is_tracked_wait_handle(uint32_t h);
+
 static void shim_SetEvent(void) {
     uint32_t h = ARG(0);
     tm_object *o = tm_handle_get(h, TMO_EVENT);
