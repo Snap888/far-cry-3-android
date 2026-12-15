@@ -431,14 +431,17 @@ static void shim_GetLogicalProcessorInformation(void) {
         tm_set_last_error(ERROR_INVALID_PARAMETER);
         RET(0, 2);
     }
-    wr32(returned, required);
-    if (!buffer || ARG(2) < required) {
+    /* The second parameter is an in/out byte count, not a third size argument. */
+    uint32_t supplied = rd32(returned);
+    if (!buffer || supplied < required) {
+        wr32(returned, required);
         tm_set_last_error(ERROR_INSUFFICIENT_BUFFER);
         if (logged++ < 4)
             TM_INFO("GetLogicalProcessorInformation buffer=%08X size=%u required=%u -> INSUFFICIENT_BUFFER",
-                    buffer, ARG(2), required);
+                    buffer, supplied, required);
         RET(0, 2);
     }
+    wr32(returned, required);
     memset(G2H(buffer), 0, required);
     for (uint32_t cpu = 0; cpu < GUEST_LOGICAL_PROCESSORS; cpu++) {
         uint32_t record = buffer + cpu * GUEST_LPI_RECORD_SIZE;
@@ -449,7 +452,7 @@ static void shim_GetLogicalProcessorInformation(void) {
     tm_set_last_error(0);
     if (logged++ < 4)
         TM_INFO("GetLogicalProcessorInformation buffer=%08X size=%u records=%u mask=0xF -> OK",
-                buffer, ARG(2), GUEST_LOGICAL_PROCESSORS);
+                buffer, supplied, GUEST_LOGICAL_PROCESSORS);
     RET(1, 2);
 }
 static void shim_IsProcessorFeaturePresent(void) {
