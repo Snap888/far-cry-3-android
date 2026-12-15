@@ -394,6 +394,16 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     // Fast path for the hot IDirect3DDevice9 per-draw/state methods (95%+ of all calls).
     if(__builtin_expect(kind==2&&args[0]==fastDevAddr&&fastDev!=nullptr&&method>17,1)){
         auto device=fastDev;
+        // Trace the first draw submissions. The freeze report reaches shader creation
+        // but never Present; this distinguishes a missing scene/draw phase from a
+        // later presenter/queue stall without flooding the log with render-state calls.
+        if(method==81||method==82){
+            static std::atomic<uint32_t> drawTraceCount{0};
+            const uint32_t n=drawTraceCount.fetch_add(1,std::memory_order_relaxed);
+            if(n<96)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                "FrameTrace draw seq=%u method=%u primitive=%u arg2=%u arg3=%u arg4=%u arg5=%u",
+                n+1,method,args[1],args[2],args[3],args[4],args[5]);
+        }
         switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
         case 65:*argumentCount=3;return device->SetTexture(args[1],nativeObject<IDirect3DBaseTexture9>(args[2]));
@@ -424,6 +434,15 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
     }
     auto object=entry->native;
     if(kind==2&&!fastDev){fastDevAddr=args[0];fastDev=static_cast<IDirect3DDevice9*>(object);}
+    // Trace scene boundaries and explicit clears. No Present in the latest device log
+    // means these milestones identify the last stage reached before the game stalls.
+    if(kind==2&&(method==16||method==41||method==42||method==43)){
+        static std::atomic<uint32_t> sceneTraceCount{0};
+        const uint32_t n=sceneTraceCount.fetch_add(1,std::memory_order_relaxed);
+        if(n<256)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+            "FrameTrace scene seq=%u method=%u device=%08x thread=%ld arg1=%08x arg2=%08x arg3=%08x",
+            n+1,method,args[0],long(gettid()),args[1],args[2],args[3]);
+    }
     // Android may replace ANativeWindow after backgrounding, even at the same
     // pointer address. Override the destination with this surface generation so
     // DXVK recreates its presenter while keeping the game's device/resources.
