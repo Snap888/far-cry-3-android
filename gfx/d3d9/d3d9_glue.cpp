@@ -58,6 +58,7 @@ static bool g_paused = false;
 // Number of Present calls currently inside DXVK. Surface destruction must not
 // release the ANativeWindow while a swap-chain Present is still using it.
 static uint32_t g_present_active = 0;
+static bool g_present_parked = false;
 /* Frame timing (every 5 s, AC_FRAME_LOG=0 turns it off): frames, time from the end of one Present
  * to the start of the next (the game's CPU work + all other D3D calls) and time inside Present
  * (DXVK submission + waiting for a swap-chain image / vsync). */
@@ -110,11 +111,16 @@ static void before_present() {
     ft_start = ft_now();
     std::unique_lock<std::mutex> lk(g_pause_mu);
     while (g_paused) {
-        // Do not hold the guest machine lock while parked: the Android UI thread
-        // may need it while coordinating a pause/surface transition.
+        // Acknowledge the pause only after the render thread has reached this
+        // safe boundary. The UI thread may then replace/release the native window.
+        g_present_parked = true;
+        g_pause_cv.notify_all();
+        // Do not hold the guest machine lock while parked.
         int held = tm_machine_held();
         if (held) tm_machine_unlock();
         g_pause_cv.wait(lk, [] { return !g_paused; });
+        g_present_parked = false;
+        g_pause_cv.notify_all();
         lk.unlock();
         if (held) tm_machine_lock();
         lk.lock();
@@ -179,7 +185,9 @@ extern "C" int tm_wsi_pause(int paused, int wait_ms) {
     // Acknowledgement means no Present call is still using the old swap chain.
     // On timeout the caller must retain the old ANativeWindow reference.
     const auto timeout = std::chrono::milliseconds(wait_ms > 0 ? wait_ms : 0);
-    return g_pause_cv.wait_for(lk, timeout, [] { return g_present_active == 0; }) ? 1 : 0;
+    return g_pause_cv.wait_for(lk, timeout, [] {
+        return g_present_active == 0 && g_present_parked;
+    }) ? 1 : 0;
 }
 
 /* Diagnostic trace (AC_D3D_TRACE): 1 = log every distinct render state value, FOURCC format checks,
