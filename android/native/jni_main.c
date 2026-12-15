@@ -92,20 +92,18 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     for (int i = 0; i < 4; i++) { const char *u = (*env)->GetStringUTFChars(env, s[i], NULL); snprintf(g_paths[i], 1024, "%s", u); (*env)->ReleaseStringUTFChars(env, s[i], u); }
     setenv("FC3_GAME_DIR", g_paths[1], 1); /* lets the Orbit shim read bin/orbit_api.ini */
     acLoadCustomVulkanDriver(g_paths[3]);
-    /* SurfaceView may have handed us a Surface before startGame selected DXVK.
-     * Freeze the backend choice now and migrate that already-retained window
-     * into the matching WSI before the guest creates its D3D9 device. */
+    /* Establish DXVK config/cache paths before selecting the backend: selection
+     * dlopens libdxvk262.so, and DXVK may snapshot configuration during load. */
     const char *backend = getenv("AC_DXVK_BACKEND");
-    ac_d3d9_set_backend(backend);
     const char *backendTag = backend && strcmp(backend, "2.6.2") == 0 ? "2.6.2" : "1.9.2b";
-    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
-        "nativeStart backend requested=%s effective=%s",
-        backend ? backend : "(unset)", backendTag);
     char dxvkDir[1100];
     snprintf(dxvkDir, sizeof dxvkDir, "%s/dxvk-%s", g_paths[2], backendTag);
     mkdir(dxvkDir, 0700);
     setenv("DXVK_LOG_PATH", dxvkDir, 1);
-    setenv("DXVK_STATE_CACHE_PATH", dxvkDir, 1);
+    if (!getenv("DXVK_STATE_CACHE_PATH"))
+        setenv("DXVK_STATE_CACHE_PATH", dxvkDir, 1);
+    if (!getenv("DXVK_STATE_CACHE"))
+        setenv("DXVK_STATE_CACHE", "1", 1);
     /* Image quality on top of the game's own maximum settings: 16x anisotropic filtering (cheap on
      * mobile GPUs). A dxvk.conf given for development (DXVK_CONFIG_FILE) takes its place. */
     if (!getenv("DXVK_CONFIG_FILE")) {
@@ -119,6 +117,16 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
             setenv("DXVK_CONFIG_FILE", cp, 1);
         }
     }
+    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
+        "DXVK config=%s stateCache=%s",
+        getenv("DXVK_CONFIG_FILE") ? getenv("DXVK_CONFIG_FILE") : "(default)",
+        getenv("DXVK_STATE_CACHE_PATH") ? getenv("DXVK_STATE_CACHE_PATH") : "(default)");
+    /* The config and cache environment is now visible to the selected DXVK
+     * library before dlopen and before Direct3DCreate9. */
+    ac_d3d9_set_backend(backend);
+    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
+        "nativeStart backend requested=%s effective=%s",
+        backend ? backend : "(unset)", backendTag);
     acUpdateDxvk262VulkanProcAddr();
     /* DXVK, OpenAL Soft and the C++ runtime report on stderr, which goes nowhere
      * on Android: keep it next to the runtime log. */
