@@ -177,9 +177,19 @@ extern "C" void acLoadCustomVulkanDriver(const char* tempDir) {
         return;
     }
 
-    bool isCustom = (std::strcmp(mode, "custom") == 0) ||
-                    (std::strcmp(mode, "turnip") != 0 && extDir && *extDir && extLib && *extLib);
     std::string drvDir, drvLib, label, detectedGpu;
+    uint32_t detectedVendorId = 0;
+    bool isCustom = std::strcmp(mode, "custom") == 0;
+    // Auto prefers the installed custom driver only on Qualcomm Adreno 6xx/7xx,
+    // where the bundled Turnip path has been less reliable in this FC3/DXVK run.
+    // Explicit "system" and "turnip" modes retain their original behavior.
+    if (!isCustom && std::strcmp(mode, "auto") == 0
+        && extDir && *extDir && extLib && *extLib) {
+        detectedGpu = readKgslModel();
+        if (detectedGpu.empty())
+            detectedGpu = querySystemVulkanGpu(&detectedVendorId);
+        isCustom = isTurnipAutoGpu(detectedGpu, detectedVendorId);
+    }
 
     if (isCustom) {
         if (!extDir || !*extDir || !extLib || !*extLib) {
@@ -203,10 +213,11 @@ extern "C" void acLoadCustomVulkanDriver(const char* tempDir) {
             drvLib = "libvulkan_turnip.so";
             label = "Mesa Turnip (bundled)";
         } else {
-            uint32_t vendorId = 0;
-            detectedGpu = readKgslModel();
-            if (detectedGpu.empty()) detectedGpu = querySystemVulkanGpu(&vendorId);
-            if (!isTurnipAutoGpu(detectedGpu, vendorId)) {
+            if (detectedGpu.empty()) {
+                detectedGpu = readKgslModel();
+                if (detectedGpu.empty()) detectedGpu = querySystemVulkanGpu(&detectedVendorId);
+            }
+            if (!isTurnipAutoGpu(detectedGpu, detectedVendorId)) {
                 setSummary("Vulkan driver: System (auto, gpu='%s', path=libvulkan.so)", detectedGpu.c_str());
                 setenv("AC_VSYNC", "1", 0);
                 return;
