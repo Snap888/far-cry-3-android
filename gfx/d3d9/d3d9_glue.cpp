@@ -109,7 +109,7 @@ static void adpf_report(uint64_t work_ns, int target_fps) {
 static void before_present() {
     ft_start = ft_now();
     std::unique_lock<std::mutex> lk(g_pause_mu);
-    if (g_paused) {
+    while (g_paused) {
         // Do not hold the guest machine lock while parked: the Android UI thread
         // may need it while coordinating a pause/surface transition.
         int held = tm_machine_held();
