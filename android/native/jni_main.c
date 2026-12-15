@@ -154,6 +154,13 @@ void tm_user32_set_fill(int on);
 
 JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeSetSurface(JNIEnv *env, jclass c, jobject surface) {
     (void)c;
+    if (!surface && !tm_wsi_pause(1, 750)) {
+        /* Keep the DXVK-owned ANativeWindow reference alive if Present did not
+         * quiesce in time. Releasing it here can race the swap-chain thread. */
+        __android_log_print(ANDROID_LOG_WARN, "FC3Recomp",
+            "surface detach deferred: Present did not quiesce within 750 ms; retaining old window");
+        return;
+    }
     ANativeWindow *w = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
     if (w) {
         int ww = ANativeWindow_getWidth(w), hh = ANativeWindow_getHeight(w);
@@ -229,12 +236,13 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeKey(JNIEnv *env
  * extras: must be set before nativeStart. */
 /* Activity paused / resumed: hold the game at its next frame and silence the audio
  * device, so the surface can be destroyed and replaced under a running game. */
-void tm_wsi_pause(int paused, int wait_ms);
+int tm_wsi_pause(int paused, int wait_ms);
 void tm_audio_pause(int paused);
 JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativePause(JNIEnv *env, jclass c, jboolean paused) {
     (void)env; (void)c;
-    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp", "%s", paused ? "pause" : "resume");
-    tm_wsi_pause(paused ? 1 : 0, 500);
+    int quiesced = tm_wsi_pause(paused ? 1 : 0, 750);
+    __android_log_print(paused && !quiesced ? ANDROID_LOG_WARN : ANDROID_LOG_INFO,
+        "FC3Recomp", "%s Present-quiesced=%d", paused ? "pause" : "resume", quiesced);
     tm_audio_pause(paused ? 1 : 0);
 }
 
