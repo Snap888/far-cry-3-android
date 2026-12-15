@@ -323,6 +323,20 @@ def main() -> None:
         "    // Android landscape surfaces may remain suboptimal without requiring a\n    // swapchain rebuild. Other WSI backends retain the upstream recreation policy.\n    std::lock_guard lock(m_surfaceMutex);\n\n#ifdef DXVK_WSI_ANDROID\n    if (status != VK_SUCCESS && status != VK_SUBOPTIMAL_KHR) {\n#else\n    if (status != VK_SUCCESS) {\n#endif\n      Logger::info(str::format(\"Presenter: Got \", status, \", recreating swapchain\"));\n\n      m_dirtySwapchain = true;\n    }"
     )
 
+    # VK_SUBOPTIMAL_KHR still represents a usable frame on Android. Keep
+    # DXVK's latency accounting active instead of discarding every frame sample.
+    swapchain_cpp = output / "src/d3d9/d3d9_swapchain.cpp"
+    replace_once(
+        swapchain_cpp,
+        "      if (status == VK_SUCCESS)\n        m_latencyTracker->notifyCpuPresentEnd(m_wctx->frameId);\n      else",
+        "#ifdef DXVK_WSI_ANDROID\n      if (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)\n#else\n      if (status == VK_SUCCESS)\n#endif\n        m_latencyTracker->notifyCpuPresentEnd(m_wctx->frameId);\n      else"
+    )
+    replace_once(
+        swapchain_cpp,
+        "    if (m_latencyTracker && status == VK_SUCCESS) {",
+        "#ifdef DXVK_WSI_ANDROID\n    if (m_latencyTracker && (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)) {\n#else\n    if (m_latencyTracker && status == VK_SUCCESS) {\n#endif"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
