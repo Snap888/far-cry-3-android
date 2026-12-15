@@ -416,8 +416,42 @@ static void fill_sysinfo(uint32_t p) {
     wr32(p + 28, 0x10000);       /* allocation granularity */
     wr16(p + 32, 6); wr16(p + 34, 0x0F0B);
 }
-static void shim_GetSystemInfo(void) { fill_sysinfo(ARG(0)); RET(0, 1); }
-static void shim_GetNativeSystemInfo(void) { fill_sysinfo(ARG(0)); RET(0, 1); }
+/* GetLogicalProcessorInformation: the guest is a 32-bit x86 process.
+ * SYSTEM_LOGICAL_PROCESSOR_INFORMATION is 24 bytes in this ABI:
+ * DWORD_PTR ProcessorMask, DWORD Relationship, 16-byte union.
+ * Keep this topology consistent with GetSystemInfo (four guest CPUs).
+ */
+#define GUEST_LOGICAL_PROCESSORS 4u
+#define GUEST_LPI_RECORD_SIZE 24u
+static void shim_GetLogicalProcessorInformation(void) {
+    uint32_t buffer = ARG(0), returned = ARG(1);
+    const uint32_t required = GUEST_LOGICAL_PROCESSORS * GUEST_LPI_RECORD_SIZE;
+    static int logged;
+    if (!returned) {
+        tm_set_last_error(ERROR_INVALID_PARAMETER);
+        RET(0, 2);
+    }
+    wr32(returned, required);
+    if (!buffer || ARG(2) < required) {
+        tm_set_last_error(ERROR_INSUFFICIENT_BUFFER);
+        if (logged++ < 4)
+            TM_INFO("GetLogicalProcessorInformation buffer=%08X size=%u required=%u -> INSUFFICIENT_BUFFER",
+                    buffer, ARG(2), required);
+        RET(0, 2);
+    }
+    memset(G2H(buffer), 0, required);
+    for (uint32_t cpu = 0; cpu < GUEST_LOGICAL_PROCESSORS; cpu++) {
+        uint32_t record = buffer + cpu * GUEST_LPI_RECORD_SIZE;
+        wr32(record + 0, 1u << cpu); /* ProcessorMask */
+        wr32(record + 4, 0);         /* RelationProcessorCore */
+        wr8(record + 8, 0);          /* PROCESSOR_CORE_FLAG_NONE */
+    }
+    tm_set_last_error(0);
+    if (logged++ < 4)
+        TM_INFO("GetLogicalProcessorInformation buffer=%08X size=%u records=%u mask=0xF -> OK",
+                buffer, ARG(2), GUEST_LOGICAL_PROCESSORS);
+    RET(1, 2);
+}
 static void shim_IsProcessorFeaturePresent(void) {
     uint32_t f = ARG(0);
     /* 0 FP errata,1 x87 ok? 2 cmpxchg 3 MMX 6 XMMI(SSE) 7 3DNow 8 RDTSC 9 PAE 10 SSE2 */
@@ -904,7 +938,7 @@ static const tm_shim_def k32_core_shims[] = {
     K(FlsGetValue), K(FlsSetValue), K(GetSystemTimeAsFileTime), K(QueryPerformanceCounter), K(QueryPerformanceFrequency),
     K(GetTickCount), K(GetTickCount64), K(GetLocalTime), K(GetSystemTime), K(FileTimeToSystemTime),
     K(SystemTimeToFileTime), K(FileTimeToLocalFileTime), K(LocalFileTimeToFileTime), K(CompareFileTime),
-    K(GetTimeZoneInformation), K(GetSystemInfo), K(GetNativeSystemInfo), K(IsProcessorFeaturePresent), K(GetVersion),
+    K(GetTimeZoneInformation), K(GetSystemInfo), K(GetNativeSystemInfo), K(GetLogicalProcessorInformation), K(IsProcessorFeaturePresent), K(GetVersion),
     K(GetVersionExA), K(VerifyVersionInfoA), K(VerifyVersionInfoW), K(VerSetConditionMask), K(GetProcessAffinityMask),
     K(SetThreadAffinityMask), K(SetPriorityClass), K(GetPriorityClass), K(SetThreadPriority), K(GetThreadPriority),
     K(CreateEventA), K(CreateEventW), K(OpenEventW), K(CreateMutexA), K(CreateSemaphoreA), K(CreateSemaphoreW),
