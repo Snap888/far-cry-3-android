@@ -343,8 +343,8 @@ def main() -> None:
     spec_constants = output / "src/d3d9/d3d9_spec_constants.h"
     replace_once(
         spec_constants,
-        "    SpecClipPlaneCount,",
-        "    SpecClipPlaneCount,\n    SpecVertexInputScaledMask,"
+        "    SpecClipPlaneCount,     // 3 bits for 6 clip planes       | Bits : 3",
+        "    SpecClipPlaneCount,     // 3 bits for 6 clip planes       | Bits : 3\n    SpecVertexInputScaledMask, // 32-bit scaled vertex input mask"
     )
     replace_once(
         spec_constants,
