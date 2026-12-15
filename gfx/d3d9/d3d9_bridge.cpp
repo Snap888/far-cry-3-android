@@ -100,10 +100,11 @@ struct Dxvk262Backend {
 };
 Dxvk262Backend dxvk262;
 std::mutex dxvk262Mutex;
-bool dxvk262Selected(){
-    const char* value=std::getenv("AC_DXVK_BACKEND");
-    return value&&std::strcmp(value,"2.6.2")==0;
-}
+// The launcher selects the backend before nativeStart. Keep that decision in
+// native state instead of re-reading getenv from arbitrary Surface callbacks:
+// Android may deliver surfaceChanged/surfaceDestroyed before and after startup.
+std::atomic<bool> dxvk262Enabled{false};
+bool dxvk262Selected(){return dxvk262Enabled.load(std::memory_order_acquire);}
 bool ensureDxvk262(){
     std::lock_guard<std::mutex> lock(dxvk262Mutex);
     if(dxvk262.attempted)
@@ -131,6 +132,26 @@ bool ensureDxvk262(){
     if(rw&&rh)dxvk262.setRenderSize(rw,rh);
     NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","DXVK backend selected: 2.6.2 (isolated shared library)");
     return true;
+}
+// Called once by JNI after the selected Vulkan loader is ready. A Surface may
+// already have arrived (SurfaceView callbacks precede startGame), so migrate its
+// retained ANativeWindow reference from the legacy WSI to the selected backend.
+extern "C" void ac_d3d9_set_backend(const char* backend){
+    const bool use262=backend&&std::strcmp(backend,"2.6.2")==0;
+    dxvk262Enabled.store(use262,std::memory_order_release);
+    NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9","backend selection requested=%s effective=%s",
+        backend?backend:"(null)",use262?"2.6.2":"1.9.2b");
+    if(use262){
+        if(ensureDxvk262()){
+            dxvk262.setVulkanProcAddr(acGetVulkanInstanceProcAddr());
+            dxvk262.setWindow(hostWindow.load());
+        }
+        // Do not leave the same Android Surface retained by two WSI backends.
+        dxvkAndroidSetWindow(nullptr);
+    }else{
+        if(dxvk262.handle&&dxvk262.setWindow)dxvk262.setWindow(nullptr);
+        dxvkAndroidSetWindow(hostWindow.load());
+    }
 }
 HWND activeD3D9WindowHandle(){
     if(dxvk262Selected())return ensureDxvk262()?dxvk262.getWindowHandle():nullptr;
