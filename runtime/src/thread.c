@@ -392,7 +392,7 @@ int tm_tls_set(uint32_t i, uint32_t v) { if (i >= 64 || !T_SELF_OK || !t_self) r
 #include <execinfo.h>
 #endif
 typedef struct watchdog_record {
-    uint32_t tid, func, eax, ecx, esp, ebp;
+    uint32_t tid, func, eax, ecx, edx, ebx, esi, edi, esp, ebp;
 } watchdog_record;
 static int g_watchdog_pipe[2] = {-1, -1};
 
@@ -404,6 +404,10 @@ static void watchdog_sig(int sig) {
     r.func = g_cur_func;
     r.eax = g_eax;
     r.ecx = g_ecx;
+    r.edx = g_edx;
+    r.ebx = g_ebx;
+    r.esi = g_esi;
+    r.edi = g_edi;
     r.esp = g_esp;
     r.ebp = g_ebp;
     /* write() is async-signal-safe; O_NONBLOCK prevents a full pipe from
@@ -416,8 +420,15 @@ static void *watchdog_log_main(void *arg) {
     for (;;) {
         ssize_t n = read(g_watchdog_pipe[0], &r, sizeof(r));
         if (n == (ssize_t)sizeof(r)) {
-            TM_ERR("WD tid=%u func=%08X eax=%08X ecx=%08X esp=%08X ebp=%08X",
-                   r.tid, r.func, r.eax, r.ecx, r.esp, r.ebp);
+            TM_ERR("WD tid=%u func=%08X eax=%08X ebx=%08X ecx=%08X edx=%08X esi=%08X edi=%08X esp=%08X ebp=%08X",
+                   r.tid, r.func, r.eax, r.ebx, r.ecx, r.edx, r.esi, r.edi, r.esp, r.ebp);
+            if (r.func == 0x105A9374u && r.esi >= 0x10000u && r.esi < 0xF0000000u) {
+                uint32_t wait_handle = rd32(r.esi + 0x1F0u);
+                TM_ERR("WD_FC3_WAIT_TARGET tid=%u esi=%08X object=%08X handle=%08X stack=%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X",
+                       r.tid, r.esi, r.esi + 0x1F0u, wait_handle,
+                       rd32(r.esp), rd32(r.esp + 4), rd32(r.esp + 8), rd32(r.esp + 12),
+                       rd32(r.esp + 16), rd32(r.esp + 20), rd32(r.esp + 24), rd32(r.esp + 28));
+            }
         } else if (n < 0 && errno == EINTR) {
             continue;
         } else if (n <= 0) {
