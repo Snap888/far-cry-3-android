@@ -31,10 +31,10 @@ if [ ! -d third_party/libadrenotools/.git ]; then
   git clone -q --depth 1 --recursive https://github.com/bylaws/libadrenotools.git third_party/libadrenotools
 fi
 if [ ! -f third_party/turnip/libvulkan_turnip.so ]; then
-  echo "fetch Mesa Turnip v25.3.0-R5 (MIT open-source Adreno 6xx/7xx Vulkan driver)"
+  echo "fetch Mesa Turnip v25.3.0 R5 Auto (MIT open-source Adreno 6xx/7xx Vulkan driver)"
   mkdir -p third_party/turnip
   TMPZIP=$(mktemp /tmp/turnip.XXXXXX.zip)
-  if curl -fsSL -o "$TMPZIP" "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v25.3.0_r5/turnip_v25.3.0_r5.zip"; then
+  if curl -fsSL -o "$TMPZIP" "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v25.3.0-rc.05/Turnip_v25.3.0_R5_Auto.zip"; then
     python3 -c 'import zipfile, sys; z=zipfile.ZipFile(sys.argv[1]); n=[x for x in z.namelist() if x.endswith(".so")][0]; open(sys.argv[2],"wb").write(z.read(n))' "$TMPZIP" third_party/turnip/libvulkan_turnip.so
   else
     echo "warning: could not fetch Turnip ZIP; building without bundled Turnip"
