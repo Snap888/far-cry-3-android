@@ -401,9 +401,13 @@ uint32_t dispatchGuestD3D9(uint32_t token,const uint32_t* args,uint32_t* argumen
         if(method==81||method==82){
             static std::atomic<uint32_t> drawTraceCount{0};
             const uint32_t n=drawTraceCount.fetch_add(1,std::memory_order_relaxed);
-            if(n<96)NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
-                "FrameTrace draw seq=%u method=%u primitive=%u arg2=%u arg3=%u arg4=%u arg5=%u",
-                n+1,method,args[1],args[2],args[3],args[4],args[5]);
+            if(n<96){
+                const uint32_t arg4=method==82?args[4]:0;
+                const uint32_t arg5=method==82?args[5]:0;
+                NFS_RUNTIME_LOG(ANDROID_LOG_INFO,"D3D9",
+                    "FrameTrace draw seq=%u method=%u primitive=%u arg2=%u arg3=%u arg4=%u arg5=%u",
+                    n+1,method,args[1],args[2],args[3],arg4,arg5);
+            }
         }
         switch(method){
         case 57:*argumentCount=3;return device->SetRenderState(static_cast<D3DRENDERSTATETYPE>(args[1]),args[2]);
