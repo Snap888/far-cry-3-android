@@ -167,3 +167,20 @@ The launcher now enables the existing guest-thread watchdog by default (`TM_WATC
 The 2026-12-15 12:18 report shows repeated successful DXVK 2.6.2 Android surface creation and successful D3D9 device creation. It does not contain a native `Fatal signal` / tombstone for the final process. It does contain watchdog register dumps followed by Android main-Looper warnings (33.3 s slow dispatch and 8.2 s slow dispatch). The earlier watchdog signal handler called `TM_ERR` directly. That logger takes a pthread mutex and writes through the shared log sink; a signal can interrupt a guest thread while it owns that same mutex, causing a self-deadlock and potentially blocking the UI's native log-tail polling. The watchdog therefore had a diagnostic-path deadlock bug.
 
 The signal handler now only copies six thread-local register values into a fixed-size record and writes it to a nonblocking pipe. A separate logger thread formats and emits the record using the normal runtime logger. No mutex, stdio, Android logging, or guest-memory dereference occurs in the signal handler. If the pipe is full, the snapshot is dropped instead of blocking the inspected guest thread. This correction removes the watchdog's known signal-handler lock inversion; it does not by itself explain or fix the separate DXVK 2.6.2 pre-first-frame stall. The supplied log confirms `vkCreateAndroidSurfaceKHR` returned success, but contains no later Present from the 2.6.2 process.
+
+
+## FC3.dll INFINITE wait diagnostics
+
+The runtime now records every WaitForSingleObject(handle, INFINITE) call with the
+guest caller address, guest thread ID, object kind, and the event's initial signaled
+and manual-reset state. It retains the most recent 16 such handles and logs matching
+SetEvent and ResetEvent operations. A matching FC3_WAIT_EVENT_SET followed by no
+FC3_WAIT_INFINITE_END points to a wakeup/condition-variable problem; no matching
+SetEvent indicates that the guest-side producer did not signal the object. This
+instrumentation is diagnostic only and does not change wait semantics.
+
+The supplied FC3.dll maps watchdog function 0x105A9374 to an INFINITE wait on the
+handle stored at [this + 0x1F0], after clearing [this + 0x09]. Its caller is
+0x1058067D (tail jump at 0x10580687). The following code initializes four font
+resources, so the wait precedes that initialization. The next runtime log should
+identify the actual handle and whether any guest thread signals it.
