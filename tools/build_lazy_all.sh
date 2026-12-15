@@ -114,7 +114,7 @@ rm -rf android/app/build/outputs/apk android/app/build/intermediates/apk android
 # Retry transient repository throttling/outages without hiding the original Gradle error.
 GRADLE_ATTEMPT=1
 while :; do
-  if (cd android && sh ./gradlew --no-daemon --refresh-dependencies -q assembleDebug); then
+  if (cd android && sh ./gradlew --no-daemon -q assembleDebug); then
     break
   fi
   if [ "$GRADLE_ATTEMPT" -ge 3 ]; then
