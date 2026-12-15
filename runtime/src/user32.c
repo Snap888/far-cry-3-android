@@ -126,9 +126,12 @@ uint32_t tm_user32_register_class_w(uint32_t c) {
     k->bg = rd32(c + 28);
     k->menu = rd32(c + 32);
     snprintf(k->name, sizeof k->name, "%s", class_name);
+    /* RegisterClassW is currently used by Gear's hidden OpenGL probe. It must
+     * never become the Android game's presentation surface. */
+    k->builtin = 1;
     k->atom = 0xC000u + (uint32_t)g_ncls;
     g_ncls++;
-    TM_INFO("RegisterClassW(%s, wndproc %08X) -> %04X", k->name, k->wndproc, k->atom);
+    TM_INFO("RegisterClassW(%s, wndproc %08X, probe=1) -> %04X", k->name, k->wndproc, k->atom);
     return k->atom;
 }
 
