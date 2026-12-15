@@ -740,7 +740,10 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         }
         String drvMode = Launcher.get(prefs, "driver");
         if (!envs.contains(";AC_VK_DRIVER=")) nativeSetEnv("AC_VK_DRIVER", drvMode);
-        if ("custom".equals(drvMode) && customDrivers.hasInstalled()) {
+        // In auto mode the native selector prefers an installed custom
+        // driver on Qualcomm instead of silently choosing the bundled Turnip.
+        // Explicit "system" and "turnip" modes still take precedence.
+        if (customDrivers.hasInstalled()) {
             if (!envs.contains(";AC_VK_DRIVER_DIR=")) nativeSetEnv("AC_VK_DRIVER_DIR", customDrivers.getDir());
             if (!envs.contains(";AC_VK_DRIVER_LIB=")) nativeSetEnv("AC_VK_DRIVER_LIB", customDrivers.getLib());
             if (!envs.contains(";AC_VK_DRIVER_NAME=")) nativeSetEnv("AC_VK_DRIVER_NAME", customDrivers.getName());
