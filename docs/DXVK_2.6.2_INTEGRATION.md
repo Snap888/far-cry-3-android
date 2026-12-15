@@ -18,6 +18,8 @@ The launcher persists a backend choice (`1.9.2b` or experimental `2.6.2`). `Main
 
 When 2.6.2 is selected, the D3D9 bridge loads `libdxvk262.so`, resolves `Direct3DCreate9` plus the shared `dxvkAndroid*` C ABI, and forwards the native window, render size and window handle. The WSI retains its own `ANativeWindow` reference and uses a generation-specific opaque HWND token. `createSurface` acquires a temporary window reference and releases the WSI mutex before calling the Vulkan driver, so a driver callback cannot deadlock against window replacement. Missing library/ABI is a hard error; it does not silently fall back to 1.9.2b.
 
+The backend choice is now latched in native state by `ac_d3d9_set_backend` once `nativeStart` begins, after the Vulkan driver has been selected. This is important because Android delivers the initial `surfaceChanged` callback before the launcher's `startGame` path has set `AC_DXVK_BACKEND`. The initial Surface may therefore first be registered with the legacy 1.9.2b WSI. Startup explicitly migrates the retained window into the selected 2.6.2 WSI and releases the legacy WSI's duplicate reference; subsequent attach/detach callbacks use the latched backend rather than re-reading process environment state. Logs now record requested and effective backend values at native startup and at each handoff.
+
 The selected Vulkan driver's `vkGetInstanceProcAddr` is injected into 2.6.2 after System/Turnip/Custom driver selection. The Android WSI bootstrap is selected with `DXVK_WSI_DRIVER=Android`. This is intended to preserve the app's existing custom Turnip/Freedreno loader.
 
 Each backend has separate runtime data:
@@ -120,6 +122,16 @@ check. If the wait times out, the JNI layer deliberately retains the previous
 DXVK-owned `ANativeWindow` reference instead of releasing it while the
 swap-chain may still be using it. The next valid surface replaces the retained
 reference.
+
+The 1.9.2b WSI remains the reference implementation: it serializes window
+replacement and Vulkan surface creation with its window mutex and owns one
+reference to the active `ANativeWindow`. The 2.6.2 WSI uses the same ownership
+contract but takes a temporary reference under the mutex before calling the
+Vulkan driver, then releases it after `vkCreateAndroidSurfaceKHR`; this avoids
+holding the global WSI mutex across a driver call. The FC3 bridge now routes
+all lifecycle changes to one latched backend and explicitly drops the inactive
+backend's reference, rather than allowing both WSI implementations to retain
+the same Surface.
 
 The Android activity also records `surfaceCreated`, `surfaceChanged`,
 `surfaceDestroyed`, `onPause`, and `onResume` state to the FC3 log. This
