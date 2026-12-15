@@ -111,7 +111,21 @@ step "6/6 APK + SHA-256"
 echo "sdk.dir=$SDK" > android/local.properties
 export GRADLE_USER_HOME="$ROOT/work/gradle" ANDROID_USER_HOME="$ROOT/work/android-user"
 rm -rf android/app/build/outputs/apk android/app/build/intermediates/apk android/app/build/intermediates/incremental/packageDebug
-(cd android && sh ./gradlew --no-daemon -q assembleDebug)
+# Retry transient repository throttling/outages without hiding the original Gradle error.
+GRADLE_ATTEMPT=1
+while :; do
+  if (cd android && sh ./gradlew --no-daemon --refresh-dependencies -q assembleDebug); then
+    break
+  fi
+  if [ "$GRADLE_ATTEMPT" -ge 3 ]; then
+    echo "Gradle APK build failed after $GRADLE_ATTEMPT attempts" >&2
+    exit 1
+  fi
+  WAIT=$((GRADLE_ATTEMPT * 20))
+  echo "Gradle dependency/build attempt $GRADLE_ATTEMPT failed; retrying in ${WAIT}s..." >&2
+  sleep "$WAIT"
+  GRADLE_ATTEMPT=$((GRADLE_ATTEMPT + 1))
+done
 VER=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts)
 APK="out/FarCry3-Android-$VER-lazy.apk"
 cp android/app/build/outputs/apk/debug/app-debug.apk "$APK"
