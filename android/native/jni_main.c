@@ -106,6 +106,13 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     mkdir(dxvkDir, 0700);
     setenv("DXVK_LOG_PATH", dxvkDir, 1);
     setenv("DXVK_STATE_CACHE_PATH", dxvkDir, 1);
+    /* The 2.6.2 Android pipeline-cache reader may still load the previous
+     * driver-matched cache, but its periodic vkGetPipelineCacheData writer is
+     * disabled: it is not synchronized with concurrent pipeline compilation. */
+    if (strcmp(backendTag, "2.6.2") == 0)
+        setenv("DXVK_STATE_CACHE_WRITE", "0", 1);
+    else
+        unsetenv("DXVK_STATE_CACHE_WRITE");
     /* Image quality on top of the game's own maximum settings: 16x anisotropic filtering (cheap on
      * mobile GPUs). A dxvk.conf given for development (DXVK_CONFIG_FILE) takes its place. */
     if (!getenv("DXVK_CONFIG_FILE")) {
