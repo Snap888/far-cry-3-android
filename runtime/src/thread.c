@@ -424,10 +424,29 @@ static void *watchdog_log_main(void *arg) {
                    r.tid, r.func, r.eax, r.ebx, r.ecx, r.edx, r.esi, r.edi, r.esp, r.ebp);
             if (r.func == 0x105A9374u && r.esi >= 0x10000u && r.esi < 0xF0000000u) {
                 uint32_t wait_handle = rd32(r.esi + 0x1F0u);
-                TM_ERR("WD_FC3_WAIT_TARGET tid=%u esi=%08X object=%08X handle=%08X stack=%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X",
+                uint32_t target_module = tm_loaded_module_for_addr(wait_handle);
+                TM_ERR("WD_FC3_OBJECT_FIELD tid=%u esi=%08X field=%08X value=%08X target_module=%s target_base=%08X target_rva=%08X stack=%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X",
                        r.tid, r.esi, r.esi + 0x1F0u, wait_handle,
+                       target_module ? tm_loaded_module_name(target_module) : "<not-in-module>",
+                       target_module, target_module ? wait_handle - target_module : 0,
                        rd32(r.esp), rd32(r.esp + 4), rd32(r.esp + 8), rd32(r.esp + 12),
                        rd32(r.esp + 16), rd32(r.esp + 20), rd32(r.esp + 24), rd32(r.esp + 28));
+                if (target_module) {
+                    const uint8_t *bytes = (const uint8_t *)G2H(wait_handle);
+                    char hex[3 * 32 + 1];
+                    for (unsigned i = 0; i < 32; i++)
+                        snprintf(hex + i * 3, sizeof(hex) - i * 3, "%02X%s", bytes[i], i == 31 ? "" : " ");
+                    TM_ERR("WD_FC3_OBJECT_BYTES tid=%u target=%08X bytes=%s", r.tid, wait_handle, hex);
+                }
+                uint32_t func_module = tm_loaded_module_for_addr(r.func);
+                if (func_module) {
+                    const uint8_t *bytes = (const uint8_t *)G2H(r.func);
+                    char hex[3 * 32 + 1];
+                    for (unsigned i = 0; i < 32; i++)
+                        snprintf(hex + i * 3, sizeof(hex) - i * 3, "%02X%s", bytes[i], i == 31 ? "" : " ");
+                    TM_ERR("WD_FC3_FUNCTION_BYTES tid=%u func=%08X module=%s rva=%08X bytes=%s",
+                           r.tid, r.func, tm_loaded_module_name(func_module), r.func - func_module, hex);
+                }
             }
         } else if (n < 0 && errno == EINTR) {
             continue;

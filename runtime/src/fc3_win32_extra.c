@@ -170,10 +170,18 @@ static void shim_CreateFiber(void) {
     RET(f->handle_va, 3);
 }
 
+static uint32_t g_fc3_startup_fiber_trace;
 static void shim_SwitchToFiber(void) {
     uint32_t dst_va = ARG(0);
     fc3_fiber *dst = fiber_lookup(dst_va);
     fc3_fiber *cur = t_cur_fiber;
+    if (g_cur_func == 0x105A9374u &&
+        __atomic_fetch_add(&g_fc3_startup_fiber_trace, 1u, __ATOMIC_RELAXED) < 64u) {
+        TM_INFO("FC3_TARGET_FIBER_SWITCH src=%08X dst=%08X src_active=%d src_dead=%d dst_active=%d dst_dead=%d tid=%u",
+                cur ? cur->handle_va : 0, dst_va,
+                cur ? cur->active : -1, cur ? cur->dead : -1,
+                dst ? dst->active : -1, dst ? dst->dead : -1, tm_thread_id());
+    }
     if (!dst || dst == cur || !cur) RET(0, 1);
 
     /* Save current fiber's TIB/SEH and hand off this OS thread's TEB/TID/TLS to dst */

@@ -693,8 +693,24 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
     return result;
 }
 
+/* The FC3 startup watchdog identifies this guest function as the persistent
+ * execution point. Trace its actual Win32 wait/sleep calls instead of treating
+ * an arbitrary object field as a HANDLE. Keep the trace bounded. */
+static uint32_t g_fc3_startup_wait_trace;
+static int fc3_startup_wait_trace(void) {
+    if (g_cur_func != 0x105A9374u) return 0;
+    return __atomic_fetch_add(&g_fc3_startup_wait_trace, 1u, __ATOMIC_RELAXED) < 96u;
+}
 static void shim_WaitForSingleObject(void) {
     uint32_t h = ARG(0), ms = ARG(1);
+    int target_trace = fc3_startup_wait_trace();
+    tm_object *target_obj = target_trace ? tm_handle_get(h, 0) : NULL;
+    if (target_trace) {
+        uint32_t signaled = 0;
+        if (target_obj) { tm_sync_lock(); signaled = (uint32_t)is_signaled(target_obj); tm_sync_unlock(); }
+        TM_INFO("FC3_TARGET_WAIT_BEGIN api=single handle=%08X timeout=%u kind=%u signaled=%u tid=%u",
+                h, ms, target_obj ? (uint32_t)target_obj->kind : 0xFFFFFFFFu, signaled, tm_thread_id());
+    }
     tm_object *diag_o = tm_handle_get(h, 0);
     uint32_t diag_kind = diag_o ? (uint32_t)diag_o->kind : 0xFFFFFFFFu;
     uint32_t diag_signaled = 0;
@@ -720,6 +736,8 @@ static void shim_WaitForSingleObject(void) {
                 h, kind, signaled, manual, g_cur_func, tm_thread_id());
     }
     uint32_t result = tm_wait_multiple(1, &h, 0, ms);
+    if (target_trace)
+        TM_INFO("FC3_TARGET_WAIT_END api=single handle=%08X result=%08X tid=%u", h, result, tm_thread_id());
     if (diag_log)
         TM_INFO("FC3_SYNC_WAIT_END api=single handle=%08X result=%08X caller=%08X tid=%u",
                 h, result, g_cur_func, tm_thread_id());
@@ -733,11 +751,18 @@ static void shim_WaitForSingleObject(void) {
 }
 static void shim_WaitForSingleObjectEx(void) {
     uint32_t h = ARG(0), ms = ARG(1);
+    int target_trace = fc3_startup_wait_trace();
+    tm_object *target_obj = target_trace ? tm_handle_get(h, 0) : NULL;
+    if (target_trace)
+        TM_INFO("FC3_TARGET_WAIT_BEGIN api=single_ex handle=%08X timeout=%u kind=%u tid=%u",
+                h, ms, target_obj ? (uint32_t)target_obj->kind : 0xFFFFFFFFu, tm_thread_id());
     int diag_log = fc3_sync_diag_enabled();
     if (diag_log)
         TM_INFO("FC3_SYNC_WAIT_BEGIN api=single_ex handle=%08X timeout=%u caller=%08X tid=%u",
                 h, ms, g_cur_func, tm_thread_id());
     uint32_t result = tm_wait_multiple(1, &h, 0, ms);
+    if (target_trace)
+        TM_INFO("FC3_TARGET_WAIT_END api=single_ex handle=%08X result=%08X tid=%u", h, result, tm_thread_id());
     if (diag_log)
         TM_INFO("FC3_SYNC_WAIT_END api=single_ex handle=%08X result=%08X caller=%08X tid=%u",
                 h, result, g_cur_func, tm_thread_id());
@@ -746,7 +771,22 @@ static void shim_WaitForSingleObjectEx(void) {
 static void shim_WaitForMultipleObjects(void) {
     uint32_t n = ARG(0), arr = ARG(1), hs[64];
     for (uint32_t i = 0; i < n && i < 64; i++) hs[i] = rd32(arr + 4 * i);
-    RET(tm_wait_multiple(n, hs, ARG(2) != 0, ARG(3)), 4);
+    int target_trace = fc3_startup_wait_trace();
+    if (target_trace) {
+        char list[256]; size_t used = 0;
+        for (uint32_t i = 0; i < n && i < 4; i++) {
+            tm_object *o = tm_handle_get(hs[i], 0);
+            int wrote = snprintf(list + used, sizeof(list) - used, "%s%08X/k%u",
+                i ? "," : "", hs[i], o ? (uint32_t)o->kind : 0xFFFFFFFFu);
+            if (wrote > 0) used += (size_t)wrote < sizeof(list) - used ? (size_t)wrote : sizeof(list) - used - 1;
+        }
+        TM_INFO("FC3_TARGET_WAIT_BEGIN api=multiple count=%u all=%u timeout=%u handles=%s tid=%u",
+                n, ARG(2) != 0, ARG(3), list, tm_thread_id());
+    }
+    uint32_t result = tm_wait_multiple(n, hs, ARG(2) != 0, ARG(3));
+    if (target_trace)
+        TM_INFO("FC3_TARGET_WAIT_END api=multiple result=%08X tid=%u", result, tm_thread_id());
+    RET(result, 4);
 }
 
 static void shim_CloseHandle(void) {
@@ -920,6 +960,8 @@ static void shim_GetExitCodeThread(void) { int ok; uint32_t c = tm_thread_exit_c
 static void shim_GetThreadId(void) { RET(tm_thread_handle_tid(ARG(0)), 1); }
 static void shim_Sleep(void) {
     uint32_t ms = ARG(0);
+    int target_trace = fc3_startup_wait_trace();
+    if (target_trace) TM_INFO("FC3_TARGET_SLEEP_BEGIN api=Sleep ms=%u tid=%u", ms, tm_thread_id());
     int held = tm_machine_held();
     if (ms == 0) { if (held) tm_machine_yield(); else sched_yield(); RET(0, 1); }
     if (held) tm_machine_unlock();
@@ -929,6 +971,8 @@ static void shim_Sleep(void) {
 }
 static void shim_SleepEx(void) {
     uint32_t ms = ARG(0);
+    int target_trace = fc3_startup_wait_trace();
+    if (target_trace) TM_INFO("FC3_TARGET_SLEEP_BEGIN api=SleepEx ms=%u tid=%u", ms, tm_thread_id());
     int held = tm_machine_held();
     if (ms == 0) { if (held) tm_machine_yield(); else sched_yield(); RET(0, 2); }
     if (held) tm_machine_unlock();
