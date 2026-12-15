@@ -85,16 +85,22 @@ static void *boot(void *arg) {
 static void rumble_init(JNIEnv *env, jclass c);
 extern void acLoadCustomVulkanDriver(const char *tempDir);
 extern void acUpdateDxvk262VulkanProcAddr(void);
+extern void ac_d3d9_set_backend(const char *backend);
 JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *env, jclass c, jstring exe, jstring game, jstring user, jstring temp) {
     (void)c;
     jstring s[4] = { exe, game, user, temp };
     for (int i = 0; i < 4; i++) { const char *u = (*env)->GetStringUTFChars(env, s[i], NULL); snprintf(g_paths[i], 1024, "%s", u); (*env)->ReleaseStringUTFChars(env, s[i], u); }
     setenv("FC3_GAME_DIR", g_paths[1], 1); /* lets the Orbit shim read bin/orbit_api.ini */
     acLoadCustomVulkanDriver(g_paths[3]);
-    /* Keep the two DXVK generations isolated: their logs, configs and pipeline
-     * caches must never share files or cache keys. */
+    /* SurfaceView may have handed us a Surface before startGame selected DXVK.
+     * Freeze the backend choice now and migrate that already-retained window
+     * into the matching WSI before the guest creates its D3D9 device. */
     const char *backend = getenv("AC_DXVK_BACKEND");
+    ac_d3d9_set_backend(backend);
     const char *backendTag = backend && strcmp(backend, "2.6.2") == 0 ? "2.6.2" : "1.9.2b";
+    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
+        "nativeStart backend requested=%s effective=%s",
+        backend ? backend : "(unset)", backendTag);
     char dxvkDir[1100];
     snprintf(dxvkDir, sizeof dxvkDir, "%s/dxvk-%s", g_paths[2], backendTag);
     mkdir(dxvkDir, 0700);
