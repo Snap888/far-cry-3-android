@@ -82,3 +82,25 @@ Before starting the game, the launcher starts a bounded background logcat captur
 - The export report also includes the native game process logs (`files/game.log` and `files/game-previous.log`), `fc3recomp.log`, `stderr.log`, crash/stopdump files and a recent logcat snapshot.
 
 No USB debugging, computer or ADB connection is needed. After a freeze and device reboot, launch FC3Recomp again, open the launcher diagnostics and use **Export log**. In the Android document picker, save the generated `farcry3-log-*.txt` report to Downloads and share that single file. The capture is started before `nativeStart` so the first Vulkan/WSI messages are retained. This is diagnostic logging only; it does not itself resolve a driver hang.
+
+## FC3 startup hang: processor-topology API
+
+The DXVK 2.6.2 hang investigation showed that XAudio2's engine callback was advancing
+while no source voices had been created. This places the observed stall before the
+game starts submitting sound and does not establish audio output as the cause.
+
+The runtime previously returned NULL for dynamic
+`GetProcAddress(kernel32.dll, "GetLogicalProcessorInformation")` lookups.
+FC3's worker/system-detection threads repeatedly queried this API. The kernel32
+shim now implements the 32-bit x86 `SYSTEM_LOGICAL_PROCESSOR_INFORMATION`
+buffer contract: the required size is returned through the in/out second
+parameter, and four guest processor-core records are returned consistently
+with `GetSystemInfo`'s four-processor topology.
+
+Expected runtime evidence on the next test:
+- `GetProcAddress(kernel32.dll, GetLogicalProcessorInformation)` resolves nonzero.
+- `GetLogicalProcessorInformation ... -> INSUFFICIENT_BUFFER` may appear for the
+  normal size-query call, followed by `-> OK` for the populated buffer.
+- If the hang persists, the next investigation should follow the caller's
+  post-topology path and the unresolved Toolhelp APIs; this shim alone does not
+  prove the startup hang is fixed.
