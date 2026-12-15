@@ -108,8 +108,9 @@ uint32_t tm_user32_register_class_w(uint32_t c) {
      * CreateWindowExW and the hidden OpenGL probe window could never be found. */
     for (int i = 0; i < g_ncls; i++) {
         if (!strcasecmp(g_cls[i].name, class_name)) {
-            tm_set_last_error(1410);
-            return 0;
+            /* The Gear probe may be requested more than once in a process.
+             * Reuse its registered atom rather than failing the second probe. */
+            return g_cls[i].atom;
         }
     }
     if (g_ncls >= 64) { tm_set_last_error(1410); return 0; }
