@@ -37,7 +37,7 @@ typedef struct {
     uint32_t longs[16];
 } tm_window;
 
-typedef struct { uint32_t atom; char name[128]; uint32_t wndproc, style, extra, instance, icon, cursor, bg, menu, extra_wnd; } tm_wclass;
+typedef struct { uint32_t atom; char name[128]; uint32_t wndproc, style, extra, instance, icon, cursor, bg, menu, extra_wnd; uint32_t builtin; } tm_wclass;
 
 #define MAX_WIN 64
 static tm_window g_win[MAX_WIN];
@@ -112,9 +112,35 @@ static void shim_UnregisterClassW(void) { RET(1, 2); }
 
 static tm_wclass *cls_find(uint32_t name) {
     char n[128];
-    if (name < 0x10000) { for (int i = 0; i < g_ncls; i++) if (g_cls[i].atom == name) return &g_cls[i]; return NULL; }
+    if (name < 0x10000) {
+        for (int i = 0; i < g_ncls; i++) if (g_cls[i].atom == name) return &g_cls[i];
+        return NULL;
+    }
     tm_w2u(name, n, sizeof n);
     for (int i = 0; i < g_ncls; i++) if (!strcasecmp(g_cls[i].name, n)) return &g_cls[i];
+
+    /* Windows provides these classes without RegisterClassEx. Gear's hardware
+     * probe creates a hidden STATIC window to obtain a DC; rejecting that
+     * predefined class aborts the probe before it can release its resources. */
+    static const char *const builtin_names[] = {
+        "STATIC", "BUTTON", "EDIT", "LISTBOX", "COMBOBOX", "SCROLLBAR",
+        "MDICLIENT", "TOOLTIPS_CLASS32", "SysListView32", "SysTreeView32",
+        "ComboBoxEx32", "msctls_trackbar32", "msctls_progress32"
+    };
+    for (size_t i = 0; i < sizeof builtin_names / sizeof builtin_names[0]; i++) {
+        if (strcasecmp(n, builtin_names[i])) continue;
+        if (g_ncls >= 64) return NULL;
+        tm_wclass *k = &g_cls[g_ncls];
+        memset(k, 0, sizeof *k);
+        snprintf(k->name, sizeof k->name, "%s", builtin_names[i]);
+        k->wndproc = tm_proc_address("user32.dll", "DefWindowProcW");
+        k->atom = 0xC000u + (uint32_t)g_ncls;
+        k->builtin = 1;
+        g_ncls++;
+        TM_INFO("RegisterBuiltinWindowClass(%s, wndproc %08X) -> %04X",
+                k->name, k->wndproc, k->atom);
+        return k;
+    }
     return NULL;
 }
 
@@ -124,7 +150,14 @@ static void shim_CreateWindowExW(void) {
     int x = (int)ARG(4), y = (int)ARG(5), w = (int)ARG(6), h = (int)ARG(7);
     uint32_t parent = ARG(8), menu = ARG(9), inst = ARG(10), param = ARG(11);
     tm_wclass *k = cls_find(clsname);
-    if (!k) { TM_WARN("CreateWindowExW: unknown class"); tm_set_last_error(1407); RET(0, 12); }
+    if (!k) {
+        char requested_class[128];
+        if (clsname < 0x10000) snprintf(requested_class, sizeof requested_class, "#%u", clsname);
+        else tm_w2u(clsname, requested_class, sizeof requested_class);
+        TM_WARN("CreateWindowExW: unknown class '%s'", requested_class);
+        tm_set_last_error(1407);
+        RET(0, 12);
+    }
     int slot = -1;
     for (int i = 0; i < MAX_WIN; i++) if (!g_win[i].hwnd) { slot = i; break; }
     if (slot < 0) RET(0, 12);
@@ -151,7 +184,8 @@ static void shim_CreateWindowExW(void) {
     tm_gfree(cs);
     if (style & 0x10000000u) { wn->visible = 1; send_msg(hwnd, WM_SHOWWINDOW, 1, 0); }
     send_msg(hwnd, WM_SIZE, 0, ((uint32_t)h << 16) | ((uint32_t)w & 0xFFFF));
-    if (g_platform.on_window_created) g_platform.on_window_created(hwnd, w, h);
+    /* Built-in control/probe windows are guest-only; they must not replace the Android game surface. */
+    if (g_platform.on_window_created && !k->builtin) g_platform.on_window_created(hwnd, w, h);
     RET(hwnd, 12);
 }
 static void shim_DestroyWindow(void) {
