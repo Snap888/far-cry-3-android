@@ -69,10 +69,26 @@ static void shim_UnregisterClassW(void) { RET(1, 2); }
 static void shim_LoadStringA(void) { if (ARG(2) && ARG(3)) wr8(ARG(2), 0); RET(0, 4); }
 static void shim_ChoosePixelFormat(void) { RET(1, 2); }
 static void shim_SetPixelFormat(void) { RET(1, 3); }
-static void shim_wglCreateContext(void) { RET(0, 1); }
+
+/* Gear SystemDetection's bundled probe imports only the small WGL subset below.
+ * It creates a hidden window, asks for GL_VENDOR/GL_RENDERER/GL_VERSION, and
+ * tears the context down; the game itself renders through D3D9/DXVK, not OpenGL.
+ * A non-null probe context avoids falsely reporting "no adapter" on Android. */
+static void shim_wglCreateContext(void) { RET(0x7762u, 1); }
 static void shim_wglDeleteContext(void) { RET(1, 1); }
-static void shim_wglMakeCurrent(void) { RET(0, 2); }
-static void shim_glGetString(void) { static uint32_t s = 0; if (!s) s = tm_gstrdup("3.0"); RET(s, 1); }
+static void shim_wglMakeCurrent(void) { RET(1, 2); }
+static void shim_glGetString(void) {
+    static uint32_t vendor, renderer, version, extensions;
+    uint32_t value = 0;
+    switch (ARG(0)) {
+        case 0x1F00: if (!vendor) vendor = tm_gstrdup("Qualcomm"); value = vendor; break; /* GL_VENDOR */
+        case 0x1F01: if (!renderer) renderer = tm_gstrdup("Adreno 740"); value = renderer; break; /* GL_RENDERER */
+        case 0x1F02: if (!version) version = tm_gstrdup("3.0"); value = version; break; /* GL_VERSION */
+        case 0x1F03: if (!extensions) extensions = tm_gstrdup(""); value = extensions; break; /* GL_EXTENSIONS */
+        default: break;
+    }
+    RET(value, 1);
+}
 static void shim_CoInitializeSecurity(void) { RET(0, 9); }
 static void shim_CoSetProxyBlanket(void) { RET(0, 8); }
 static void shim_CryptAcquireContextW(void) { if (ARG(0)) wr32(ARG(0), 0x62000001u); RET(1, 5); }
