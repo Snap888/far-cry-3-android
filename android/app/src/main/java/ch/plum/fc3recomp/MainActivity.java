@@ -748,13 +748,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         File user = userDir();
         File temp = new File(getCacheDir(), "temp");
         File saves = savesDir();
-        File dxvkCache = new File(user, "dxvk-cache");
-        user.mkdirs(); temp.mkdirs(); saves.mkdirs(); dxvkCache.mkdirs();
-        if (!envs.contains(";DXVK_STATE_CACHE_PATH="))
-            nativeSetEnv("DXVK_STATE_CACHE_PATH", dxvkCache.getAbsolutePath());
-        if (!envs.contains(";DXVK_STATE_CACHE="))
-            nativeSetEnv("DXVK_STATE_CACHE", "1");
-        Log.i(TAG, "DXVK state cache path=" + dxvkCache.getAbsolutePath());
+        user.mkdirs(); temp.mkdirs(); saves.mkdirs();
         ensureDefaultGamerProfile(user);
         if (!envs.contains(";FC3_SAVES_DIR=")) nativeSetEnv("FC3_SAVES_DIR", saves.getAbsolutePath());
         status.setText("Starting farcry3.exe ...");
