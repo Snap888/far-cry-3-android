@@ -552,6 +552,8 @@ static void shim_SetEvent(void) {
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 1); }
     tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock();
     if (h == 0x378u) TM_INFO("FC3_MOBILE_EVENT_SET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
+    if (fc3_is_tracked_wait_handle(h))
+        TM_INFO("FC3_WAIT_EVENT_SET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     RET(1, 1);
 }
 static void shim_ResetEvent(void) {
@@ -560,6 +562,8 @@ static void shim_ResetEvent(void) {
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 1); }
     tm_sync_lock(); o->signaled = 0; tm_sync_unlock();
     if (h == 0x378u) TM_INFO("FC3_MOBILE_EVENT_RESET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
+    if (fc3_is_tracked_wait_handle(h))
+        TM_INFO("FC3_WAIT_EVENT_RESET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     RET(1, 1);
 }
 static void shim_ReleaseSemaphore(void) {
@@ -608,6 +612,19 @@ static int is_signaled(tm_object *o) {
 
 #define WAIT_TIMEOUT 0x102u
 #define WAIT_FAILED 0xFFFFFFFFu
+/* FC3 startup wait tracing: retain recent INFINITE wait handles so SetEvent/
+ * ResetEvent on the same object can be correlated without logging every event. */
+static uint32_t g_fc3_wait_handles[16];
+static uint32_t g_fc3_wait_handle_seq;
+static void fc3_track_wait_handle(uint32_t h) {
+    uint32_t i = __atomic_fetch_add(&g_fc3_wait_handle_seq, 1u, __ATOMIC_RELAXED) & 15u;
+    __atomic_store_n(&g_fc3_wait_handles[i], h, __ATOMIC_RELEASE);
+}
+static int fc3_is_tracked_wait_handle(uint32_t h) {
+    for (unsigned i = 0; i < 16; i++)
+        if (__atomic_load_n(&g_fc3_wait_handles[i], __ATOMIC_ACQUIRE) == h) return 1;
+    return 0;
+}
 
 extern int tm_machine_held(void);
 uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) {
@@ -654,10 +671,27 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
 
 static void shim_WaitForSingleObject(void) {
     uint32_t h = ARG(0), ms = ARG(1);
+    if (ms == 0xFFFFFFFFu) {
+        tm_object *o = tm_handle_get(h, 0);
+        uint32_t kind = o ? (uint32_t)o->kind : 0xFFFFFFFFu;
+        uint32_t signaled = 0, manual = 0;
+        if (o) {
+            tm_sync_lock();
+            signaled = (uint32_t)o->signaled;
+            manual = (uint32_t)o->manual_reset;
+            tm_sync_unlock();
+        }
+        fc3_track_wait_handle(h);
+        TM_INFO("FC3_WAIT_INFINITE_BEGIN handle=%08X kind=%u signaled=%u manual=%u caller=%08X tid=%u",
+                h, kind, signaled, manual, g_cur_func, tm_thread_id());
+    }
     uint32_t result = tm_wait_multiple(1, &h, 0, ms);
     if (h == 0x378u && (ms != 0 || result != WAIT_TIMEOUT))
         TM_INFO("FC3_MOBILE_EVENT_WAIT handle=%08X timeout=%u result=%08X caller=%08X tid=%u",
                 h, ms, result, g_cur_func, tm_thread_id());
+    if (ms == 0xFFFFFFFFu)
+        TM_INFO("FC3_WAIT_INFINITE_END handle=%08X result=%08X caller=%08X tid=%u",
+                h, result, g_cur_func, tm_thread_id());
     RET(result, 2);
 }
 static void shim_WaitForSingleObjectEx(void) {
