@@ -495,6 +495,49 @@ def main() -> None:
         "    rsInfo.depthClampEnable   = g_dxvk262DepthClamp ? VK_TRUE : VK_FALSE;"
     )
 
+    # Match the conservative pipeline behavior of the working 1.9.2b Android
+    # build. Turnip exposes GPL/cache-control, but the 2.6.2 asynchronous path
+    # can fan out compilation across every CPU core before the first Present.
+    dxvk_device_cpp = output / "src/dxvk/dxvk_device.cpp"
+    replace_once(
+        dxvk_device_cpp,
+        "  bool DxvkDevice::canUseGraphicsPipelineLibrary() const {\n",
+        "  bool DxvkDevice::canUseGraphicsPipelineLibrary() const {\n"
+        "#ifdef __ANDROID__\n"
+        "    return false;\n"
+        "#endif\n"
+    )
+    replace_once(
+        dxvk_device_cpp,
+        "  bool DxvkDevice::canUsePipelineCacheControl() const {\n",
+        "  bool DxvkDevice::canUsePipelineCacheControl() const {\n"
+        "#ifdef __ANDROID__\n"
+        "    return false;\n"
+        "#endif\n"
+    )
+
+    pipemanager_cpp = output / "src/dxvk/dxvk_pipemanager.cpp"
+    replace_once(
+        pipemanager_cpp,
+        "      if (m_device->config().numCompilerThreads > 0)\n"
+        "        workerCount = m_device->config().numCompilerThreads;\n\n"
+        "      // Number of workers that can process pipeline pipelines with normal\n",
+        "      if (m_device->config().numCompilerThreads > 0)\n"
+        "        workerCount = m_device->config().numCompilerThreads;\n"
+        "#ifdef __ANDROID__\n"
+        "      workerCount = std::min(workerCount, 5u);\n"
+        "#endif\n\n"
+        "      // Number of workers that can process pipeline pipelines with normal\n"
+    )
+    replace_once(
+        pipemanager_cpp,
+        "    Logger::info(str::format(\"DXVK: Graphics pipeline libraries \",\n",
+        "#ifdef __ANDROID__\n"
+        "    Logger::info(\"DXVK Android: conservative pipeline mode (GPL/cache-control off, max 5 workers)\");\n"
+        "#endif\n"
+        "    Logger::info(str::format(\"DXVK: Graphics pipeline libraries \",\n"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
