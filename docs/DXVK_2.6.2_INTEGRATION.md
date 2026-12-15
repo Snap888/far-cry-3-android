@@ -41,6 +41,14 @@ The Lazy JIT build then:
 
 The GitHub Actions workflow runs for pushes to this branch and uploads the test APK plus SHA-256 file. Runtime WSI messages (`setWindow`, `Vulkan loader handoff`, `createSurface begin/end`, `setRenderSize`) are written to Android logcat under `DXVK-Android-WSI`; D3D9 bridge and `Present` traces remain in the FC3 runtime log.
 
+## 2026-12-15 startup-hang log analysis
+
+The supplied log shows that the auto-reset events `0x1C0` and `0x194` are repeatedly signaled and their waits return `WAIT_OBJECT_0`; they are not the observed permanent wait. XAudio2's worker/callback thread is alive, but there are no source voices, submitted buffers or starts (`source=0`, `submit=0`, `start=0`). The AAudio timeout is therefore a secondary symptom until a call path proves otherwise.
+
+The persistent guest thread is TID 4100 at `FC3.dll!0x105A9374`, with `eax=0x102` and `ecx=0xFFFFFFFF`. The timeout value is consistent with an infinite-wait path, but the log does not contain a matching `FC3_WAIT_INFINITE_BEGIN` for TID 4100. It is therefore not yet safe to claim that the event wait itself is the blocking operation. The next diagnostic build records all general-purpose guest registers and, only for this FC3 function, reads the wait-handle field at `[ESI+0x1F0]` plus the guest stack. This should identify the exact object and return/call context without changing wait semantics.
+
+The supplied diagnostic excerpt does not include `FC3_SYNC_*` records. The existing bounded sync trace can be exhausted by earlier startup operations; the targeted watchdog snapshot is independent of that budget. Do not change event signaling or force the wait to succeed based on the current evidence.
+
 ## Android Vulkan feature negotiation and diagnostics
 
 The DXVK 2.6.2 preparation step now applies the Android portability policy used by the 1.9.2b path: optional Vulkan features are enabled only when the selected physical device reports support. This covers geometry shaders, sampler mirror clamp, shader demote, cube arrays, depth clamp/bias clamp, non-solid fill, sample-rate shading, clip/cull distances, BC compression, precise occlusion queries, multi-viewport and independent blending. Vertex clip-distance SPIR-V generation is disabled when the feature is unavailable; rasterizer depth clamp is gated in regular and meta pipelines; unsupported wireframe/point fill modes fall back to solid fill.
