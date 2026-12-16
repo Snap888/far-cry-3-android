@@ -174,6 +174,16 @@ def main() -> None:
         '    enableGraphicsPipelineLibrary = config.getOption<Tristate>("dxvk.enableGraphicsPipelineLibrary", Tristate::Auto);',
         '    enableGraphicsPipelineLibrary = config.getOption<Tristate>("dxvk.enableGraphicsPipelineLibrary", Tristate::False);'
     )
+    replace_once(
+        options_cpp,
+        '    tilerMode             = config.getOption<Tristate>("dxvk.tilerMode",              Tristate::Auto);',
+        '    tilerMode             = config.getOption<Tristate>("dxvk.tilerMode",              Tristate::Auto);\n'
+        '#ifdef DXVK_WSI_ANDROID\n'
+        '    // Turnip/Adreno: keep shader compilation on the conservative monolithic path.\n'
+        '    numCompilerThreads = 2;\n'
+        '    enableGraphicsPipelineLibrary = Tristate::False;\n'
+        '#endif'
+    )
 
     optional_features = {
         "enabled.core.features.geometryShader = VK_TRUE;":
