@@ -645,6 +645,58 @@ def main() -> None:
         "    Logger::info(str::format(\"DXVK: Graphics pipeline libraries \",\n"
     )
 
+
+    # Turnip's Android WSI reports swapchain-maintenance1, but its present-fence
+    # path can leave vkQueuePresentKHR blocked for tens of seconds. DXVK has a
+    # semaphore-ring fallback when this feature is disabled; use that on Android.
+    adapter_cpp = output / "src/dxvk/dxvk_adapter.cpp"
+    replace_once(
+        adapter_cpp,
+        "    enabledFeatures.extSwapchainMaintenance1.swapchainMaintenance1 =\n"
+        "      m_deviceFeatures.extSwapchainMaintenance1.swapchainMaintenance1 &&\n"
+        "      instance->extensions().extSurfaceMaintenance1;",
+        "    enabledFeatures.extSwapchainMaintenance1.swapchainMaintenance1 =\n"
+        "      m_deviceFeatures.extSwapchainMaintenance1.swapchainMaintenance1 &&\n"
+        "      instance->extensions().extSurfaceMaintenance1;\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    if (enabledFeatures.extSwapchainMaintenance1.swapchainMaintenance1)\n"
+        "      Logger::warn(\"DXVK Android: disabling swapchain-maintenance1 present fences on Turnip\");\n"
+        "    enabledFeatures.extSwapchainMaintenance1.swapchainMaintenance1 = VK_FALSE;\n"
+        "#endif"
+    )
+
+    # Log the exact queue-present call boundary. A BEGIN without END proves that
+    # the selected Vulkan driver's vkQueuePresentKHR itself is blocked.
+    presenter_cpp = output / "src/dxvk/dxvk_presenter.cpp"
+    replace_once(
+        presenter_cpp,
+        "#include <algorithm>\n",
+        "#include <algorithm>\n#ifdef DXVK_WSI_ANDROID\n#include <chrono>\n#endif\n"
+    )
+    replace_once(
+        presenter_cpp,
+        "    VkResult status = m_vkd->vkQueuePresentKHR(\n"
+        "      m_device->queues().graphics.queueHandle, &info);",
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    static uint32_t androidPresentSeq = 0;\n"
+        "    uint32_t androidPresentId = __atomic_add_fetch(&androidPresentSeq, 1u, __ATOMIC_RELAXED);\n"
+        "    bool androidTracePresent = androidPresentId <= 128u || (androidPresentId % 120u) == 0u;\n"
+        "    auto androidPresentStart = std::chrono::steady_clock::now();\n"
+        "    if (androidTracePresent)\n"
+        "      Logger::info(str::format(\"DXVK_ANDROID_QUEUE_PRESENT_BEGIN id=\", androidPresentId,\n"
+        "        \" mode=\", m_presentMode, \" image=\", m_imageIndex, \" frameSlot=\", m_frameIndex));\n"
+        "#endif\n"
+        "    VkResult status = m_vkd->vkQueuePresentKHR(\n"
+        "      m_device->queues().graphics.queueHandle, &info);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    auto androidPresentMs = std::chrono::duration_cast<std::chrono::milliseconds>(\n"
+        "      std::chrono::steady_clock::now() - androidPresentStart).count();\n"
+        "    if (androidTracePresent || androidPresentMs >= 10)\n"
+        "      Logger::info(str::format(\"DXVK_ANDROID_QUEUE_PRESENT_END id=\", androidPresentId,\n"
+        "        \" result=\", status, \" duration_ms=\", androidPresentMs));\n"
+        "#endif"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
