@@ -291,19 +291,14 @@ def main() -> None:
         "    DxvkShaderStageInfo stageInfo(m_device);\n"
         "    stageInfo.addStage(VK_SHADER_STAGE_VERTEX_BIT, getShaderCode(m_shaders.vs, key.shState.vsInfo), &key.scState.scInfo);",
         "    DxvkShaderStageInfo stageInfo(m_device);\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "    static uint32_t acPipelineSeq = 0;\n"
         "    uint32_t acPipelineId = __atomic_add_fetch(&acPipelineSeq, 1u, __ATOMIC_RELAXED);\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_BEGIN id=\", acPipelineId));\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_BEGIN id=\", acPipelineId, \" stage=vs\"));\n"
-        "#endif\n"
         "    auto acVsCode = getShaderCode(m_shaders.vs, key.shState.vsInfo);\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "    uint32_t acVsDwords = acVsCode.dwords();\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_READY id=\", acPipelineId, \" stage=vs dwords=\", acVsDwords));\n"
-        "#endif\n"
         "    stageInfo.addStage(VK_SHADER_STAGE_VERTEX_BIT, std::move(acVsCode), &key.scState.scInfo);\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_MODULE_READY id=\", acPipelineId, \" stage=vs\"));\n"
         "#endif"
     )
@@ -312,18 +307,12 @@ def main() -> None:
         "    if (m_shaders.fs != nullptr)\n"
         "      stageInfo.addStage(VK_SHADER_STAGE_FRAGMENT_BIT, getShaderCode(m_shaders.fs, key.shState.fsInfo), &key.scState.scInfo);",
         "    if (m_shaders.fs != nullptr) {\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "      Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_BEGIN id=\", acPipelineId, \" stage=ps\"));\n"
-        "#endif\n"
         "      auto acPsCode = getShaderCode(m_shaders.fs, key.shState.fsInfo);\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "      uint32_t acPsDwords = acPsCode.dwords();\n"
         "      Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_READY id=\", acPipelineId, \" stage=ps dwords=\", acPsDwords));\n"
-        "#endif\n"
         "      stageInfo.addStage(VK_SHADER_STAGE_FRAGMENT_BIT, std::move(acPsCode), &key.scState.scInfo);\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "      Logger::info(str::format(\"DXVK_ANDROID_SHADER_MODULE_READY id=\", acPipelineId, \" stage=ps\"));\n"
-        "#endif\n"
         "    }"
     )
     replace_once(
@@ -331,11 +320,8 @@ def main() -> None:
         "    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n\n"
         "    if (vr != VK_SUCCESS) {\n"
         "      Logger::err(str::format(\"DxvkGraphicsPipeline: Failed to compile pipeline: \", vr));",
-        "#ifdef DXVK_WSI_ANDROID\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_BEGIN id=\", acPipelineId, \" stages=\", stageInfo.getStageCount()));\n"
-        "#endif\n"
         "    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n"
-        "#ifdef DXVK_WSI_ANDROID\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_END id=\", acPipelineId, \" result=\", vr));\n"
         "#endif\n\n"
         "    if (vr != VK_SUCCESS) {\n"
@@ -389,22 +375,22 @@ def main() -> None:
     replace_once(
         presenter_cpp,
         "    if (m_acquireStatus != VK_SUCCESS && m_swapchain)\n      Logger::info(str::format(\"Presenter: Got \", m_acquireStatus, \", recreating swapchain\"));",
-        "#ifdef DXVK_WSI_ANDROID\n    if (m_acquireStatus != VK_SUCCESS && m_acquireStatus != VK_SUBOPTIMAL_KHR && m_swapchain)\n#else\n    if (m_acquireStatus != VK_SUCCESS && m_swapchain)\n#endif\n      Logger::info(str::format(\"Presenter: Got \", m_acquireStatus, \", recreating swapchain\"));"
+        "    if (m_acquireStatus != VK_SUCCESS && m_acquireStatus != VK_SUBOPTIMAL_KHR && m_swapchain)\n      Logger::info(str::format(\"Presenter: Got \", m_acquireStatus, \", recreating swapchain\"));"
     )
     replace_once(
         presenter_cpp,
         "    if (m_acquireStatus != VK_SUCCESS || !m_swapchain) {",
-        "#ifdef DXVK_WSI_ANDROID\n    if ((m_acquireStatus != VK_SUCCESS && m_acquireStatus != VK_SUBOPTIMAL_KHR) || !m_swapchain) {\n#else\n    if (m_acquireStatus != VK_SUCCESS || !m_swapchain) {\n#endif"
+        "    if ((m_acquireStatus != VK_SUCCESS && m_acquireStatus != VK_SUBOPTIMAL_KHR) || !m_swapchain) {"
     )
     replace_once(
         presenter_cpp,
         "    if (status == VK_SUCCESS) {\n      PresenterSync& nextSync = m_semaphores.at(m_frameIndex);",
-        "#ifdef DXVK_WSI_ANDROID\n    if (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR) {\n#else\n    if (status == VK_SUCCESS) {\n#endif\n      PresenterSync& nextSync = m_semaphores.at(m_frameIndex);"
+        "    if (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR) {\n      PresenterSync& nextSync = m_semaphores.at(m_frameIndex);"
     )
     replace_once(
         presenter_cpp,
         "    // Recreate the swapchain on the next acquire, even if we get suboptimal.\n    // There is no guarantee that suboptimal state is returned by both functions.\n    std::lock_guard lock(m_surfaceMutex);\n\n    if (status != VK_SUCCESS) {\n      Logger::info(str::format(\"Presenter: Got \", status, \", recreating swapchain\"));\n\n      m_dirtySwapchain = true;\n    }",
-        "    // Android landscape surfaces may remain suboptimal without requiring a\n    // swapchain rebuild. Other WSI backends retain the upstream recreation policy.\n    std::lock_guard lock(m_surfaceMutex);\n\n#ifdef DXVK_WSI_ANDROID\n    if (status != VK_SUCCESS && status != VK_SUBOPTIMAL_KHR) {\n#else\n    if (status != VK_SUCCESS) {\n#endif\n      Logger::info(str::format(\"Presenter: Got \", status, \", recreating swapchain\"));\n\n      m_dirtySwapchain = true;\n    }"
+        "    // Android landscape surfaces may remain suboptimal without requiring a\n    // swapchain rebuild.\n    std::lock_guard lock(m_surfaceMutex);\n\n    if (status != VK_SUCCESS && status != VK_SUBOPTIMAL_KHR) {\n      Logger::info(str::format(\"Presenter: Got \", status, \", recreating swapchain\"));\n\n      m_dirtySwapchain = true;\n    }"
     )
 
     # VK_SUBOPTIMAL_KHR still represents a usable frame on Android. Keep
@@ -413,12 +399,12 @@ def main() -> None:
     replace_once(
         swapchain_cpp,
         "      if (status == VK_SUCCESS)\n        m_latencyTracker->notifyCpuPresentEnd(m_wctx->frameId);\n      else",
-        "#ifdef DXVK_WSI_ANDROID\n      if (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)\n#else\n      if (status == VK_SUCCESS)\n#endif\n        m_latencyTracker->notifyCpuPresentEnd(m_wctx->frameId);\n      else"
+        "      if (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)\n        m_latencyTracker->notifyCpuPresentEnd(m_wctx->frameId);\n      else"
     )
     replace_once(
         swapchain_cpp,
         "    if (m_latencyTracker && status == VK_SUCCESS) {",
-        "#ifdef DXVK_WSI_ANDROID\n    if (m_latencyTracker && (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)) {\n#else\n    if (m_latencyTracker && status == VK_SUCCESS) {\n#endif"
+        "    if (m_latencyTracker && (status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR)) {"
     )
 
     # Adreno 7xx and other mobile Vulkan drivers may omit optional scaled
@@ -614,17 +600,13 @@ def main() -> None:
         dxvk_device_cpp,
         "  bool DxvkDevice::canUseGraphicsPipelineLibrary() const {\n",
         "  bool DxvkDevice::canUseGraphicsPipelineLibrary() const {\n"
-        "#ifdef __ANDROID__\n"
         "    return false;\n"
-        "#endif\n"
     )
     replace_once(
         dxvk_device_cpp,
         "  bool DxvkDevice::canUsePipelineCacheControl() const {\n",
         "  bool DxvkDevice::canUsePipelineCacheControl() const {\n"
-        "#ifdef __ANDROID__\n"
         "    return false;\n"
-        "#endif\n"
     )
 
     pipemanager_cpp = output / "src/dxvk/dxvk_pipemanager.cpp"
@@ -635,17 +617,13 @@ def main() -> None:
         "      // Number of workers that can process pipeline pipelines with normal\n",
         "      if (m_device->config().numCompilerThreads > 0)\n"
         "        workerCount = m_device->config().numCompilerThreads;\n"
-        "#ifdef __ANDROID__\n"
-        "      workerCount = std::min(workerCount, 5u);\n"
-        "#endif\n\n"
+        "      workerCount = std::min(workerCount, 5u);\n\n"
         "      // Number of workers that can process pipeline pipelines with normal\n"
     )
     replace_once(
         pipemanager_cpp,
         "    Logger::info(str::format(\"DXVK: Graphics pipeline libraries \",\n",
-        "#ifdef __ANDROID__\n"
         "    Logger::info(\"DXVK Android: conservative pipeline mode (GPL/cache-control off, max 5 workers)\");\n"
-        "#endif\n"
         "    Logger::info(str::format(\"DXVK: Graphics pipeline libraries \",\n"
     )
 
