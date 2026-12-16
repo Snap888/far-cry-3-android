@@ -673,8 +673,22 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
     for (;;) {
         if (all) {
             int ok = 1;
-            for (uint32_t i = 0; i < n; i++) if (objs[i] && !is_signaled(objs[i])) ok = 0;
-            if (ok) { for (uint32_t i = 0; i < n; i++) if (objs[i]) try_acquire(objs[i]); result = 0; break; }
+            for (uint32_t i = 0; i < n; i++) {
+                if (!objs[i]) continue;
+                int pulsed = objs[i]->kind == TMO_EVENT && objs[i]->manual_reset &&
+                             objs[i]->pulse_seq != pulse_snapshot[i];
+                if (!pulsed && !is_signaled(objs[i])) ok = 0;
+            }
+            if (ok) {
+                for (uint32_t i = 0; i < n; i++) {
+                    if (!objs[i]) continue;
+                    int pulsed = objs[i]->kind == TMO_EVENT && objs[i]->manual_reset &&
+                                 objs[i]->pulse_seq != pulse_snapshot[i];
+                    if (!pulsed) try_acquire(objs[i]);
+                }
+                result = 0;
+                break;
+            }
         } else {
             int hit = -1;
             for (uint32_t i = 0; i < n; i++) {
