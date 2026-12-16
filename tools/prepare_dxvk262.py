@@ -569,6 +569,16 @@ def main() -> None:
         "    // Command buffers were reset before releasing their referenced resources."
     )
 
+    # D3D9 callers may wait for different command-stream sequence numbers.
+    # notify_one can wake a waiter whose sequence is not complete while leaving
+    # a waiter with a satisfied predicate asleep indefinitely.
+    cs_cpp = output / "src/dxvk/dxvk_cs.cpp"
+    replace_once(
+        cs_cpp,
+        "            m_condOnSync.notify_one();",
+        "            m_condOnSync.notify_all();"
+    )
+
     # Keep the surface teardown safe when Android destroys the native window
     # before the presenter has finished its lifecycle transition.
     replace_once(
