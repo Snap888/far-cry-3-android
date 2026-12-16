@@ -793,6 +793,91 @@ def main() -> None:
         "    }"
     )
 
+
+    # Turnip's mutable-format image creation path can stall during FC3's first
+    # A8R8G8B8 render-target allocation when VkImageFormatListCreateInfo is
+    # chained into vkCreateImage. Keep MUTABLE_FORMAT and DXVK's internal
+    # compatible-view list, but omit the optional Vulkan format-list pNext on
+    # Android. Vulkan still permits format-compatible views without that list.
+    image_cpp = output / "src/dxvk/dxvk_image.cpp"
+    replace_once(
+        image_cpp,
+        "    const DxvkFormatInfo* formatInfo = lookupFormatInfo(m_info.format);\n"
+        "    small_vector<VkFormat, 4> localViewFormats;\n\n"
+        "    VkImageCreateInfo imageInfo = getImageCreateInfo(usageInfo);\n\n"
+        "    // Set up view format list so that drivers can better enable\n"
+        "    // compression. Skip for planar formats due to validation errors.\n"
+        "    VkImageFormatListCreateInfo formatList = { VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO };\n\n"
+        "    if (!(formatInfo->aspectMask & VK_IMAGE_ASPECT_PLANE_0_BIT)) {\n"
+        "      if (usageInfo.viewFormatCount) {\n"
+        "        for (uint32_t i = 0; i < m_viewFormats.size(); i++)\n"
+        "          localViewFormats.push_back(m_viewFormats[i]);\n\n"
+        "        for (uint32_t i = 0; i < usageInfo.viewFormatCount; i++) {\n"
+        "          if (!isViewCompatible(usageInfo.viewFormats[i]))\n"
+        "            localViewFormats.push_back(usageInfo.viewFormats[i]);\n"
+        "        }\n\n"
+        "        formatList.viewFormatCount = localViewFormats.size();\n"
+        "        formatList.pViewFormats = localViewFormats.data();\n"
+        "      } else {\n"
+        "        formatList.viewFormatCount = m_viewFormats.size();\n"
+        "        formatList.pViewFormats = m_viewFormats.data();\n"
+        "      }\n"
+        "    }\n\n"
+        "    if ((m_info.flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) && formatList.viewFormatCount)\n"
+        "      formatList.pNext = std::exchange(imageInfo.pNext, &formatList);",
+        "    VkImageCreateInfo imageInfo = getImageCreateInfo(usageInfo);\n"
+        "#ifndef DXVK_WSI_ANDROID\n"
+        "    const DxvkFormatInfo* formatInfo = lookupFormatInfo(m_info.format);\n"
+        "    small_vector<VkFormat, 4> localViewFormats;\n\n"
+        "    // Set up view format list so that drivers can better enable\n"
+        "    // compression. Skip for planar formats due to validation errors.\n"
+        "    VkImageFormatListCreateInfo formatList = { VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO };\n\n"
+        "    if (!(formatInfo->aspectMask & VK_IMAGE_ASPECT_PLANE_0_BIT)) {\n"
+        "      if (usageInfo.viewFormatCount) {\n"
+        "        for (uint32_t i = 0; i < m_viewFormats.size(); i++)\n"
+        "          localViewFormats.push_back(m_viewFormats[i]);\n\n"
+        "        for (uint32_t i = 0; i < usageInfo.viewFormatCount; i++) {\n"
+        "          if (!isViewCompatible(usageInfo.viewFormats[i]))\n"
+        "            localViewFormats.push_back(usageInfo.viewFormats[i]);\n"
+        "        }\n\n"
+        "        formatList.viewFormatCount = localViewFormats.size();\n"
+        "        formatList.pViewFormats = localViewFormats.data();\n"
+        "      } else {\n"
+        "        formatList.viewFormatCount = m_viewFormats.size();\n"
+        "        formatList.pViewFormats = m_viewFormats.data();\n"
+        "      }\n"
+        "    }\n\n"
+        "    if ((m_info.flags & VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT) && formatList.viewFormatCount)\n"
+        "      formatList.pNext = std::exchange(imageInfo.pNext, &formatList);\n"
+        "#endif"
+    )
+
+    dxvk_device_cpp = output / "src/dxvk/dxvk_device.cpp"
+    replace_once(
+        dxvk_device_cpp,
+        "    VkImageFormatListCreateInfo formatList = { VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO };\n\n"
+        "    VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };",
+        "#ifndef DXVK_WSI_ANDROID\n"
+        "    VkImageFormatListCreateInfo formatList = { VK_STRUCTURE_TYPE_IMAGE_FORMAT_LIST_CREATE_INFO };\n"
+        "#endif\n"
+        "    VkImageCreateInfo info = { VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO };"
+    )
+    replace_once(
+        dxvk_device_cpp,
+        "    if (createInfo.viewFormatCount && (createInfo.viewFormatCount > 1u || createInfo.viewFormats[0] != createInfo.format)) {\n"
+        "      formatList.viewFormatCount = createInfo.viewFormatCount;\n"
+        "      formatList.pViewFormats = createInfo.viewFormats;\n\n"
+        "      info.pNext = &formatList;\n"
+        "    }",
+        "#ifndef DXVK_WSI_ANDROID\n"
+        "    if (createInfo.viewFormatCount && (createInfo.viewFormatCount > 1u || createInfo.viewFormats[0] != createInfo.format)) {\n"
+        "      formatList.viewFormatCount = createInfo.viewFormatCount;\n"
+        "      formatList.pViewFormats = createInfo.viewFormats;\n\n"
+        "      info.pNext = &formatList;\n"
+        "    }\n"
+        "#endif"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
