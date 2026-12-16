@@ -432,11 +432,11 @@ static void *watchdog_log_main(void *arg) {
                        rd32(r.esp), rd32(r.esp + 4), rd32(r.esp + 8), rd32(r.esp + 12),
                        rd32(r.esp + 16), rd32(r.esp + 20), rd32(r.esp + 24), rd32(r.esp + 28));
                 /*
-                 * FC3.dll+0x5A9374 calls an internal helper at +0x1A with
+                 * FC3.dll+0x5A9374 calls an internal helper at +0x19 with
                  * (this+0x1F0, -1). The +0x1F0 value is opaque, not a Win32 HANDLE.
                  * Capture the helper's actual code to identify the blocked path.
                  */
-                uint32_t call_va = r.func + 0x1Au;
+                uint32_t call_va = r.func + 0x19u;
                 uint32_t call_target = 0;
                 if (rd8(call_va) == 0xE8) {
                     call_target = call_va + 5u + (uint32_t)(int32_t)rd32(call_va + 1u);
