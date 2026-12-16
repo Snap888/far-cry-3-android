@@ -1035,5 +1035,12 @@ int tm_event_pulse(uint32_t h) {
     tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock();
     sched_yield();
     tm_sync_lock(); o->signaled = 0; tm_sync_unlock();
+
+    /* Keep auto-reset pulses visible too: SystemDetection.dll uses PulseEvent
+     * in GetScoreInstance, and the event's reset mode is chosen by the caller. */
+    static uint32_t auto_pulse_log_count;
+    if (__atomic_fetch_add(&auto_pulse_log_count, 1u, __ATOMIC_RELAXED) < 128u || h == 0x210u)
+        TM_INFO("FC3_PULSE_EVENT handle=%08X manual=0 caller=%08X tid=%u",
+                h, g_cur_func, tm_thread_id());
     return 1;
 }
