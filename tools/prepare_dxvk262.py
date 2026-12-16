@@ -283,6 +283,64 @@ def main() -> None:
         "      rsInfo.depthClampEnable = !state.rs.depthClipEnable();\n",
         "      rsInfo.depthClampEnable = g_dxvk262DepthClamp && !state.rs.depthClipEnable();\n"
     )
+    # Trace the exact D3D9 shader and graphics-pipeline stage that stalls on
+    # mobile drivers. Missing END records distinguish SPIR-V generation,
+    # VkShaderModule creation, and vkCreateGraphicsPipelines.
+    replace_once(
+        graphics_cpp,
+        "    DxvkShaderStageInfo stageInfo(m_device);\n"
+        "    stageInfo.addStage(VK_SHADER_STAGE_VERTEX_BIT, getShaderCode(m_shaders.vs, key.shState.vsInfo), &key.scState.scInfo);",
+        "    DxvkShaderStageInfo stageInfo(m_device);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    static uint32_t acPipelineSeq = 0;\n"
+        "    uint32_t acPipelineId = __atomic_add_fetch(&acPipelineSeq, 1u, __ATOMIC_RELAXED);\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_BEGIN id=\", acPipelineId));\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_BEGIN id=\", acPipelineId, \" stage=vs\"));\n"
+        "#endif\n"
+        "    auto acVsCode = getShaderCode(m_shaders.vs, key.shState.vsInfo);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    uint32_t acVsDwords = acVsCode.dwords();\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_READY id=\", acPipelineId, \" stage=vs dwords=\", acVsDwords));\n"
+        "#endif\n"
+        "    stageInfo.addStage(VK_SHADER_STAGE_VERTEX_BIT, std::move(acVsCode), &key.scState.scInfo);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_MODULE_READY id=\", acPipelineId, \" stage=vs\"));\n"
+        "#endif"
+    )
+    replace_once(
+        graphics_cpp,
+        "    if (m_shaders.fs != nullptr)\n"
+        "      stageInfo.addStage(VK_SHADER_STAGE_FRAGMENT_BIT, getShaderCode(m_shaders.fs, key.shState.fsInfo), &key.scState.scInfo);",
+        "    if (m_shaders.fs != nullptr) {\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_BEGIN id=\", acPipelineId, \" stage=ps\"));\n"
+        "#endif\n"
+        "      auto acPsCode = getShaderCode(m_shaders.fs, key.shState.fsInfo);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      uint32_t acPsDwords = acPsCode.dwords();\n"
+        "      Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_READY id=\", acPipelineId, \" stage=ps dwords=\", acPsDwords));\n"
+        "#endif\n"
+        "      stageInfo.addStage(VK_SHADER_STAGE_FRAGMENT_BIT, std::move(acPsCode), &key.scState.scInfo);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      Logger::info(str::format(\"DXVK_ANDROID_SHADER_MODULE_READY id=\", acPipelineId, \" stage=ps\"));\n"
+        "#endif\n"
+        "    }"
+    )
+    replace_once(
+        graphics_cpp,
+        "    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n\n"
+        "    if (vr != VK_SUCCESS) {\n"
+        "      Logger::err(str::format(\"DxvkGraphicsPipeline: Failed to compile pipeline: \", vr));",
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_BEGIN id=\", acPipelineId, \" stages=\", stageInfo.getStageCount()));\n"
+        "#endif\n"
+        "    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_END id=\", acPipelineId, \" result=\", vr));\n"
+        "#endif\n\n"
+        "    if (vr != VK_SUCCESS) {\n"
+        "      Logger::err(str::format(\"DxvkGraphicsPipeline: Failed to compile pipeline: \", vr));"
+    )
 
     for relative in ("src/dxvk/dxvk_meta_copy.cpp", "src/dxvk/dxvk_meta_resolve.cpp"):
         meta_cpp = output / relative
