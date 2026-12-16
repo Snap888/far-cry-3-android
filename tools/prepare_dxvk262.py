@@ -159,6 +159,22 @@ def main() -> None:
         "    g_dxvk262DepthClamp = supported.core.features.depthClamp;\n"
         "    g_dxvk262FillModeNonSolid = supported.core.features.fillModeNonSolid;\n"
     )
+    # Android Adreno/Turnip stability: do not enable GPL pipeline compilation
+    # automatically and do not spawn one compiler worker per logical CPU. The
+    # runtime profile also sets these options, but defaults must remain safe when
+    # DXVK_CONFIG_FILE is supplied externally or cannot be created.
+    options_cpp = output / "src/dxvk/dxvk_options.cpp"
+    replace_once(
+        options_cpp,
+        '    numCompilerThreads    = config.getOption<int32_t> ("dxvk.numCompilerThreads",     0);',
+        '    numCompilerThreads    = config.getOption<int32_t> ("dxvk.numCompilerThreads",     2);'
+    )
+    replace_once(
+        options_cpp,
+        '    enableGraphicsPipelineLibrary = config.getOption<Tristate>("dxvk.enableGraphicsPipelineLibrary", Tristate::Auto);',
+        '    enableGraphicsPipelineLibrary = config.getOption<Tristate>("dxvk.enableGraphicsPipelineLibrary", Tristate::False);'
+    )
+
     optional_features = {
         "enabled.core.features.geometryShader = VK_TRUE;":
             "enabled.core.features.geometryShader = supported.core.features.geometryShader;",
