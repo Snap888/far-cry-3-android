@@ -569,6 +569,16 @@ def main() -> None:
         "    // Command buffers were reset before releasing their referenced resources."
     )
 
+    # Keep adapter-level caps consistent with the hardware-VP device caps.
+    # DXVK 2.6.2 reported zero here although GetDeviceCaps on the created HWVP
+    # device reports eight, unlike the working 1.9.2b backend.
+    adapter_cpp = output / "src/d3d9/d3d9_adapter.cpp"
+    replace_once(
+        adapter_cpp,
+        "    pCaps->MaxVertexBlendMatrixIndex = 0;",
+        "    pCaps->MaxVertexBlendMatrixIndex = 8;"
+    )
+
     # D3D9 callers may wait for different command-stream sequence numbers.
     # notify_one can wake a waiter whose sequence is not complete while leaving
     # a waiter with a satisfied predicate asleep indefinitely.
