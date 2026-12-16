@@ -300,7 +300,6 @@ def main() -> None:
         "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_CODE_READY id=\", acPipelineId, \" stage=vs dwords=\", acVsDwords));\n"
         "    stageInfo.addStage(VK_SHADER_STAGE_VERTEX_BIT, std::move(acVsCode), &key.scState.scInfo);\n"
         "    Logger::info(str::format(\"DXVK_ANDROID_SHADER_MODULE_READY id=\", acPipelineId, \" stage=vs\"));\n"
-        "#endif"
     )
     replace_once(
         graphics_cpp,
@@ -322,8 +321,7 @@ def main() -> None:
         "      Logger::err(str::format(\"DxvkGraphicsPipeline: Failed to compile pipeline: \", vr));",
         "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_BEGIN id=\", acPipelineId, \" stages=\", stageInfo.getStageCount()));\n"
         "    VkResult vr = vk->vkCreateGraphicsPipelines(vk->device(), VK_NULL_HANDLE, 1, &info, nullptr, &pipeline);\n"
-        "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_END id=\", acPipelineId, \" result=\", vr));\n"
-        "#endif\n\n"
+        "    Logger::info(str::format(\"DXVK_ANDROID_PIPELINE_CREATE_END id=\", acPipelineId, \" result=\", vr));\n\n"
         "    if (vr != VK_SUCCESS) {\n"
         "      Logger::err(str::format(\"DxvkGraphicsPipeline: Failed to compile pipeline: \", vr));"
     )
