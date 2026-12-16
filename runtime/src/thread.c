@@ -422,6 +422,31 @@ static void *watchdog_log_main(void *arg) {
         if (n == (ssize_t)sizeof(r)) {
             TM_ERR("WD tid=%u func=%08X eax=%08X ebx=%08X ecx=%08X edx=%08X esi=%08X edi=%08X esp=%08X ebp=%08X",
                    r.tid, r.func, r.eax, r.ebx, r.ecx, r.edx, r.esi, r.edi, r.esp, r.ebp);
+            /* Capture guest return addresses for every thread. A thread may be
+             * stuck before DXVK reaches a D3D9 draw call; EIP alone is not enough
+             * to distinguish an idle worker from a failed initialization path. */
+            if (r.esp >= 0x10000u && r.esp < 0xF0000000u) {
+                TM_ERR("WD_STACK tid=%u esp=%08X words=%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X",
+                       r.tid, r.esp,
+                       rd32(r.esp), rd32(r.esp + 4u), rd32(r.esp + 8u), rd32(r.esp + 12u),
+                       rd32(r.esp + 16u), rd32(r.esp + 20u), rd32(r.esp + 24u), rd32(r.esp + 28u),
+                       rd32(r.esp + 32u), rd32(r.esp + 36u), rd32(r.esp + 40u), rd32(r.esp + 44u));
+            }
+            if (r.ebp >= r.esp && r.ebp < r.esp + 0x20000u) {
+                uint32_t frame = r.ebp;
+                uint32_t chain[8] = { 0 };
+                for (unsigned i = 0; i < 8; i++) {
+                    uint32_t next = rd32(frame);
+                    uint32_t ret = rd32(frame + 4u);
+                    chain[i] = ret;
+                    if (next <= frame || next >= r.esp + 0x20000u) break;
+                    frame = next;
+                }
+                TM_ERR("WD_EBP_CHAIN tid=%u ebp=%08X ret=%08X,%08X,%08X,%08X,%08X,%08X,%08X,%08X",
+                       r.tid, r.ebp,
+                       chain[0], chain[1], chain[2], chain[3],
+                       chain[4], chain[5], chain[6], chain[7]);
+            }
             if (r.func == 0x105A9374u && r.esi >= 0x10000u && r.esi < 0xF0000000u) {
                 uint32_t wait_handle = rd32(r.esi + 0x1F0u);
                 uint32_t target_module = tm_loaded_module_for_addr(wait_handle);
