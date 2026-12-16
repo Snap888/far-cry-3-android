@@ -24,6 +24,7 @@ uint32_t tm_tls_alloc(void);
 int tm_tls_free(uint32_t i);
 uint32_t tm_tls_get(uint32_t i);
 int tm_tls_set(uint32_t i, uint32_t v);
+int tm_event_pulse(uint32_t h);
 
 #define ERROR_INVALID_HANDLE 6
 #define ERROR_NOT_ENOUGH_MEMORY 8
@@ -590,6 +591,14 @@ static void shim_ResetEvent(void) {
         TM_INFO("FC3_WAIT_EVENT_RESET handle=%08X caller=%08X tid=%u", h, g_cur_func, tm_thread_id());
     RET(1, 1);
 }
+static void shim_PulseEvent(void) {
+    uint32_t h = ARG(0);
+    if (!tm_event_pulse(h)) RET(0, 1);
+    if (fc3_is_tracked_wait_handle(h))
+        TM_INFO("FC3_WAIT_EVENT_PULSE handle=%08X caller=%08X tid=%u",
+                h, g_cur_func, tm_thread_id());
+    RET(1, 1);
+}
 static void shim_ReleaseSemaphore(void) {
     tm_object *o = tm_handle_get(ARG(0), TMO_SEMAPHORE);
     if (!o) { tm_set_last_error(ERROR_INVALID_HANDLE); RET(0, 3); }
@@ -1111,7 +1120,7 @@ static const tm_shim_def k32_core_shims[] = {
     K(GetVersionExA), K(VerifyVersionInfoA), K(VerifyVersionInfoW), K(VerSetConditionMask), K(GetProcessAffinityMask),
     K(SetThreadAffinityMask), K(SetPriorityClass), K(GetPriorityClass), K(SetThreadPriority), K(GetThreadPriority),
     K(CreateEventA), K(CreateEventW), K(OpenEventW), K(CreateMutexA), K(CreateSemaphoreA), K(CreateSemaphoreW),
-    K(CreateSemaphoreExW), K(SetEvent), K(ResetEvent), K(ReleaseSemaphore), K(ReleaseMutex), K(WaitForSingleObject),
+    K(CreateSemaphoreExW), K(SetEvent), K(ResetEvent), K(PulseEvent), K(ReleaseSemaphore), K(ReleaseMutex), K(WaitForSingleObject),
     K(WaitForSingleObjectEx), K(WaitForMultipleObjects), K(CloseHandle), K(DuplicateHandle),
     K(InitializeCriticalSection), K(InitializeCriticalSectionAndSpinCount), K(InitializeCriticalSectionEx),
     K(DeleteCriticalSection), K(SetCriticalSectionSpinCount), K(EnterCriticalSection), K(TryEnterCriticalSection),
