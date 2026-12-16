@@ -660,9 +660,16 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
         if (!objs[i]) { TM_WARN("wait on invalid handle %08X from %08X", hs[i], g_cur_func); tm_set_last_error(ERROR_INVALID_HANDLE); return WAIT_FAILED; }
     }
     uint64_t start = tm_now_ns();
+    uint64_t pulse_snapshot[64] = {0};
     uint32_t result = WAIT_TIMEOUT;
     int released = 0;
     tm_sync_lock();
+    /* Snapshot before releasing the machine. A manual-reset PulseEvent in the
+     * unlock/relock window must satisfy this already-started wait; new waits
+     * snapshot the new generation and cannot consume an earlier pulse. */
+    for (uint32_t i = 0; i < n; i++)
+        if (objs[i] && objs[i]->kind == TMO_EVENT && objs[i]->manual_reset)
+            pulse_snapshot[i] = objs[i]->pulse_seq;
     for (;;) {
         if (all) {
             int ok = 1;
@@ -670,7 +677,15 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
             if (ok) { for (uint32_t i = 0; i < n; i++) if (objs[i]) try_acquire(objs[i]); result = 0; break; }
         } else {
             int hit = -1;
-            for (uint32_t i = 0; i < n; i++) if (objs[i] && try_acquire(objs[i])) { hit = (int)i; break; }
+            for (uint32_t i = 0; i < n; i++) {
+                if (!objs[i]) continue;
+                if (objs[i]->kind == TMO_EVENT && objs[i]->manual_reset &&
+                    objs[i]->pulse_seq != pulse_snapshot[i]) {
+                    hit = (int)i;
+                    break;
+                }
+                if (try_acquire(objs[i])) { hit = (int)i; break; }
+            }
             if (hit >= 0) { result = (uint32_t)hit; break; }
         }
         if (ms == 0) break;
@@ -684,7 +699,14 @@ uint32_t tm_wait_multiple(uint32_t n, const uint32_t *hs, int all, uint32_t ms) 
             continue;
         }
         if (!tm_sync_wait_keys((const void *const *)objs, (int)n, ms, start)) { /* timed out: one last check */
-            if (!all) { for (uint32_t i = 0; i < n; i++) if (objs[i] && try_acquire(objs[i])) { result = i; break; } }
+            if (!all) {
+                for (uint32_t i = 0; i < n; i++) {
+                    if (!objs[i]) continue;
+                    if (objs[i]->kind == TMO_EVENT && objs[i]->manual_reset &&
+                        objs[i]->pulse_seq != pulse_snapshot[i]) { result = i; break; }
+                    if (try_acquire(objs[i])) { result = i; break; }
+                }
+            }
             break;
         }
     }
