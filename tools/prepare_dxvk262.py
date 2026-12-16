@@ -767,7 +767,7 @@ def main() -> None:
     )
     replace_once(
         device_cpp,
-        "      *ppTexture = texture.ref();\n"
+        "      *ppTexture = texture.ref();\n\n"
         "      if (desc.Pool == D3DPOOL_DEFAULT)\n"
         "        m_losableResourceCounter++;\n\n"
         "      return D3D_OK;\n"
@@ -776,7 +776,7 @@ def main() -> None:
         "      Logger::err(e.message());\n"
         "      return D3DERR_OUTOFVIDEOMEMORY;\n"
         "    }",
-        "      *ppTexture = texture.ref();\n"
+        "      *ppTexture = texture.ref();\n\n"
         "      if (desc.Pool == D3DPOOL_DEFAULT)\n"
         "        m_losableResourceCounter++;\n"
         "#ifdef DXVK_WSI_ANDROID\n"
