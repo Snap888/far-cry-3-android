@@ -236,6 +236,7 @@ typedef struct tm_object {
     /* waitable state (protected by the sync mutex) */
     int signaled;
     int manual_reset;
+    uint64_t pulse_seq;          /* manual-reset PulseEvent generation */
     int count, max_count;        /* semaphore */
     uint32_t owner_tid; int recursion; /* mutex */
     void *impl;                  /* kind-specific */
