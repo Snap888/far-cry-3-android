@@ -697,6 +697,100 @@ def main() -> None:
         "#endif"
     )
 
+
+    # Trace D3D9 texture allocation at the API boundary. FC3's current watchdog
+    # stack is in its texture-resource factory; this distinguishes a failed
+    # CreateTexture from a Vulkan initializer that never returns.
+    replace_once(
+        device_cpp,
+        "  HRESULT STDMETHODCALLTYPE D3D9DeviceEx::CreateTexture(\n"
+        "          UINT                Width,\n"
+        "          UINT                Height,\n"
+        "          UINT                Levels,\n"
+        "          DWORD               Usage,\n"
+        "          D3DFORMAT           Format,\n"
+        "          D3DPOOL             Pool,\n"
+        "          IDirect3DTexture9** ppTexture,\n"
+        "          HANDLE*             pSharedHandle) {\n"
+        "    InitReturnPtr(ppTexture);\n\n"
+        "    if (unlikely(ppTexture == nullptr))\n"
+        "      return D3DERR_INVALIDCALL;",
+        "  HRESULT STDMETHODCALLTYPE D3D9DeviceEx::CreateTexture(\n"
+        "          UINT                Width,\n"
+        "          UINT                Height,\n"
+        "          UINT                Levels,\n"
+        "          DWORD               Usage,\n"
+        "          D3DFORMAT           Format,\n"
+        "          D3DPOOL             Pool,\n"
+        "          IDirect3DTexture9** ppTexture,\n"
+        "          HANDLE*             pSharedHandle) {\n"
+        "    InitReturnPtr(ppTexture);\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "    static uint32_t androidCreateTextureSeq = 0;\n"
+        "    uint32_t androidCreateTextureId = __atomic_add_fetch(&androidCreateTextureSeq, 1u, __ATOMIC_RELAXED);\n"
+        "    bool androidTraceTexture = androidCreateTextureId <= 96u || (androidCreateTextureId % 120u) == 0u;\n"
+        "    if (androidTraceTexture)\n"
+        "      Logger::info(str::format(\"DXVK_ANDROID_CREATE_TEXTURE_BEGIN id=\", androidCreateTextureId,\n"
+        "        \" size=\", Width, \"x\", Height, \" levels=\", Levels, \" usage=\", Usage,\n"
+        "        \" format=\", uint32_t(Format), \" pool=\", uint32_t(Pool),\n"
+        "        \" shared=\", pSharedHandle != nullptr));\n"
+        "#endif\n"
+        "    if (unlikely(ppTexture == nullptr)) {\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      if (androidTraceTexture) Logger::warn(str::format(\"DXVK_ANDROID_CREATE_TEXTURE_END id=\", androidCreateTextureId, \" hr=\", uint32_t(D3DERR_INVALIDCALL), \" reason=null-output\"));\n"
+        "#endif\n"
+        "      return D3DERR_INVALIDCALL;\n"
+        "    }"
+    )
+    replace_once(
+        device_cpp,
+        "    if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_TEXTURE, &desc)))\n"
+        "      return D3DERR_INVALIDCALL;",
+        "    HRESULT normalizeTextureHr = D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_TEXTURE, &desc);\n"
+        "    if (FAILED(normalizeTextureHr)) {\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      if (androidTraceTexture) Logger::warn(str::format(\"DXVK_ANDROID_CREATE_TEXTURE_END id=\", androidCreateTextureId, \" hr=\", uint32_t(normalizeTextureHr), \" reason=normalize\"));\n"
+        "#endif\n"
+        "      return D3DERR_INVALIDCALL;\n"
+        "    }"
+    )
+    replace_once(
+        device_cpp,
+        "      if (pSharedHandle != nullptr && Pool != D3DPOOL_DEFAULT)\n"
+        "        return D3DERR_INVALIDCALL;",
+        "      if (pSharedHandle != nullptr && Pool != D3DPOOL_DEFAULT) {\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "        if (androidTraceTexture) Logger::warn(str::format(\"DXVK_ANDROID_CREATE_TEXTURE_END id=\", androidCreateTextureId, \" hr=\", uint32_t(D3DERR_INVALIDCALL), \" reason=shared-pool\"));\n"
+        "#endif\n"
+        "        return D3DERR_INVALIDCALL;\n"
+        "      }"
+    )
+    replace_once(
+        device_cpp,
+        "      if (desc.Pool == D3DPOOL_DEFAULT)\n"
+        "        m_losableResourceCounter++;\n\n"
+        "      return D3D_OK;\n"
+        "    }\n"
+        "    catch (const DxvkError& e) {\n"
+        "      Logger::err(e.message());\n"
+        "      return D3DERR_OUTOFVIDEOMEMORY;\n"
+        "    }",
+        "      if (desc.Pool == D3DPOOL_DEFAULT)\n"
+        "        m_losableResourceCounter++;\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      if (androidTraceTexture) Logger::info(str::format(\"DXVK_ANDROID_CREATE_TEXTURE_END id=\", androidCreateTextureId, \" hr=0 ptr=\", *ppTexture));\n"
+        "#endif\n"
+        "      return D3D_OK;\n"
+        "    }\n"
+        "    catch (const DxvkError& e) {\n"
+        "      Logger::err(e.message());\n"
+        "#ifdef DXVK_WSI_ANDROID\n"
+        "      if (androidTraceTexture) Logger::err(str::format(\"DXVK_ANDROID_CREATE_TEXTURE_END id=\", androidCreateTextureId, \" hr=\", uint32_t(D3DERR_OUTOFVIDEOMEMORY), \" reason=exception\"));\n"
+        "#endif\n"
+        "      return D3DERR_OUTOFVIDEOMEMORY;\n"
+        "    }"
+    )
+
     marker = output / "DXVK_ANDROID_WSI_PATCHED"
     marker.write_text(f"upstream={PIN}\nandroid_wsi=DXVK-Android@{ANDROID_SDK_PIN}\n")
     print(f"Prepared DXVK 2.6.2 Android WSI source: {output}")
