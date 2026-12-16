@@ -1006,13 +1006,32 @@ int tm_u2w(const char *s, uint32_t wva, int cap_chars) {
     return n;
 }
 
-/* PulseEvent: release the current waiters, then leave the event non-signaled. Waiters
- * re-check after waking, so an auto-reset event lets one through and a manual-reset
- * event lets through whoever runs before the reset - the documented (unreliable)
- * semantics of PulseEvent. */
+/* PulseEvent is transient. For manual-reset events, Windows releases every
+ * thread that was already waiting when the pulse occurred, then leaves the event
+ * non-signaled. A boolean signaled flag plus sched_yield loses the pulse whenever
+ * the awakened guest cannot reacquire the machine before the reset. Keep a
+ * generation counter so each pre-existing waiter can observe that pulse after it
+ * resumes, including the gap while WaitForSingleObject releases the machine lock. */
 int tm_event_pulse(uint32_t h) {
     tm_object *o = tm_handle_get(h, TMO_EVENT);
     if (!o) { tm_set_last_error(6); return 0; }
+
+    if (o->manual_reset) {
+        uint64_t seq;
+        tm_sync_lock();
+        seq = ++o->pulse_seq;
+        o->signaled = 0;
+        tm_sync_wake(o);
+        tm_sync_unlock();
+
+        static uint32_t pulse_log_count;
+        if (__atomic_fetch_add(&pulse_log_count, 1u, __ATOMIC_RELAXED) < 128u || h == 0x210u)
+            TM_INFO("FC3_PULSE_EVENT handle=%08X manual=1 seq=%llu caller=%08X tid=%u",
+                    h, (unsigned long long)seq, g_cur_func, tm_thread_id());
+        return 1;
+    }
+
+    /* Preserve the existing best-effort behaviour for auto-reset events. */
     tm_sync_lock(); o->signaled = 1; tm_sync_wake(o); tm_sync_unlock();
     sched_yield();
     tm_sync_lock(); o->signaled = 0; tm_sync_unlock();
