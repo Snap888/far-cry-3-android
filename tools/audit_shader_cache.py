@@ -7,7 +7,7 @@ root = Path(__file__).resolve().parent.parent
 src = (root / "android/native/jni_main.c").read_text()
 checks = {
     "Cache profile accepts FC3_GFX_PRESET": 'getenv("FC3_GFX_PRESET")' in src,
-    "Cache profile fingerprints GamerProfile RenderProfile": "GamerProfile.xml" in src and \"<RenderProfile\" in src and \"</RenderProfile>\" in src and "profile_%08x" in src,
+    "Cache profile fingerprints GamerProfile RenderProfile": "GamerProfile.xml" in src and '<RenderProfile' in src and '</RenderProfile>' in src and "profile_%08x" in src,
     "Cache profile accepts shared W64_GFX_PRESET alias": 'getenv("W64_GFX_PRESET")' in src,
     "Cache profile has deterministic default": '"default"' in src,
     "Profile component is sanitized": "safe[n++]" in src and "gfx_%s" in src,
