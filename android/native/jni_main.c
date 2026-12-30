@@ -149,7 +149,8 @@ static void fc3_prepare_graphics_caches(const char *userdir) {
     if (!getenv("MESA_SHADER_CACHE_DISABLE"))
         setenv("MESA_SHADER_CACHE_DISABLE", "0", 0);
 
-    TM_INFO("[shader-cache] profile=gfx_%s dxvk192=%s mesa=%s mesa_max=%s mesa_disabled=%s",
+    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
+        "[shader-cache] profile=gfx_%s dxvk192=%s mesa=%s mesa_max=%s mesa_disabled=%s",
         safe, dxvk, mesa, getenv("MESA_SHADER_CACHE_MAX_SIZE"),
         getenv("MESA_SHADER_CACHE_DISABLE"));
 }
@@ -159,7 +160,8 @@ static void *boot(void *arg) {
     tm_path_set_roots(g_paths[1], g_paths[2], g_paths[3]);
     char lp[1100]; snprintf(lp, sizeof lp, "%s/fc3recomp.log", g_paths[2]);
     g_logfile = fopen(lp, "w");
-    fc3_prepare_graphics_caches(g_paths[2]);
+    TM_INFO("[shader-cache] DXVK_STATE_CACHE_PATH=%s MESA_SHADER_CACHE_DIR=%s",
+        getenv("DXVK_STATE_CACHE_PATH"), getenv("MESA_SHADER_CACHE_DIR"));
     TM_INFO("%s", acGetVulkanDriverSummary());
     int r = tm_run(g_paths[0]);
     tm_status("Guest entry returned %d", r);
@@ -177,6 +179,8 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     jstring s[4] = { exe, game, user, temp };
     for (int i = 0; i < 4; i++) { const char *u = (*env)->GetStringUTFChars(env, s[i], NULL); snprintf(g_paths[i], 1024, "%s", u); (*env)->ReleaseStringUTFChars(env, s[i], u); }
     setenv("FC3_GAME_DIR", g_paths[1], 1); /* lets the Orbit shim read bin/orbit_api.ini */
+    /* Configure Mesa's shader cache before probing/loading the Vulkan driver. */
+    fc3_prepare_graphics_caches(g_paths[2]);
     acLoadCustomVulkanDriver(g_paths[3]);
     /* DXVK writes its log and pipeline state cache next to the user data
      * (the process working directory is not writable on Android). */
