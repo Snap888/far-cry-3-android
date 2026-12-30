@@ -31,6 +31,9 @@ jobs:
       - name: Run clean-tree audit (zero copyrighted game bytes)
         run: python3 tools/audit_clean_tree.py
 
+      - name: Audit graphics shader-cache isolation
+        run: python3 tools/audit_shader_cache.py
+
       - name: Free runner disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
