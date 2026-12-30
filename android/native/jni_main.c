@@ -80,7 +80,7 @@ static void fc3_cache_mkdirs(const char *path) {
     snprintf(buf, sizeof(buf), "%s", path);
     for (char *p = buf + 1; *p; ++p) {
         if (*p == '/') {
-            *p = '\\0';
+            *p = '\0';
             if (mkdir(buf, 0770) != 0 && errno != EEXIST) { *p = '/'; return; }
             *p = '/';
         }
