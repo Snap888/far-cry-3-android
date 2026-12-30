@@ -21,9 +21,12 @@ The native startup configures persistent graphics caches before the game starts.
       mesa/
 ```
 
-The actual namespace is selected by `FC3_GFX_PRESET`. For compatibility with
-other Android ports, `W64_GFX_PRESET` is accepted as a fallback. If neither
-variable is set, the port uses `gfx_default`. The value is sanitized to
+The actual namespace is derived automatically from the `<RenderProfile>` section
+of the user's `GamerProfile.xml` (FNV-1a fingerprint), so in-game quality and
+resolution changes select a new namespace on the next launch. This does not
+rewrite or otherwise modify the profile. An explicit `FC3_GFX_PRESET` override
+is supported; `W64_GFX_PRESET` is accepted as a compatibility fallback. If the
+profile cannot be read, the port uses `gfx_default`. The value is sanitized to
 letters, digits, underscores and hyphens before it becomes a directory name.
 
 Example development override (set before native startup):
