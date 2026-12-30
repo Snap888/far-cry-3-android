@@ -106,7 +106,7 @@ static void fc3_prepare_graphics_caches(const char *userdir) {
             char data[131072];
             size_t len = fread(data, 1, sizeof(data) - 1, fp);
             fclose(fp);
-            data[len] = '\\0';
+            data[len] = '\0';
             char *begin = strstr(data, "<RenderProfile");
             char *end = begin ? strstr(begin, "</RenderProfile>") : NULL;
             if (begin && end) {
