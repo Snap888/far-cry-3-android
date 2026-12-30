@@ -149,8 +149,7 @@ static void fc3_prepare_graphics_caches(const char *userdir) {
     if (!getenv("MESA_SHADER_CACHE_DISABLE"))
         setenv("MESA_SHADER_CACHE_DISABLE", "0", 0);
 
-    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
-        "[shader-cache] profile=gfx_%s dxvk192=%s mesa=%s mesa_max=%s mesa_disabled=%s",
+    TM_INFO("[shader-cache] profile=gfx_%s dxvk192=%s mesa=%s mesa_max=%s mesa_disabled=%s",
         safe, dxvk, mesa, getenv("MESA_SHADER_CACHE_MAX_SIZE"),
         getenv("MESA_SHADER_CACHE_DISABLE"));
 }
@@ -160,6 +159,7 @@ static void *boot(void *arg) {
     tm_path_set_roots(g_paths[1], g_paths[2], g_paths[3]);
     char lp[1100]; snprintf(lp, sizeof lp, "%s/fc3recomp.log", g_paths[2]);
     g_logfile = fopen(lp, "w");
+    fc3_prepare_graphics_caches(g_paths[2]);
     TM_INFO("%s", acGetVulkanDriverSummary());
     int r = tm_run(g_paths[0]);
     tm_status("Guest entry returned %d", r);
@@ -181,7 +181,6 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     /* DXVK writes its log and pipeline state cache next to the user data
      * (the process working directory is not writable on Android). */
     setenv("DXVK_LOG_PATH", g_paths[2], 1);
-    fc3_prepare_graphics_caches(g_paths[2]);
     /* Image quality on top of the game's own maximum settings: 16x anisotropic filtering (cheap on
      * mobile GPUs). A dxvk.conf given for development (DXVK_CONFIG_FILE) takes its place. */
     if (!getenv("DXVK_CONFIG_FILE")) {
