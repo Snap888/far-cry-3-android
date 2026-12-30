@@ -14,6 +14,7 @@ checks = {
     "DXVK 1.9.2 cache is profile-isolated": 'dxvk192",' in src and '"%s/shader_cache/gfx_%s"' in src,
     "Mesa cache is profile-isolated": 'mesa",' in src and '"MESA_SHADER_CACHE_DIR"' in src,
     "Mesa cache has bounded default size": '"MESA_SHADER_CACHE_MAX_SIZE"' in src and '"1G"' in src,
+    "Mesa cache is configured before Vulkan driver load": src.find("fc3_prepare_graphics_caches(g_paths[2]);") < src.find("acLoadCustomVulkanDriver(g_paths[3]);"),
     "DXVK log remains outside shader cache": 'setenv("DXVK_LOG_PATH", g_paths[2], 1)' in src,
     "JIT cache is not redirected into shader cache": '"jit-cache"' not in src[src.find("fc3_prepare_graphics_caches"):src.find("static void *boot")],
 }
