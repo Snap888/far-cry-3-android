@@ -91,7 +91,38 @@ static void fc3_cache_mkdirs(const char *path) {
 static void fc3_prepare_graphics_caches(const char *userdir) {
     const char *preset = getenv("FC3_GFX_PRESET");
     if (!preset || !*preset) preset = getenv("W64_GFX_PRESET");
-    if (!preset || !*preset) preset = "default";
+    char derived[48];
+    if (!preset || !*preset) {
+        /* Derive the namespace from the actual RenderProfile in GamerProfile.xml.
+         * This automatically follows in-game quality/resolution changes without
+         * editing or replacing the user's graphics profile. */
+        char cfg[1400];
+        snprintf(cfg, sizeof(cfg),
+            "%s/Users/Player/Documents/My Games/Far Cry 3/GamerProfile.xml", userdir);
+        FILE *fp = fopen(cfg, "rb");
+        uint32_t hash = 2166136261u;
+        int found = 0;
+        if (fp) {
+            char data[131072];
+            size_t len = fread(data, 1, sizeof(data) - 1, fp);
+            fclose(fp);
+            data[len] = '\\0';
+            char *begin = strstr(data, "<RenderProfile");
+            char *end = begin ? strstr(begin, "</RenderProfile>") : NULL;
+            if (begin && end) {
+                end += strlen("</RenderProfile>");
+                for (const unsigned char *p = (const unsigned char *)begin;
+                     p < (const unsigned char *)end; ++p) {
+                    hash ^= *p;
+                    hash *= 16777619u;
+                }
+                found = 1;
+            }
+        }
+        if (found) snprintf(derived, sizeof(derived), "profile_%08x", hash);
+        else snprintf(derived, sizeof(derived), "default");
+        preset = derived;
+    }
     char safe[64];
     size_t n = 0;
     for (const unsigned char *p = (const unsigned char *)preset; *p && n + 1 < sizeof(safe); ++p) {
