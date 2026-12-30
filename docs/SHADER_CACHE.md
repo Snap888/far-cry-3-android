@@ -4,22 +4,16 @@ The native startup configures persistent graphics caches before the game starts.
 
 ## Cache layout
 
-```text
+\`\`\`text
 <userdir>/
   shader_cache/
-    gfx_default/
+    gfx_profile_<renderprofile-hash>/
       dxvk192/   # DXVK 1.9.2b D3D9 pipeline/state cache
       mesa/      # Mesa Turnip shader cache
-    gfx_low/
-      dxvk192/
-      mesa/
-    gfx_medium/
-      dxvk192/
-      mesa/
-    gfx_high/
-      dxvk192/
-      mesa/
-```
+\`\`\`
+
+An explicit override such as `FC3_GFX_PRESET=high` instead creates
+`gfx_high/`.
 
 The actual namespace is derived automatically from the `<RenderProfile>` section
 of the user's `GamerProfile.xml` (FNV-1a fingerprint), so in-game quality and
