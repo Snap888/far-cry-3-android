@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
 
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static char g_status[512] = "";
@@ -66,6 +67,62 @@ static void fatal_hold(const char *why) {
 
 extern const char *acGetVulkanDriverSummary(void);
 
+
+/* Keep driver shader and DXVK pipeline caches in a graphics-quality namespace.
+ * FC3's PAK/game data and the Lazy-JIT code cache are quality-independent and
+ * deliberately remain shared. The launcher may set FC3_GFX_PRESET; the generic
+ * W64_GFX_PRESET alias is accepted for cross-port tooling. */
+static void fc3_cache_mkdirs(const char *path) {
+    char buf[1400];
+    if (!path || !*path) return;
+    snprintf(buf, sizeof(buf), "%s", path);
+    for (char *p = buf + 1; *p; ++p) {
+        if (*p == '/') {
+            *p = '\\0';
+            if (mkdir(buf, 0770) != 0 && errno != EEXIST) { *p = '/'; return; }
+            *p = '/';
+        }
+    }
+    if (mkdir(buf, 0770) != 0 && errno != EEXIST)
+        __android_log_print(ANDROID_LOG_WARN, "FC3Recomp", "cache mkdir failed: %s", buf);
+}
+
+static void fc3_prepare_graphics_caches(const char *userdir) {
+    const char *preset = getenv("FC3_GFX_PRESET");
+    if (!preset || !*preset) preset = getenv("W64_GFX_PRESET");
+    if (!preset || !*preset) preset = "default";
+    char safe[64];
+    size_t n = 0;
+    for (const unsigned char *p = (const unsigned char *)preset; *p && n + 1 < sizeof(safe); ++p) {
+        if ((*p >= 'a' && *p <= 'z') || (*p >= 'A' && *p <= 'Z')
+            || (*p >= '0' && *p <= '9') || *p == '_' || *p == '-') safe[n++] = (char)*p;
+    }
+    safe[n] = 0;
+    if (!n) snprintf(safe, sizeof(safe), "default");
+
+    char root[1200], dxvk[1400], mesa[1400];
+    snprintf(root, sizeof(root), "%s/shader_cache/gfx_%s", userdir, safe);
+    snprintf(dxvk, sizeof(dxvk), "%s/dxvk192", root);
+    snprintf(mesa, sizeof(mesa), "%s/mesa", root);
+    fc3_cache_mkdirs(dxvk);
+    fc3_cache_mkdirs(mesa);
+
+    /* DXVK 1.9.2b is the only D3D9 backend in this FC3 port. Keep its
+     * pipeline cache separate from Mesa's SPIR-V cache. */
+    setenv("DXVK_STATE_CACHE_PATH", dxvk, 1);
+    setenv("MESA_SHADER_CACHE_DIR", mesa, 1);
+    setenv("XDG_CACHE_HOME", mesa, 1);
+    if (!getenv("MESA_SHADER_CACHE_MAX_SIZE"))
+        setenv("MESA_SHADER_CACHE_MAX_SIZE", "1G", 0);
+    if (!getenv("MESA_SHADER_CACHE_DISABLE"))
+        setenv("MESA_SHADER_CACHE_DISABLE", "0", 0);
+
+    __android_log_print(ANDROID_LOG_INFO, "FC3Recomp",
+        "[shader-cache] profile=gfx_%s dxvk192=%s mesa=%s mesa_max=%s mesa_disabled=%s",
+        safe, dxvk, mesa, getenv("MESA_SHADER_CACHE_MAX_SIZE"),
+        getenv("MESA_SHADER_CACHE_DISABLE"));
+}
+
 static void *boot(void *arg) {
     (void)arg;
     tm_path_set_roots(g_paths[1], g_paths[2], g_paths[3]);
@@ -92,7 +149,7 @@ JNIEXPORT void JNICALL Java_ch_plum_fc3recomp_MainActivity_nativeStart(JNIEnv *e
     /* DXVK writes its log and pipeline state cache next to the user data
      * (the process working directory is not writable on Android). */
     setenv("DXVK_LOG_PATH", g_paths[2], 1);
-    setenv("DXVK_STATE_CACHE_PATH", g_paths[2], 1);
+    fc3_prepare_graphics_caches(g_paths[2]);
     /* Image quality on top of the game's own maximum settings: 16x anisotropic filtering (cheap on
      * mobile GPUs). A dxvk.conf given for development (DXVK_CONFIG_FILE) takes its place. */
     if (!getenv("DXVK_CONFIG_FILE")) {
