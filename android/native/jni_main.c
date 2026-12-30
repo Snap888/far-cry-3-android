@@ -74,19 +74,30 @@ extern const char *acGetVulkanDriverSummary(void);
  * FC3's PAK/game data and the Lazy-JIT code cache are quality-independent and
  * deliberately remain shared. The launcher may set FC3_GFX_PRESET; the generic
  * W64_GFX_PRESET alias is accepted for cross-port tooling. */
-static void fc3_cache_mkdirs(const char *path) {
+static int fc3_cache_mkdirs(const char *path) {
     char buf[1400];
-    if (!path || !*path) return;
+    struct stat st;
+    if (!path || !*path || strlen(path) >= sizeof(buf)) return 0;
     snprintf(buf, sizeof(buf), "%s", path);
-    for (char *p = buf + 1; *p; ++p) {
-        if (*p == '/') {
+    for (char *p = buf + 1; ; ++p) {
+        if (*p == '/' || *p == '\0') {
+            char saved = *p;
             *p = '\0';
-            if (mkdir(buf, 0770) != 0 && errno != EEXIST) { *p = '/'; return; }
-            *p = '/';
+            if (mkdir(buf, 0770) != 0 && errno != EEXIST) {
+                __android_log_print(ANDROID_LOG_WARN, "FC3Recomp",
+                    "[shader-cache] mkdir failed path=%s errno=%d", buf, errno);
+                return 0;
+            }
+            if (stat(buf, &st) != 0 || !S_ISDIR(st.st_mode)) {
+                __android_log_print(ANDROID_LOG_WARN, "FC3Recomp",
+                    "[shader-cache] cache path is not a directory: %s", buf);
+                return 0;
+            }
+            if (!saved) break;
+            *p = saved;
         }
     }
-    if (mkdir(buf, 0770) != 0 && errno != EEXIST)
-        __android_log_print(ANDROID_LOG_WARN, "FC3Recomp", "cache mkdir failed: %s", buf);
+    return 1;
 }
 
 static void fc3_prepare_graphics_caches(const char *userdir) {
@@ -137,8 +148,11 @@ static void fc3_prepare_graphics_caches(const char *userdir) {
     snprintf(root, sizeof(root), "%s/shader_cache/gfx_%s", userdir, safe);
     snprintf(dxvk, sizeof(dxvk), "%s/dxvk192", root);
     snprintf(mesa, sizeof(mesa), "%s/mesa", root);
-    fc3_cache_mkdirs(dxvk);
-    fc3_cache_mkdirs(mesa);
+    if (!fc3_cache_mkdirs(dxvk) || !fc3_cache_mkdirs(mesa)) {
+        __android_log_print(ANDROID_LOG_ERROR, "FC3Recomp",
+            "[shader-cache] profile cache unavailable; retaining driver defaults");
+        return;
+    }
 
     /* DXVK 1.9.2b is the only D3D9 backend in this FC3 port. Keep its
      * pipeline cache separate from Mesa's SPIR-V cache. */
