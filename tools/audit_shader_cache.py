@@ -10,7 +10,7 @@ checks = {
     "Cache profile accepts shared W64_GFX_PRESET alias": 'getenv("W64_GFX_PRESET")' in src,
     "Cache profile has deterministic default": '"default"' in src,
     "Profile component is sanitized": "safe[n++]" in src and "gfx_%s" in src,
-    "DXVK 1.9.2 cache is profile-isolated": '"/dxvk192"' in src and '"/shader_cache/gfx_%s"' in src,
+    "DXVK 1.9.2 cache is profile-isolated": '"/dxvk192"' in src and '"%s/shader_cache/gfx_%s"' in src,
     "Mesa cache is profile-isolated": '"/mesa"' in src and '"MESA_SHADER_CACHE_DIR"' in src,
     "Mesa cache has bounded default size": '"MESA_SHADER_CACHE_MAX_SIZE"' in src and '"1G"' in src,
     "DXVK log remains outside shader cache": 'setenv("DXVK_LOG_PATH", g_paths[2], 1)' in src,
